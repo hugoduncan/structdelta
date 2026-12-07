@@ -10,3 +10,4 @@
 - Slice 1+2 complete: `compare-top-level-forms` implemented in `structdelta.core`; full acceptance suite (16 tests, 27 assertions) green on both `clj -M:test` and `bb test`.
 - Implementation deviation from design D5: `zip/of` was not used; forms convert via `node/sexpr`, with reader-macro nodes (`:reader-macro` tag) converted to `(quote tag form)` so tagged literals round-trip through pr-str/edn-read-string (R6). This is the fallback path D5 already anticipated.
 - Reader-discarded forms (`#_...`) produce `:uneval` nodes whose `node/sexpr` throws; they are filtered out during extraction alongside whitespace and comments. Not previously called out in design; consistent with "discard non-form nodes" intent.
+- implementation review: marked stale sub-step checkboxes; added 2 follow-up steps (tagged-literal collision, unused test requires)

@@ -23,15 +23,15 @@
   source order for `:added`/`:removed` (D2, D3, D4)
 - [x] Manual check against the requirements example (foo/bar → foo/baz)
 - [x] Add acceptance tests, one per requirements table row:
-  - [ ] Identical source → no changes (R4, R5)
-  - [ ] Whitespace changes → no changes (R3)
-  - [ ] Comment changes → no changes (R3)
-  - [ ] Added form → one addition (R2, R5)
-  - [ ] Removed form → one removal (R2, R5)
-  - [ ] Modified form → one removal and one addition (R4, R5)
-  - [ ] Duplicate form added → one addition (R5)
-  - [ ] Empty source valid; empty vs non-empty both directions (R1)
-  - [ ] Invalid `before` → error naming `before`; invalid `after` →
+  - [x] Identical source → no changes (R4, R5)
+  - [x] Whitespace changes → no changes (R3)
+  - [x] Comment changes → no changes (R3)
+  - [x] Added form → one addition (R2, R5)
+  - [x] Removed form → one removal (R2, R5)
+  - [x] Modified form → one removal and one addition (R4, R5)
+  - [x] Duplicate form added → one addition (R5)
+  - [x] Empty source valid; empty vs non-empty both directions (R1)
+  - [x] Invalid `before` → error naming `before`; invalid `after` →
     error naming `after`; both invalid → `before` error only (R7,
     first-input-wins per design)
 - [x] Add additional-criteria tests: results are EDN-compatible data
@@ -45,3 +45,14 @@
 - [x] Run `clj -M:test`; full suite green
 - [x] Run `bb test` to exercise Babashka compatibility; record outcome
 - [x] Record outcome in implementation.md
+
+## Review follow-ups
+
+- [ ] Tagged literal representation collides with `(quote ...)` source:
+  `form-value` converts `#foo bar` to `(quote foo bar)`, which compares
+  equal to an actual `(quote foo bar)` form. Use a representation that
+  cannot collide with user code (e.g. a namespaced keyword sentinel or
+  a vector with a marker element).
+- [ ] Remove unused requires from `core_test.clj`: `rewrite-clj.zip`
+  and `structdelta.cli` are required but only used in trivial
+  scaffolding tests that could be removed or moved.
