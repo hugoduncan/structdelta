@@ -13,13 +13,23 @@
     (catch Exception e
       {:error (ex-message e)})))
 
+(defn- form-value
+  "Convert a form node to an EDN-compatible value.
+  Tagged literals become (tag form), which round-trips through
+  pr-str/edn-read-string; other nodes use node/sexpr."
+  [n]
+  (if-let [rmn (node/reader-macro-node n)]
+    (let [[tag _ws form] (vec (node/children rmn))]
+      (list 'quote (symbol (str (str tag))) form))
+    (node/sexpr n)))
+
 (defn- top-level-forms
   "Extract top-level forms as Clojure values.
   Discard whitespace, comments and reader-discarded forms."
   [root]
   (->> (node/children root)
-       (filter node/sexpr-able?)
-       (mapv node/sexpr)))
+       (remove (some-fn node/whitespace? node/comment?))
+       (mapv form-value)))
 
 (defn- parse-or-error
   "Parse source; on failure return {:error msg} tagged with input-name."
