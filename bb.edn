@@ -2,7 +2,14 @@
  :tasks {:requires ([structdelta.test-runner])
          test {:doc "Run the test suite."
                :task (structdelta.test-runner/-main)}
-         fmt-check {:doc "Check formatting of src and test with cljfmt."
-                    :task (shell "cljfmt" "check" "src" "test")}
-         fmt-fix {:doc "Fix formatting of src and test with cljfmt."
-                  :task (shell "cljfmt" "fix" "src" "test")}}}
+         fmt {:doc "Check formatting of src and test with cljfmt. Usage: bb fmt [check|fix] (default: check)."
+              :task (let [[cmd & _] *command-line-args*]
+                      (case cmd
+                        ("check" nil) (shell "cljfmt" "check" "src" "test")
+                        "fix" (shell "cljfmt" "fix" "src" "test")
+                        ("-h" "--help" "help") (do (println "Usage: bb fmt [check|fix]")
+                                                   (println "  check  Check formatting of src and test (default).")
+                                                   (println "  fix    Fix formatting of src and test."))
+                        (do (println "Unknown command:" cmd)
+                            (println "Run 'bb fmt --help' for usage.")
+                            (System/exit 1))))}}}
