@@ -18,3 +18,4 @@
 - test review: no new actionable issues; all design behaviours covered, no mocks/stubs, no test-only code paths, well-formed structure
 - implementation review: added 3 follow-up steps (set-discriminator collision, collision test coverage, test count inaccuracy)
 - addressed 3 review follow-ups: documented set-discriminator collision as known limitation in `form-value` docstring; updated collision test to cover actual set-based collision case (`[#{:structdelta.core/tagged-literal} foo bar]` vs `#foo bar`) and retained keyword-based non-collision test; corrected test count in implementation.md (15 tests, 28→29 assertions after new test)
+- implementation review: added 1 follow-up step (anonymous function determinism bug)
