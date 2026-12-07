@@ -56,3 +56,12 @@
 - [x] Remove unused requires from `core_test.clj`: `rewrite-clj.zip`
   and `structdelta.cli` are required but only used in trivial
   scaffolding tests that could be removed or moved.
+- [ ] Metadata stripping: `form-value` does not handle `:meta` nodes, so
+  `node/sexpr` strips metadata. Forms with different metadata (or with vs
+  without metadata) compare as equal, violating R4 (structural equality).
+  Decide whether to preserve metadata in the representation or document
+  the stripping as intentional scope exclusion.
+- [ ] Tagged-literal sentinel collision: `[:structdelta.core/tagged-literal
+  tag form]` can collide with a user-written vector of the same shape.
+  Use a less predictable sentinel (e.g. a random UUID keyword or a
+  non-EDN-compatible marker) to eliminate the collision.

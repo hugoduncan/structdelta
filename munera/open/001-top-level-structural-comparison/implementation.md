@@ -12,3 +12,4 @@
 - Reader-discarded forms (`#_...`) produce `:uneval` nodes whose `node/sexpr` throws; they are filtered out during extraction alongside whitespace and comments. Not previously called out in design; consistent with "discard non-form nodes" intent.
 - implementation review: marked stale sub-step checkboxes; added 2 follow-up steps (tagged-literal collision, unused test requires)
 - addressed 2 review follow-ups: tagged literal now uses `[::tagged-literal tag form]` vector representation (no collision with `(quote ...)`); removed unused `rewrite-clj.zip` and `structdelta.cli` requires and trivial scaffolding tests from core_test.clj; added collision test
+- implementation review: added 2 follow-up steps (metadata stripping, sentinel collision)
