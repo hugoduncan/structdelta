@@ -65,3 +65,17 @@
   tag form]` can collide with a user-written vector of the same shape.
   Use a less predictable sentinel (e.g. a random UUID keyword or a
   non-EDN-compatible marker) to eliminate the collision.
+- [ ] Tagged-literal set-discriminator still collides: the current
+  `#{::tagged-literal}` set discriminator can be reproduced by user code
+  writing `[#{:structdelta.core/tagged-literal} foo bar]`, which compares
+  equal to `#foo bar`. The existing collision test uses a keyword (not a
+  set) and does not cover this case. Either document as a known limitation
+  (acceptable given extreme unlikeliness in real code) or use a truly
+  non-collidable representation.
+- [ ] Fix collision test coverage: `compare-tagged-literal-does-not-collide-with-user-vector`
+  tests `[structdelta.core/tagged-literal :foo {:x 1}]` (keyword-based),
+  which does not collide with the current set-based representation. Add a
+  test for the actual collision case `[#{:structdelta.core/tagged-literal} foo bar]`
+  vs `#foo bar`, or remove the misleading test if the limitation is documented.
+- [ ] Correct test count in implementation.md: states "16 tests, 27 assertions"
+  but actual count is "15 tests, 28 assertions".
