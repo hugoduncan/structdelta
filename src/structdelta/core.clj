@@ -40,12 +40,17 @@
   [:structdelta.core/syntax-quote form] to avoid collision with
   :quote, which node/sexpr would convert to the same (quote ...) shape.
 
+  Eval nodes (:eval) use [:structdelta.core/eval form] to avoid
+  collision with user-written (eval (quote ...)). #=(+ 1 2) is
+  read-time evaluation, structurally different from the runtime form.
+
   Known limitation: a user-written vector of the exact shape
   [#{:structdelta.core/tagged-literal} tag form] would collide with
   the tagged-literal representation. Similarly, [:structdelta.core/fn
-  ...] and [:structdelta.core/syntax-quote ...] could collide with
-  user-written vectors of the same shape. All are accepted as extreme
-  edge cases unlikely in real Clojure code.
+  ...], [:structdelta.core/syntax-quote ...], and
+  [:structdelta.core/eval ...] could collide with user-written vectors
+  of the same shape. All are accepted as extreme edge cases unlikely
+  in real Clojure code.
 
   Note: metadata on forms (e.g. ^{:doc \"...\"}) is stripped.
   This is intentional scope exclusion per requirements, which list
@@ -92,7 +97,10 @@
     (list 'clojure.core/unquote-splicing (form-value (first (filtered-children n))))
 
     :eval
-    (list 'eval (list 'quote (form-value (first (filtered-children n)))))
+    ;; Use a sentinel to avoid collision with user-written
+    ;; (eval (quote ...)). #=(+ 1 2) is read-time evaluation, not the
+    ;; runtime form (eval (quote (+ 1 2))).
+    [:structdelta.core/eval (form-value (first (filtered-children n)))]
 
     :quote
     (list 'quote (form-value (first (filtered-children n))))

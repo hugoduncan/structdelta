@@ -200,6 +200,19 @@
       (is (= {:added [] :removed []}
              (structdelta.core/compare-top-level-forms src src))))))
 
+(deftest compare-eval-does-not-collide-with-user-code
+  (testing "#=(+ 1 2) differs from (eval (quote (+ 1 2)))"
+    (let [r (structdelta.core/compare-top-level-forms
+             "#=(+ 1 2)"
+             "(eval (quote (+ 1 2)))")]
+      ;; They should be different forms, so one removal and one addition
+      (is (= 1 (count (:removed r))))
+      (is (= 1 (count (:added r))))))
+  (testing "identical eval reports no changes"
+    (let [src "#=(+ 1 2)"]
+      (is (= {:added [] :removed []}
+             (structdelta.core/compare-top-level-forms src src))))))
+
 (deftest compare-odd-map-does-not-throw
   (testing "odd-length map is handled without exception"
     (is (= {:added [] :removed []}

@@ -116,7 +116,7 @@
   This function exists solely to decide between `node/sexpr` and a sentinel
   for `:syntax-quote`. Fixing the syntax-quote collision (previous item) by
   always using a sentinel would eliminate this function entirely.
-- [ ] The `:eval` case in `form-value` produces `(eval (quote ...))` which
+- [x] The `:eval` case in `form-value` produces `(eval (quote ...))` which
   collides with user-written code of the same shape. `#=(+ 1 2)` and
   `(eval (quote (+ 1 2)))` are structurally different in source (different
   AST nodes: `:eval` vs `:list`) but compare as equal, violating R4. Unlike
