@@ -17,18 +17,28 @@ file, namespace, or CLI involvement.
 - Returns one map:
   - Success: `{:added [...] :removed [...]}` where each value is a
     vector of forms in source order.
-  - Parse failure (either string): `{:error "message"}` where the
-    message describes which input failed and why.
+  - Parse failure: `{:error "message"}` where the message names the
+    failing input (`before` or `after`) and the parse error. If both
+    strings fail to parse, only one failure is reported: the `before`
+    failure (see Algorithm step 1). Tests for invalid input must use
+    this single-failure behavior; a test with both inputs invalid
+    expects the `before` error message.
 
 The function never throws for parse errors; failures are values, per
 the requirements' range ("explicit failure value").
 
 ## Algorithm
 
-1. Parse each string with `rewrite-clj.parser/parse-string` (no
-   evaluation). A parse exception in either input yields the error map.
-2. Extract top-level forms from each parsed root as a sequence of
-   EDN-compatible values, using rewrite-clj's conversion (`zip/of`).
+1. Parse `before` with `rewrite-clj.parser/parse-string` (no
+   evaluation). If it throws, return the error map describing the
+   `before` failure and stop; do not parse `after`. Otherwise parse
+   `after`; if it throws, return the error map describing the `after`
+   failure. When both inputs are invalid, exactly one failure is
+   reported: the `before` failure (deterministic, first-input-wins).
+2. Extract top-level forms from each parsed root: take the root's
+   child nodes (`zip/children`) and keep only form nodes, discarding
+   nodes where `(node/whitespace? n)` or `(node/comment? n)` is true.
+   Convert each kept node to an EDN-compatible value with `zip/of`.
 3. Compute the multiset difference:
    - Count occurrences of each form in `before` and in `after`.
    - `:added` = forms whose count in `after` exceeds their count in
@@ -87,6 +97,12 @@ EDN-compatible (R6) and supports structural equality for comparison
 (R4). Tagged literals survive as `TaggedLiteral`. Using node strings
 instead was rejected: they retain whitespace and comments, breaking R3.
 
+The raw top-level child sequence includes whitespace and comment nodes,
+so extraction filters them out first (`node/whitespace?`,
+`node/comment?`; see Algorithm step 2). This is what makes R3 hold for
+whitespace- and comment-only changes: the filtered forms convert to
+equal values.
+
 Assumption (verified during implementation): reader conditionals and
 dispatch readers parse without evaluation via rewrite-clj. If `zip/of`
 cannot represent some construct that parses successfully, the fallback
@@ -105,7 +121,7 @@ the no-evaluation constraint (R2 and project quality requirement).
 | Criterion | Covered by |
 |---|---|
 | Identical source → no changes | D4: equal counts yield empty vectors |
-| Whitespace/comment changes → no changes | D5: conversion discards whitespace/comments; structural equality ignores them |
+| Whitespace/comment changes → no changes | D5 + Algorithm step 2: whitespace/comment nodes are filtered before conversion; structural equality ignores the rest |
 | Added form → one addition | D4 |
 | Removed form → one removal | D4 |
 | Modified form → one removal + one addition | D4 (no matching, per scope) |
