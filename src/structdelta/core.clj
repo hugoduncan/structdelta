@@ -18,9 +18,13 @@
   Tagged literals become (tag form), which round-trips through
   pr-str/edn-read-string; other nodes use node/sexpr."
   [n]
-  (if-let [rmn (node/reader-macro-node n)]
-    (let [[tag _ws form] (vec (node/children rmn))]
-      (list 'quote (symbol (str (str tag))) form))
+  (if (= :reader-macro (node/tag n))
+    (let [[tag & forms] (->> (node/children n)
+                             (remove node/whitespace?)
+                             (mapv form-value))]
+      (list 'quote (symbol (str tag)) (if (= 1 (count forms))
+                                        (first forms)
+                                        (vec forms))))
     (node/sexpr n)))
 
 (defn- top-level-forms
@@ -29,6 +33,7 @@
   [root]
   (->> (node/children root)
        (remove (some-fn node/whitespace? node/comment?))
+       (remove #(= :uneval (node/tag %)))
        (mapv form-value)))
 
 (defn- parse-or-error
