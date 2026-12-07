@@ -88,3 +88,19 @@
 - [x] Remove unnecessary `(declare form-value)` from `core.clj`: coding
   standards say "Only use `declare` for mutual recursion"; `form-value` is
   self-recursive only, so the declare adds noise with no benefit.
+- [ ] Nested reader-discarded forms (`#_...`) inside compound forms cause an
+  exception. `filtered-children` does not filter `:uneval` nodes, so
+  `form-value` tries to convert them via `node/sexpr` which throws. Affects
+  valid Clojure source like `(+ 1 #_2 3)`, `[1 #_2 3]`, `{(fn [] #_2 %) :a}`.
+  Fix: filter `:uneval` nodes in `filtered-children` or add an `:uneval` case
+  to `form-value`.
+- [ ] Odd map (e.g. `{:a 1 :b}`) causes an exception because
+  `(apply hash-map ...)` requires an even number of arguments. Affects valid
+  Clojure source that parses successfully. Fix: handle odd-length maps in the
+  `:map` case of `form-value` (e.g. pad with nil, or use a representation that
+  preserves the odd structure).
+- [ ] The `:fn` sentinel `[:structdelta.core/fn ...]` collides with
+  user-written vectors of the same shape. This is the same class of issue as
+  the documented tagged-literal collision but is not documented. Either
+  document it as a known limitation in the `form-value` docstring or use a
+  less predictable sentinel.
