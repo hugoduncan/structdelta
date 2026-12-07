@@ -79,7 +79,7 @@
   vs `#foo bar`, or remove the misleading test if the limitation is documented.
 - [x] Correct test count in implementation.md: states "16 tests, 27 assertions"
   but actual count is "15 tests, 28 assertions".
-- [ ] Anonymous function determinism bug: `node/sexpr` on `:fn` nodes produces
+- [x] Anonymous function determinism bug: `node/sexpr` on `:fn` nodes produces
   non-deterministic gensym names (e.g. `p1__2937#` vs `p1__2939#`). This causes
   identical source containing `#()` to report false additions/removals and breaks
   the determinism requirement. Affects any form with anonymous functions, even

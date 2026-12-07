@@ -135,3 +135,27 @@
           a "(def a 9)\n(def c 3)"]
       (is (= (structdelta.core/compare-top-level-forms b a)
              (structdelta.core/compare-top-level-forms b a))))))
+
+(deftest compare-anonymous-functions-are-deterministic
+  (testing "identical source with anonymous functions reports no changes"
+    (let [src "(defn foo [] #(inc %))"]
+      (is (= {:added [] :removed []}
+             (structdelta.core/compare-top-level-forms src src)))))
+  (testing "nested anonymous functions are deterministic"
+    (let [src "(defn foo [] (map #(inc %) [1 2 3]))"]
+      (is (= {:added [] :removed []}
+             (structdelta.core/compare-top-level-forms src src)))))
+  (testing "anonymous function in vector is deterministic"
+    (let [src "[#(inc %) #(dec %)]"]
+      (is (= {:added [] :removed []}
+             (structdelta.core/compare-top-level-forms src src)))))
+  (testing "anonymous function in map is deterministic"
+    (let [src "{:f #(inc %)}"]
+      (is (= {:added [] :removed []}
+             (structdelta.core/compare-top-level-forms src src)))))
+  (testing "changed anonymous function reports addition and removal"
+    (let [r (structdelta.core/compare-top-level-forms
+             "(defn foo [] #(inc %))"
+             "(defn foo [] #(dec %))")]
+      (is (= 1 (count (:added r))))
+      (is (= 1 (count (:removed r)))))))

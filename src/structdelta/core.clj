@@ -15,28 +15,98 @@
 
 (def ^:private tagged-literal-discriminator #{::tagged-literal})
 
+(defn- filtered-children
+  "Get non-whitespace, non-comment children of a node."
+  [n]
+  (->> (node/children n)
+       (remove node/whitespace?)
+       (remove node/comment?)
+       vec))
+
+(defn- fn-descendant?
+  "Check if a node tree contains any :fn nodes."
+  [n]
+  (or (= :fn (node/tag n))
+      (try (boolean (some fn-descendant? (node/children n)))
+           (catch Exception _ false))))
+
+(declare form-value)
+
 (defn- form-value
-  "Convert a form node to an EDN-compatible value.
+  "Recursively convert a rewrite-clj node to EDN-compatible data.
+
+  Anonymous function nodes (:fn) are converted to
+  [:structdelta.core/fn converted-children] to avoid non-deterministic
+  gensym names that node/sexpr produces (e.g. p1__2937# vs p1__2939#).
+  This ensures deterministic results for identical source containing
+  anonymous functions, whether top-level or nested.
+
   Tagged literals become [#{::tagged-literal} tag form], using a set
   discriminator that is practically impossible for user code to produce
-  as a top-level form; other nodes use node/sexpr.
+  as a top-level form.
 
   Known limitation: a user-written vector of the exact shape
   [#{:structdelta.core/tagged-literal} tag form] would collide with
   the tagged-literal representation. This is accepted as an extreme
   edge case unlikely in real Clojure code.
 
-  Note: metadata on forms (e.g. ^{:doc \"...\"}) is stripped by
-  node/sexpr. This is intentional scope exclusion per requirements,
-  which list configurable metadata treatment as out of scope."
+  Note: metadata on forms (e.g. ^{:doc \"...\"}) is stripped.
+  This is intentional scope exclusion per requirements, which list
+  configurable metadata treatment as out of scope."
   [n]
-  (if (= :reader-macro (node/tag n))
-    (let [[tag-node & rest-nodes] (->> (node/children n)
-                                       (remove node/whitespace?)
-                                       vec)
+  (case (node/tag n)
+    :fn
+    [:structdelta.core/fn (mapv form-value (filtered-children n))]
+
+    :reader-macro
+    (let [[tag-node & rest-nodes] (filtered-children n)
           tag (node/sexpr tag-node)
           forms (mapv form-value rest-nodes)]
       (into [tagged-literal-discriminator tag] forms))
+
+    :meta
+    ;; Strip metadata, convert the last child (the annotated form)
+    (form-value (last (filtered-children n)))
+
+    :list
+    (apply list (mapv form-value (filtered-children n)))
+
+    :vector
+    (vec (mapv form-value (filtered-children n)))
+
+    :map
+    (apply hash-map (mapv form-value (filtered-children n)))
+
+    :set
+    (into #{} (mapv form-value (filtered-children n)))
+
+    ;; Prefix operator nodes with single child operand
+    :deref
+    (list 'clojure.core/deref (form-value (first (filtered-children n))))
+
+    :unquote
+    (list 'clojure.core/unquote (form-value (first (filtered-children n))))
+
+    :unquote-splicing
+    (list 'clojure.core/unquote-splicing (form-value (first (filtered-children n))))
+
+    :eval
+    (list 'eval (list 'quote (form-value (first (filtered-children n)))))
+
+    :quote
+    (list 'quote (form-value (first (filtered-children n))))
+
+    :var
+    (list 'var (form-value (first (filtered-children n))))
+
+    :syntax-quote
+    ;; syntax-quote conversion is complex; for forms without :fn descendants,
+    ;; use node/sexpr. For forms with :fn, use a stable fallback.
+    (if (fn-descendant? n)
+      [:structdelta.core/syntax-quote (form-value (first (filtered-children n)))]
+      (node/sexpr n))
+
+    ;; Default: tokens and other simple nodes
     (node/sexpr n)))
 
 (defn- top-level-forms
