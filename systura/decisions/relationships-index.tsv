@@ -1,0 +1,13 @@
+D-01	addresses	R-02
+D-01	affects	Q-04
+D-02	addresses	R-03
+D-02	addresses	R-04
+D-02	affects	Q-02
+D-02	affects	Q-03
+D-03	addresses	R-06
+D-04	addresses	R-01
+D-04	addresses	R-05
+D-05	addresses	R-06
+D-06	addresses	R-03
+D-06	affects	Q-01
+D-06	affects	Q-02

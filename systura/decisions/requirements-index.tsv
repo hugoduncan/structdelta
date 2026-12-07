@@ -1,0 +1,6 @@
+R-01	structdelta	Revision comparison	systura/decisions/structdelta/requirements/R-01-revision-comparison.md
+R-02	structdelta	Clojure source analysis	systura/decisions/structdelta/requirements/R-02-clojure-source-analysis.md
+R-03	structdelta	Top-level form changes	systura/decisions/structdelta/requirements/R-03-top-level-form-changes.md
+R-04	structdelta	Configurable structural equivalence	systura/decisions/structdelta/requirements/R-04-configurable-equivalence.md
+R-05	structdelta	Net and historical change analysis	systura/decisions/structdelta/requirements/R-05-change-analysis.md
+R-06	structdelta	Versioned EDN output	systura/decisions/structdelta/requirements/R-06-versioned-edn-output.md

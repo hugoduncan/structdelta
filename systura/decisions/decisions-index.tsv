@@ -1,0 +1,6 @@
+D-01	structdelta	Clojure implementation	systura/decisions/structdelta/decisions/D-01-clojure-implementation.md
+D-02	structdelta	rewrite-clj parsing	systura/decisions/structdelta/decisions/D-02-rewrite-clj-parsing.md
+D-03	structdelta	EDN output	systura/decisions/structdelta/decisions/D-03-edn-output.md
+D-04	structdelta	Git revision source	systura/decisions/structdelta/decisions/D-04-git-revision-source.md
+D-05	structdelta	Library and CLI split	systura/decisions/structdelta/decisions/D-05-library-and-cli-split.md
+D-06	structdelta	Structural not semantic comparison	systura/decisions/structdelta/decisions/D-06-structural-not-semantic.md

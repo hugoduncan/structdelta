@@ -1,0 +1,4 @@
+Q-01	structdelta	Determinism	systura/decisions/structdelta/qualities/Q-01-determinism.md
+Q-02	structdelta	Sound change identification	systura/decisions/structdelta/qualities/Q-02-soundness.md
+Q-03	structdelta	Failure isolation	systura/decisions/structdelta/qualities/Q-03-isolation.md
+Q-04	structdelta	Extensibility	systura/decisions/structdelta/qualities/Q-04-extensibility.md
