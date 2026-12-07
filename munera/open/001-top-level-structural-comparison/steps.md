@@ -104,3 +104,15 @@
   the documented tagged-literal collision but is not documented. Either
   document it as a known limitation in the `form-value` docstring or use a
   less predictable sentinel.
+- [ ] Syntax-quote without fn descendants collides with quote: `node/sexpr`
+  converts `` `(a b) `` to `(quote (a b))`, which is identical to the
+  representation produced by the `:quote` case for `'(a b)`. This violates R4
+  (structural equality). The inconsistency is that syntax-quote WITH fn
+  descendants uses a sentinel (`[:structdelta.core/syntax-quote ...]`) but
+  WITHOUT fn descendants falls through to `node/sexpr`. Fix: always use a
+  sentinel for `:syntax-quote`, eliminating the `fn-descendant?` branch.
+- [ ] `fn-descendant?` uses try/catch for flow control, violating coding
+  standards ("Do not use try catch exception handling for flow control").
+  This function exists solely to decide between `node/sexpr` and a sentinel
+  for `:syntax-quote`. Fixing the syntax-quote collision (previous item) by
+  always using a sentinel would eliminate this function entirely.
