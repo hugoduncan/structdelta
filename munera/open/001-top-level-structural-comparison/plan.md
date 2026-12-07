@@ -38,7 +38,9 @@ Decisions implemented: D1 (namespace), D5 (`zip/of`, fallback
 `node/sexp` if a construct is not representable), D6 (no evaluation).
 
 Edge cases for tests: empty string; whitespace-only; comment-only;
-multiple forms with interleaved comments and blank lines.
+multiple forms with interleaved comments and blank lines; reader-level
+constructs (tagged literal, reader conditional) — see Slice 2's
+no-evaluation test.
 
 Acceptance criteria unblocked: "Empty source valid" groundwork, R3
 groundwork.
@@ -71,6 +73,14 @@ Edge cases for tests:
 - Invalid `before` → `{:error ...}` naming `before`; invalid `after`
   (valid `before`) → error naming `after`; both invalid → the `before`
   error only (first-input-wins, per design).
+- Reader-level constructs (no evaluation): source containing a tagged
+  literal (`#foo {:x 1}`) and a reader conditional (`#?(:clj 1 :cljs 2)`)
+  parses successfully and compares without any read/eval side effect.
+  "No evaluation" is demonstrated by: the comparison succeeds on such
+  source (a pipeline that evaluated would fail or trigger user tag
+  readers), and no user-defined tag reader is registered — if the
+  implementation called `read-string`/`eval`, parsing the tagged literal
+  would throw. The test asserts a successful result map, not an error.
 - Determinism: two calls with equal inputs return `=` results.
 
 Acceptance criteria unblocked: all nine table rows plus the three

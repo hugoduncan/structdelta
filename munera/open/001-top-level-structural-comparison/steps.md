@@ -35,8 +35,10 @@
     error naming `after`; both invalid → `before` error only (R7,
     first-input-wins per design)
 - [ ] Add additional-criteria tests: results are EDN-compatible data
-  (R6); no evaluation of analysed code; repeated calls return equal
-  results (determinism)
+  (R6); no evaluation of analysed code — test with reader-level
+  constructs (tagged literal `#foo {:x 1}`, reader conditional
+  `#?(:clj 1 :cljs 2)`) and assert a successful result map, not an
+  error; repeated calls return equal results (determinism)
 - [ ] Run `clj -M:test`; full suite green
 - [ ] Record outcome in implementation.md; note Babashka compatibility
   status if verified
