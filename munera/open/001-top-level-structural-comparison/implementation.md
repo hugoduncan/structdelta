@@ -15,3 +15,4 @@
 - implementation review: added 2 follow-up steps (metadata stripping, sentinel collision)
 - addressed 2 review follow-ups: metadata stripping documented as intentional scope exclusion (requirements list configurable metadata treatment as out of scope); tagged-literal sentinel changed from `[:structdelta.core/tagged-literal tag form]` to `[#{::tagged-literal} tag form]` using a set discriminator that is practically impossible for user code to produce; added collision test for user-written vector
 - implementation review: no new actionable issues found; coverage, consistency, simplification, performance, and optimization-blocker checks all clean
+- test review: no new actionable issues; all design behaviours covered, no mocks/stubs, no test-only code paths, well-formed structure
