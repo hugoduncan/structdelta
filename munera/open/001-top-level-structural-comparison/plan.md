@@ -81,6 +81,9 @@ Edge cases for tests:
   readers), and no user-defined tag reader is registered — if the
   implementation called `read-string`/`eval`, parsing the tagged literal
   would throw. The test asserts a successful result map, not an error.
+- EDN compatibility (R6): for a representative result containing forms
+  with tagged literals, assert `(edn/read-string (pr-str result))`
+  round-trips to an `=` value.
 - Determinism: two calls with equal inputs return `=` results.
 
 Acceptance criteria unblocked: all nine table rows plus the three
@@ -89,10 +92,9 @@ additional criteria.
 ## Verification
 
 Run `clj -M:test` after each slice; final check is a green suite
-covering every acceptance criterion. Babashka compatibility is a
-project constraint but not exercised by this task's test runner; the
-implementation uses only plain Clojure and rewrite-clj, so no extra
-step is planned (noted in implementation.md if verified).
+covering every acceptance criterion. After Slice 2, also run `bb test`
+to exercise the Babashka compatibility constraint (`bb.edn` already
+provides a `test` task); record the outcome in implementation.md.
 
 ## Decisions
 

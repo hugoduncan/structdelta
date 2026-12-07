@@ -38,7 +38,10 @@
   (R6); no evaluation of analysed code — test with reader-level
   constructs (tagged literal `#foo {:x 1}`, reader conditional
   `#?(:clj 1 :cljs 2)`) and assert a successful result map, not an
-  error; repeated calls return equal results (determinism)
+  error; EDN compatibility (R6): for a representative result containing
+  tagged-literal forms, assert `(edn/read-string (pr-str result))`
+  round-trips to an `=` value; repeated calls return equal results
+  (determinism)
 - [ ] Run `clj -M:test`; full suite green
-- [ ] Record outcome in implementation.md; note Babashka compatibility
-  status if verified
+- [ ] Run `bb test` to exercise Babashka compatibility; record outcome
+- [ ] Record outcome in implementation.md
