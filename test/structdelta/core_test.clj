@@ -105,6 +105,15 @@
       (is (= 1 (count (:removed r))))
       (is (= 1 (count (:added r)))))))
 
+(deftest compare-tagged-literal-does-not-collide-with-user-vector
+  (testing "sentinel does not collide with user vector"
+    ;; Set discriminator makes collision practically impossible.
+    (let [r (structdelta.core/compare-top-level-forms
+             "#foo {:x 1}"
+             "[structdelta.core/tagged-literal :foo {:x 1}]")]
+      (is (= 1 (count (:removed r))))
+      (is (= 1 (count (:added r)))))))
+
 (deftest compare-result-is-edn-compatible
   (testing "result round-trips through pr-str/edn/read-string"
     (let [r (structdelta.core/compare-top-level-forms

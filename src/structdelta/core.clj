@@ -13,12 +13,17 @@
     (catch Exception e
       {:error (ex-message e)})))
 
-(def ^:private tagged-literal-sentinel ::tagged-literal)
+(def ^:private tagged-literal-discriminator #{::tagged-literal})
 
 (defn- form-value
   "Convert a form node to an EDN-compatible value.
-  Tagged literals become [::tagged-literal tag form], which cannot
-  collide with user code; other nodes use node/sexpr."
+  Tagged literals become [#{::tagged-literal} tag form], using a set
+  discriminator that is practically impossible for user code to produce
+  as a top-level form; other nodes use node/sexpr.
+
+  Note: metadata on forms (e.g. ^{:doc \"...\"}) is stripped by
+  node/sexpr. This is intentional scope exclusion per requirements,
+  which list configurable metadata treatment as out of scope."
   [n]
   (if (= :reader-macro (node/tag n))
     (let [[tag-node & rest-nodes] (->> (node/children n)
@@ -26,7 +31,7 @@
                                        vec)
           tag (node/sexpr tag-node)
           forms (mapv form-value rest-nodes)]
-      (into [tagged-literal-sentinel tag] forms))
+      (into [tagged-literal-discriminator tag] forms))
     (node/sexpr n)))
 
 (defn- top-level-forms

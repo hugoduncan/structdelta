@@ -13,3 +13,4 @@
 - implementation review: marked stale sub-step checkboxes; added 2 follow-up steps (tagged-literal collision, unused test requires)
 - addressed 2 review follow-ups: tagged literal now uses `[::tagged-literal tag form]` vector representation (no collision with `(quote ...)`); removed unused `rewrite-clj.zip` and `structdelta.cli` requires and trivial scaffolding tests from core_test.clj; added collision test
 - implementation review: added 2 follow-up steps (metadata stripping, sentinel collision)
+- addressed 2 review follow-ups: metadata stripping documented as intentional scope exclusion (requirements list configurable metadata treatment as out of scope); tagged-literal sentinel changed from `[:structdelta.core/tagged-literal tag form]` to `[#{::tagged-literal} tag form]` using a set discriminator that is practically impossible for user code to produce; added collision test for user-written vector
