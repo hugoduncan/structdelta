@@ -106,13 +106,21 @@
       (is (= 1 (count (:added r)))))))
 
 (deftest compare-tagged-literal-does-not-collide-with-user-vector
-  (testing "sentinel does not collide with user vector"
-    ;; Set discriminator makes collision practically impossible.
+  (testing "set discriminator does not collide with keyword-based vector"
+    ;; A user-written vector with a keyword element does not collide.
     (let [r (structdelta.core/compare-top-level-forms
              "#foo {:x 1}"
              "[structdelta.core/tagged-literal :foo {:x 1}]")]
       (is (= 1 (count (:removed r))))
-      (is (= 1 (count (:added r)))))))
+      (is (= 1 (count (:added r))))))
+  (testing "set discriminator collision is a known limitation"
+    ;; A user-written vector with the exact set discriminator shape
+    ;; DOES collide — this is documented as an accepted edge case.
+    (let [r (structdelta.core/compare-top-level-forms
+             "#foo bar"
+             "[#{:structdelta.core/tagged-literal} foo bar]")]
+      ;; They compare equal, so no changes are reported.
+      (is (= {:added [] :removed []} r)))))
 
 (deftest compare-result-is-edn-compatible
   (testing "result round-trips through pr-str/edn/read-string"

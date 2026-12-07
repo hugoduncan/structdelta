@@ -21,6 +21,11 @@
   discriminator that is practically impossible for user code to produce
   as a top-level form; other nodes use node/sexpr.
 
+  Known limitation: a user-written vector of the exact shape
+  [#{:structdelta.core/tagged-literal} tag form] would collide with
+  the tagged-literal representation. This is accepted as an extreme
+  edge case unlikely in real Clojure code.
+
   Note: metadata on forms (e.g. ^{:doc \"...\"}) is stripped by
   node/sexpr. This is intentional scope exclusion per requirements,
   which list configurable metadata treatment as out of scope."
