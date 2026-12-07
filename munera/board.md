@@ -2,7 +2,7 @@
 
 ## Open
 
-(none)
+- [ ] 002 - CLI end-to-end diff of two Clojure files (`open/002-cli-end-to-end-diff`)
 
 ## Closed
 
