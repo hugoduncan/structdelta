@@ -1,8 +1,10 @@
 (ns structdelta.core-test
-  (:require [clojure.test :refer [deftest is testing]]
-            [structdelta.core]
-            [structdelta.cli]
-            [rewrite-clj.zip]))
+  (:require
+   [clojure.edn :as edn]
+   [clojure.test :refer [deftest is testing]]
+   [structdelta.core]
+   [structdelta.cli]
+   [rewrite-clj.zip]))
 
 (deftest core-namespace-loads
   (testing "structdelta.core loads"
@@ -15,3 +17,108 @@
 (deftest cli-main-exists
   (testing "structdelta.cli/-main exists"
     (is (fn? structdelta.cli/-main))))
+(deftest top-level-forms-extraction
+  (testing "empty string yields no forms"
+    (is (= [] (#'structdelta.core/top-level-forms
+               (#'structdelta.core/parse-root "")))))
+  (testing "whitespace-only source yields no forms"
+    (is (= [] (#'structdelta.core/top-level-forms
+               (#'structdelta.core/parse-root "\n\n   \n")))))
+  (testing "comment-only source yields no forms"
+    (is (= [] (#'structdelta.core/top-level-forms
+               (#'structdelta.core/parse-root ";; just a comment\n")))))
+  (testing "mixed forms with interleaved comments and blank lines"
+    (is (= ['(defn foo [] 1) '(def bar 2)]
+           (#'structdelta.core/top-level-forms
+            (#'structdelta.core/parse-root
+             "\n;; leading comment\n(defn foo [] 1)\n\n#_ignored\n(def bar 2)\n;; trailing\n"))))))
+
+(deftest compare-identical-source-no-changes
+  (is (= {:added [] :removed []}
+         (structdelta.core/compare-top-level-forms
+          "(defn foo [] 1)\n(defn bar [] 2)"
+          "(defn foo [] 1)\n(defn bar [] 2)"))))
+
+(deftest compare-whitespace-changes-no-changes
+  (is (= {:added [] :removed []}
+         (structdelta.core/compare-top-level-forms
+          "(defn foo [] 1)"
+          "\n\n  (defn   foo []\n  1)  \n"))))
+
+(deftest compare-comment-changes-no-changes
+  (is (= {:added [] :removed []}
+         (structdelta.core/compare-top-level-forms
+          ";; before comment\n(defn foo [] 1)"
+          "(defn foo [] 1)\n;; after comment\n"))))
+
+(deftest compare-added-form
+  (is (= {:added ['(def baz 3)] :removed []}
+         (structdelta.core/compare-top-level-forms
+          "(def foo 1)"
+          "(def foo 1)\n(def baz 3)"))))
+
+(deftest compare-removed-form
+  (is (= {:added [] :removed ['(def foo 1)]}
+         (structdelta.core/compare-top-level-forms
+          "(def foo 1)\n(def bar 2)"
+          "(def bar 2)"))))
+
+(deftest compare-modified-form-is-removal-plus-addition
+  (is (= {:added ['(defn foo [] 3)]
+          :removed ['(defn foo [] 1)]}
+         (structdelta.core/compare-top-level-forms
+          "(defn foo [] 1)"
+          "(defn foo [] 3)"))))
+
+(deftest compare-duplicate-form-added-once
+  (is (= {:added ['(def x 1)] :removed []}
+         (structdelta.core/compare-top-level-forms
+          "(def x 1)"
+          "(def x 1)\n(def x 1)"))))
+
+(deftest compare-empty-source-valid
+  (testing "empty vs empty"
+    (is (= {:added [] :removed []}
+           (structdelta.core/compare-top-level-forms "" ""))))
+  (testing "empty vs non-empty"
+    (is (= {:added ['(def x 1)] :removed []}
+           (structdelta.core/compare-top-level-forms "" "(def x 1)"))))
+  (testing "non-empty vs empty"
+    (is (= {:added [] :removed ['(def x 1)]}
+           (structdelta.core/compare-top-level-forms "(def x 1)" "")))))
+
+(deftest compare-invalid-source-reports-error
+  (testing "invalid before names before"
+    (let [r (structdelta.core/compare-top-level-forms "(def x" "(def y 1)")]
+      (is (find r :error))
+      (is (re-find #"before" (:error r)))))
+  (testing "invalid after names after"
+    (let [r (structdelta.core/compare-top-level-forms "(def x 1)" "(def y")]
+      (is (find r :error))
+      (is (re-find #"after" (:error r)))))
+  (testing "both invalid reports before only"
+    (let [r (structdelta.core/compare-top-level-forms "(bad (" "(also bad)")]
+      (is (find r :error))
+      (is (re-find #"before" (:error r))))))
+
+(deftest compare-no-evaluation-of-reader-constructs
+  (testing "tagged literal and reader conditional parse without evaluation"
+    (let [r (structdelta.core/compare-top-level-forms
+             "#foo {:x 1}\n#?(:clj 1 :cljs 2)"
+             "#foo {:x 1}\n#?(:clj 1 :cljs 2)\n(def y 2)")]
+      (is (find r :added))
+      (is (= ['(def y 2)] (:added r))))))
+
+(deftest compare-result-is-edn-compatible
+  (testing "result round-trips through pr-str/edn/read-string"
+    (let [r (structdelta.core/compare-top-level-forms
+             "#foo {:x 1}"
+             "#foo {:x 2}")]
+      (is (= r (edn/read-string (pr-str r)))))))
+
+(deftest compare-is-deterministic
+  (testing "repeated calls return equal results"
+    (let [b "(def a 1)\n(def b 2)"
+          a "(def a 9)\n(def c 3)"]
+      (is (= (structdelta.core/compare-top-level-forms b a)
+             (structdelta.core/compare-top-level-forms b a))))))
