@@ -159,3 +159,39 @@
              "(defn foo [] #(dec %))")]
       (is (= 1 (count (:added r))))
       (is (= 1 (count (:removed r)))))))
+
+(deftest compare-nested-reader-discarded-forms
+  (testing "reader-discarded form inside a list is ignored"
+    (is (= {:added [] :removed []}
+           (structdelta.core/compare-top-level-forms
+            "(+ 1 #_2 3)"
+            "(+ 1 #_2 3)"))))
+  (testing "reader-discarded form inside a vector is ignored"
+    (is (= {:added [] :removed []}
+           (structdelta.core/compare-top-level-forms
+            "[1 #_2 3]"
+            "[1 #_2 3]"))))
+  (testing "reader-discarded form inside a map key is ignored"
+    (is (= {:added [] :removed []}
+           (structdelta.core/compare-top-level-forms
+            "{(fn [] #_2 %) :a}"
+            "{(fn [] #_2 %) :a}"))))
+  (testing "reader-discarded form does not affect structural equality"
+    ;; "(+ 1 #_2 3)" and "(+ 1 3)" should compare equal since #_ is discarded
+    (is (= {:added [] :removed []}
+           (structdelta.core/compare-top-level-forms
+            "(+ 1 #_2 3)"
+            "(+ 1 3)")))))
+
+(deftest compare-odd-map-does-not-throw
+  (testing "odd-length map is handled without exception"
+    (is (= {:added [] :removed []}
+           (structdelta.core/compare-top-level-forms
+            "{:a 1 :b}"
+            "{:a 1 :b}"))))
+  (testing "odd-length map detects changes correctly"
+    (let [r (structdelta.core/compare-top-level-forms
+             "{:a 1 :b}"
+             "{:a 1 :b :c}")]
+      (is (= 1 (count (:added r))))
+      (is (= 1 (count (:removed r)))))))

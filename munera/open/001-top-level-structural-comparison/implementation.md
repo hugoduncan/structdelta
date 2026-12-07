@@ -23,3 +23,4 @@
 - implementation review: added 1 follow-up step (unnecessary declare)
 - removed unnecessary `(declare form-value)` from core.clj; `form-value` is self-recursive only, no mutual recursion. All 16 tests (35 assertions) pass on both `clj -M:test` and `bb test`. clj-kondo clean.
 - implementation review: added 3 follow-up steps (nested uneval exception, odd map exception, undocumented fn sentinel collision)
+- addressed 3 review follow-ups: (1) `filtered-children` now filters `:uneval` nodes, fixing nested `#_` exceptions in lists/vectors/maps; simplified `top-level-forms` to reuse it. (2) `:map` case pads odd-length child lists with nil before `hash-map`. (3) Documented `:fn` sentinel collision as known limitation in `form-value` docstring. Added 6 tests for fixes 1–2. All 18 tests (42 assertions) pass on both `clj -M:test` and `bb test`. clj-kondo clean, cljfmt clean.

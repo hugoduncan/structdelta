@@ -16,11 +16,11 @@
 (def ^:private tagged-literal-discriminator #{::tagged-literal})
 
 (defn- filtered-children
-  "Get non-whitespace, non-comment children of a node."
+  "Get non-whitespace, non-comment, non-reader-discarded children."
   [n]
   (->> (node/children n)
-       (remove node/whitespace?)
-       (remove node/comment?)
+       (remove (some-fn node/whitespace? node/comment?))
+       (remove #(= :uneval (node/tag %)))
        vec))
 
 (defn- fn-descendant?
@@ -45,8 +45,9 @@
 
   Known limitation: a user-written vector of the exact shape
   [#{:structdelta.core/tagged-literal} tag form] would collide with
-  the tagged-literal representation. This is accepted as an extreme
-  edge case unlikely in real Clojure code.
+  the tagged-literal representation. Similarly, [:structdelta.core/fn
+  ...] could collide with a user-written vector of the same shape.
+  Both are accepted as extreme edge cases unlikely in real Clojure code.
 
   Note: metadata on forms (e.g. ^{:doc \"...\"}) is stripped.
   This is intentional scope exclusion per requirements, which list
@@ -73,7 +74,11 @@
     (vec (mapv form-value (filtered-children n)))
 
     :map
-    (apply hash-map (mapv form-value (filtered-children n)))
+    (let [vals (mapv form-value (filtered-children n))]
+      ;; Pad odd-length child lists with nil so hash-map never throws.
+      (apply hash-map (if (odd? (count vals))
+                        (conj vals nil)
+                        vals)))
 
     :set
     (into #{} (mapv form-value (filtered-children n)))
@@ -111,10 +116,7 @@
   "Extract top-level forms as Clojure values.
   Discard whitespace, comments and reader-discarded forms."
   [root]
-  (->> (node/children root)
-       (remove (some-fn node/whitespace? node/comment?))
-       (remove #(= :uneval (node/tag %)))
-       (mapv form-value)))
+  (mapv form-value (filtered-children root)))
 
 (defn- parse-or-error
   "Parse source; on failure return {:error msg} tagged with input-name."
