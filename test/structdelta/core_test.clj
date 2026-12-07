@@ -2,21 +2,8 @@
   (:require
    [clojure.edn :as edn]
    [clojure.test :refer [deftest is testing]]
-   [structdelta.core]
-   [structdelta.cli]
-   [rewrite-clj.zip]))
+   [structdelta.core]))
 
-(deftest core-namespace-loads
-  (testing "structdelta.core loads"
-    (is (find-ns 'structdelta.core))))
-
-(deftest rewrite-clj-available
-  (testing "rewrite-clj.zip is on the classpath"
-    (is (find-ns 'rewrite-clj.zip))))
-
-(deftest cli-main-exists
-  (testing "structdelta.cli/-main exists"
-    (is (fn? structdelta.cli/-main))))
 (deftest top-level-forms-extraction
   (testing "empty string yields no forms"
     (is (= [] (#'structdelta.core/top-level-forms
@@ -108,6 +95,15 @@
              "#foo {:x 1}\n#?(:clj 1 :cljs 2)\n(def y 2)")]
       (is (find r :added))
       (is (= ['(def y 2)] (:added r))))))
+
+(deftest compare-tagged-literal-does-not-collide-with-quote
+  (testing "tagged literal #foo bar differs from (quote foo bar)"
+    (let [r (structdelta.core/compare-top-level-forms
+             "#foo bar"
+             "(quote foo bar)")]
+      ;; They should be different forms, so one removal and one addition
+      (is (= 1 (count (:removed r))))
+      (is (= 1 (count (:added r)))))))
 
 (deftest compare-result-is-edn-compatible
   (testing "result round-trips through pr-str/edn/read-string"

@@ -13,18 +13,20 @@
     (catch Exception e
       {:error (ex-message e)})))
 
+(def ^:private tagged-literal-sentinel ::tagged-literal)
+
 (defn- form-value
   "Convert a form node to an EDN-compatible value.
-  Tagged literals become (tag form), which round-trips through
-  pr-str/edn-read-string; other nodes use node/sexpr."
+  Tagged literals become [::tagged-literal tag form], which cannot
+  collide with user code; other nodes use node/sexpr."
   [n]
   (if (= :reader-macro (node/tag n))
-    (let [[tag & forms] (->> (node/children n)
-                             (remove node/whitespace?)
-                             (mapv form-value))]
-      (list 'quote (symbol (str tag)) (if (= 1 (count forms))
-                                        (first forms)
-                                        (vec forms))))
+    (let [[tag-node & rest-nodes] (->> (node/children n)
+                                       (remove node/whitespace?)
+                                       vec)
+          tag (node/sexpr tag-node)
+          forms (mapv form-value rest-nodes)]
+      (into [tagged-literal-sentinel tag] forms))
     (node/sexpr n)))
 
 (defn- top-level-forms

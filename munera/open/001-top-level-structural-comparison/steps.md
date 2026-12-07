@@ -48,11 +48,11 @@
 
 ## Review follow-ups
 
-- [ ] Tagged literal representation collides with `(quote ...)` source:
+- [x] Tagged literal representation collides with `(quote ...)` source:
   `form-value` converts `#foo bar` to `(quote foo bar)`, which compares
   equal to an actual `(quote foo bar)` form. Use a representation that
   cannot collide with user code (e.g. a namespaced keyword sentinel or
   a vector with a marker element).
-- [ ] Remove unused requires from `core_test.clj`: `rewrite-clj.zip`
+- [x] Remove unused requires from `core_test.clj`: `rewrite-clj.zip`
   and `structdelta.cli` are required but only used in trivial
   scaffolding tests that could be removed or moved.
