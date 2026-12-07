@@ -21,3 +21,4 @@
 - implementation review: added 1 follow-up step (anonymous function determinism bug)
 - addressed anonymous function determinism bug: replaced `form-value` with fully recursive `node->edn` conversion that handles `:fn` nodes via `[:structdelta.core/fn converted-children]` representation, avoiding non-deterministic gensym names from `node/sexpr`. Also handles `:meta`, `:list`, `:vector`, `:map`, `:set`, `:deref`, `:unquote`, `:unquote-splicing`, `:eval`, `:quote`, `:var`, and `:syntax-quote` (with `:fn` fallback) node types recursively. Added 5 determinism tests for anonymous functions in various contexts. All 16 tests (35 assertions) pass on both `clj -M:test` and `bb test`.
 - implementation review: added 1 follow-up step (unnecessary declare)
+- removed unnecessary `(declare form-value)` from core.clj; `form-value` is self-recursive only, no mutual recursion. All 16 tests (35 assertions) pass on both `clj -M:test` and `bb test`. clj-kondo clean.

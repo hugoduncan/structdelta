@@ -30,8 +30,6 @@
       (try (boolean (some fn-descendant? (node/children n)))
            (catch Exception _ false))))
 
-(declare form-value)
-
 (defn- form-value
   "Recursively convert a rewrite-clj node to EDN-compatible data.
 
