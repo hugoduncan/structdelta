@@ -1,0 +1,4 @@
+{:paths ["src" "test"]
+ :tasks {:requires ([structdelta.test-runner])
+         test {:doc "Run the test suite."
+               :task (structdelta.test-runner/-main)}}}

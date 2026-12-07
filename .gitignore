@@ -1,1 +1,4 @@
 /.psi/metrics.edn
+/target
+/.cpcache
+/.nrepl-port
