@@ -183,6 +183,23 @@
             "(+ 1 #_2 3)"
             "(+ 1 3)")))))
 
+(deftest compare-syntax-quote-does-not-collide-with-quote
+  (testing "syntax-quote `(a b) differs from quote '(a b)"
+    (let [r (structdelta.core/compare-top-level-forms
+             "`(a b)"
+             "'(a b)")]
+      ;; They should be different forms, so one removal and one addition
+      (is (= 1 (count (:removed r))))
+      (is (= 1 (count (:added r))))))
+  (testing "identical syntax-quote reports no changes"
+    (let [src "`(a b)"]
+      (is (= {:added [] :removed []}
+             (structdelta.core/compare-top-level-forms src src)))))
+  (testing "syntax-quote with anonymous function is deterministic"
+    (let [src "`(#(inc %))"]
+      (is (= {:added [] :removed []}
+             (structdelta.core/compare-top-level-forms src src))))))
+
 (deftest compare-odd-map-does-not-throw
   (testing "odd-length map is handled without exception"
     (is (= {:added [] :removed []}

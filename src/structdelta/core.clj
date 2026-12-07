@@ -23,13 +23,6 @@
        (remove #(= :uneval (node/tag %)))
        vec))
 
-(defn- fn-descendant?
-  "Check if a node tree contains any :fn nodes."
-  [n]
-  (or (= :fn (node/tag n))
-      (try (boolean (some fn-descendant? (node/children n)))
-           (catch Exception _ false))))
-
 (defn- form-value
   "Recursively convert a rewrite-clj node to EDN-compatible data.
 
@@ -43,11 +36,16 @@
   discriminator that is practically impossible for user code to produce
   as a top-level form.
 
+  Syntax-quote nodes (:syntax-quote) use
+  [:structdelta.core/syntax-quote form] to avoid collision with
+  :quote, which node/sexpr would convert to the same (quote ...) shape.
+
   Known limitation: a user-written vector of the exact shape
   [#{:structdelta.core/tagged-literal} tag form] would collide with
   the tagged-literal representation. Similarly, [:structdelta.core/fn
-  ...] could collide with a user-written vector of the same shape.
-  Both are accepted as extreme edge cases unlikely in real Clojure code.
+  ...] and [:structdelta.core/syntax-quote ...] could collide with
+  user-written vectors of the same shape. All are accepted as extreme
+  edge cases unlikely in real Clojure code.
 
   Note: metadata on forms (e.g. ^{:doc \"...\"}) is stripped.
   This is intentional scope exclusion per requirements, which list
@@ -103,11 +101,10 @@
     (list 'var (form-value (first (filtered-children n))))
 
     :syntax-quote
-    ;; syntax-quote conversion is complex; for forms without :fn descendants,
-    ;; use node/sexpr. For forms with :fn, use a stable fallback.
-    (if (fn-descendant? n)
-      [:structdelta.core/syntax-quote (form-value (first (filtered-children n)))]
-      (node/sexpr n))
+    ;; Always use a sentinel to avoid collision with :quote.
+    ;; node/sexpr converts `(a b) to (quote (a b)), which is identical
+    ;; to the representation of '(a b), violating R4.
+    [:structdelta.core/syntax-quote (form-value (first (filtered-children n)))]
 
     ;; Default: tokens and other simple nodes
     (node/sexpr n)))
