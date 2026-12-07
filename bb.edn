@@ -1,4 +1,8 @@
 {:paths ["src" "test"]
  :tasks {:requires ([structdelta.test-runner])
          test {:doc "Run the test suite."
-               :task (structdelta.test-runner/-main)}}}
+               :task (structdelta.test-runner/-main)}
+         fmt-check {:doc "Check formatting of src and test with cljfmt."
+                    :task (shell "cljfmt" "check" "src" "test")}
+         fmt-fix {:doc "Fix formatting of src and test with cljfmt."
+                  :task (shell "cljfmt" "fix" "src" "test")}}}
