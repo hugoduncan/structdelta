@@ -1,0 +1,1 @@
+{:version 1, :agent-session {:model-provider "llama-swap", :model-id "qwen4-35b-a3b", :thinking-level :high}}

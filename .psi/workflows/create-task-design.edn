@@ -1,0 +1,8 @@
+{:steps
+ [{:name "create-design",
+   :type :session,
+   :session-profile :planning,
+   :prompt-workflow "create-task-design-create-design.md"}],
+ :name "create-task-design",
+ :description
+ "Given a stable requirements.md, create design.md for a Munera task"}
