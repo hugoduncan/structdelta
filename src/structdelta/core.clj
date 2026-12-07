@@ -62,13 +62,14 @@
   Returns {:added [...] :removed [...]} in source order,
   or {:error msg} naming the failing input."
   [before after]
-  (let [br (parse-or-error "before" before)
-        ar (parse-or-error "after" after)]
-    (cond
-      (:error br) br
-      (:error ar) ar
-      :else
-      (let [bf (top-level-forms br)
-            af (top-level-forms ar)]
-        {:added   (excess af (frequencies bf))
-         :removed (excess bf (frequencies af))}))))
+  (let [br (parse-or-error "before" before)]
+    (if (:error br)
+      br
+      (let [ar (parse-or-error "after" after)]
+        (cond
+          (:error ar) ar
+          :else
+          (let [bf (top-level-forms br)
+                af (top-level-forms ar)]
+            {:added   (excess af (frequencies bf))
+             :removed (excess bf (frequencies af))}))))))
