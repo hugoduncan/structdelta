@@ -2,8 +2,8 @@
 
 ## Open
 
-- [ ] 001 - Top-level structural comparison of Clojure source strings (`open/001-top-level-structural-comparison`)
+(none)
 
 ## Closed
 
-(none)
+- [x] 001 - Top-level structural comparison of Clojure source strings (`closed/001-top-level-structural-comparison`)
