@@ -85,3 +85,6 @@
   the determinism requirement. Affects any form with anonymous functions, even
   nested (e.g. `(defn foo [] #(inc %))`). Fix: use a stable representation for
   `:fn` nodes (e.g. `node/string` or a custom conversion that avoids gensyms).
+- [ ] Remove unnecessary `(declare form-value)` from `core.clj`: coding
+  standards say "Only use `declare` for mutual recursion"; `form-value` is
+  self-recursive only, so the declare adds noise with no benefit.
