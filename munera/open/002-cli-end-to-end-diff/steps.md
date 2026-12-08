@@ -2,40 +2,40 @@
 
 ## Slice 1: CLI implementation and tests
 
-- [ ] Implement `structdelta.cli/run` per design Interface steps 1–4:
+- [x] Implement `structdelta.cli/run` per design Interface steps 1–4:
       argument count check; `.isFile` pre-check + `slurp` in `try/catch`
       per path (before, then after); delegate to
       `compare-top-level-forms`; success prints `(pr-str result)` +
       newline to `out`, returns 0; failure prints one
       `structdelta: <detail>` line to `err`, returns 1 (D1–D5)
-- [ ] Verify with a quick REPL check: `run` on a temp file pair returns
+- [x] Verify with a quick REPL check: `run` on a temp file pair returns
       0 and prints the expected map; `run` with wrong arg count returns
       1 with a stderr line
-- [ ] Replace placeholder `-main` with
+- [x] Replace placeholder `-main` with
       `(System/exit (run *command-line-args* *out* *err*))` (D1, D2)
-- [ ] Manual check: `clojure -M -m structdelta.cli` with no args exits
+- [x] Manual check: `clojure -M -m structdelta.cli` with no args exits
       non-zero with usage on stderr; with two valid files prints the
       diff and exits 0
-- [ ] Add `test/structdelta/cli_test.clj` (temp files/dirs,
+- [x] Add `test/structdelta/cli_test.clj` (temp files/dirs,
       `StringWriter`s, call `run` directly — D7) and register it in
       `structdelta.test-runner`: require `[structdelta.cli-test]` and
       add `'structdelta.cli-test` to the existing `t/run-tests` call
       in `-main` (there is no separate `run-tests` function)
-- [ ] Success-path tests: added form; removed form; identical files →
+- [x] Success-path tests: added form; removed form; identical files →
       status 0, stdout is the expected `pr-str` map + newline (R1–R3)
-- [ ] Argument-count tests: 0, 1, and 3 args → status 1, empty stdout,
+- [x] Argument-count tests: 0, 1, and 3 args → status 1, empty stdout,
       one stderr line (R4)
-- [ ] File-failure tests: missing path (both positions); directory as a
+- [x] File-failure tests: missing path (both positions); directory as a
       path → status 1, stderr names the path (R4, D3)
-- [ ] Parse-failure tests: invalid `before` and invalid `after` →
+- [x] Parse-failure tests: invalid `before` and invalid `after` →
       status 1, stderr contains the core error message naming the
       failing input (R4)
-- [ ] No-evaluation test: file with `(throw (Exception. "boom"))` as a
+- [x] No-evaluation test: file with `(throw (Exception. "boom"))` as a
       top-level form diffs successfully, status 0
-- [ ] Determinism test: two `run` calls with equal inputs produce
+- [x] Determinism test: two `run` calls with equal inputs produce
       identical stdout strings
-- [ ] Run `clj -M:test`; full suite green
-- [ ] Run `bb test` after Slice 1 (the shared test runner changed);
+- [x] Run `clj -M:test`; full suite green
+- [x] Run `bb test` after Slice 1 (the shared test runner changed);
       confirm it is still green
 
 ## Slice 2: Babashka wiring, end-to-end verification, README

@@ -25,3 +25,10 @@
   design-steps.md item (stale README Maturity section) resolved:
   decision recorded in task-decisions.md — update Maturity wording as
   part of R7; plan.md and steps.md updated. All follow-ups complete.
+
+- Slice 1 complete: `run`/`-main` verified via CLI invocations (success,
+  no args, missing file, directory, parse error all behave per design).
+  Added `test/structdelta/cli_test.clj` (9 tests) and registered it in
+  `structdelta.test-runner`. `clj -M:test` and `bb test` green (29
+  tests); `bb fmt check` and `bb lint` clean. Tests assert stderr
+  substrings, not exact wording, per design assumption.
