@@ -55,3 +55,5 @@
 - Test-shaper review: 1 follow-up step added (assertion style inconsistency).
 
 - Addressed test-shaper follow-up: replaced `.contains` with `str/includes?` in `directory-as-path` test for assertion-style consistency. Tests, fmt, lint all green.
+
+- Docs review: 1 follow-up step added (stale `docs/requirements.md` scope note).

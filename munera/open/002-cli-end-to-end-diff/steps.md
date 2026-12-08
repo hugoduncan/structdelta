@@ -64,3 +64,9 @@
 - [x] Replace `.contains` with `str/includes?` in `directory-as-path`
       test (line 84 of `cli_test.clj`) to match the assertion style
       used everywhere else in the file
+
+## Follow-up: docs review
+
+- [ ] Update `docs/requirements.md` "Current scope note" — it still
+      claims "no functionality is implemented", which is stale after
+      tasks 001 and 002 delivered working comparison and CLI
