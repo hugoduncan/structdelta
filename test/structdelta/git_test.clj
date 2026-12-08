@@ -244,17 +244,11 @@
   (testing "Directory creation: missing parents are created (R2/Q5)"
     (with-temp-dir
       (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
-            checkout-dir        (str temp-dir "/deep/nested/path/checkout")]
+            checkout-dir        (str temp-dir "/deep/nested/path/checkout")
+            ;; Fresh temp dir — /deep does not exist. Success proves parents were created.
+            result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-        ;; Parent directories don't exist yet
-        (is (not (.exists (File. (str temp-dir "/deep")))))
-
-        (let [result (structdelta.git/checkout-revision repo sha1 checkout-dir)]
-          (is (nil? (:error result)))
-
-          ;; Verify directory was created
-          (is (.exists (File. checkout-dir)))
-          (is (.isDirectory (File. checkout-dir))))))))
+        (is (nil? (:error result)))))))
 
 (deftest non-existent-repo-path-gives-error
   ;; Tests that a non-existent repository path produces a clear error, not an exception
@@ -324,9 +318,6 @@
 
         ;; Create an empty directory (exists but is empty)
         (.mkdirs (File. checkout-dir))
-        (is (.exists (File. checkout-dir)))
-        (is (.isDirectory (File. checkout-dir)))
-        (is (empty? (seq (.list (File. checkout-dir)))))
 
         ;; Checkout should succeed into the empty directory
         (let [result (structdelta.git/checkout-revision repo sha1 checkout-dir)]

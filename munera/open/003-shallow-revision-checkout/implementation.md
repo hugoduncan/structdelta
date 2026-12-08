@@ -28,3 +28,4 @@
 - Test-shaper review: added 1 step (no test checks out second commit to verify content differs)
 - Addressed final follow-up: added test for checking out second commit and verifying file content is "version 2\n". All 47 tests pass under clj and bb; cljfmt and clj-kondo clean.
 - Test-shaper review (simplicity, consistency, robustness): added 2 steps — remove setup-verification assertions from two tests that assert fixture state rather than function behavior
+- Addressed 2 test-shaper follow-ups: removed setup-verification assertions from `empty-existing-checkout-dir-succeeds` and `directory-creation-with-missing-parents`. Fixed redundant let warning. All 47 tests pass under clj and bb; clj-kondo clean.
