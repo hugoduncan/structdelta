@@ -26,3 +26,4 @@
 - Review: no new actionable issues found.
 - Task-test-review skill review (third pass): no new actionable issues found.
 - Test-shaper review: added 1 step (no test checks out second commit to verify content differs)
+- Addressed final follow-up: added test for checking out second commit and verifying file content is "version 2\n". All 47 tests pass under clj and bb; cljfmt and clj-kondo clean.

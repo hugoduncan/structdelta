@@ -333,3 +333,19 @@
           (is (nil? (:error result)))
           (is (= checkout-dir (:path result)))
           (is (= sha1 (:sha result))))))))
+
+(deftest checkout-second-commit-matches-content
+  ;; Tests that checking out the second commit produces file content matching that commit
+  (testing "Checkout works for arbitrary commits, not just the first"
+    (with-temp-dir
+      (let [{:keys [repo sha2]} (create-fixture-repo! temp-dir)
+            checkout-dir        (str temp-dir "/checkout")
+            result              (structdelta.git/checkout-revision repo sha2 checkout-dir)]
+
+        (is (nil? (:error result)))
+        (is (= checkout-dir (:path result)))
+        (is (= sha2 (:sha result)))
+
+        ;; Verify file content matches second commit
+        (let [content (slurp (str checkout-dir "/file.txt"))]
+          (is (= "version 2\n" content)))))))
