@@ -83,7 +83,7 @@
 
 ## Follow-up: code-shaper review (second pass)
 
-- [ ] Rename `fail` to `fail!` in `cli.clj`: `fail` writes to the error
+- [x] Rename `fail` to `fail!` in `cli.clj`: `fail` writes to the error
       stream (side effect) but lacks the bang suffix, while `print-line!`
       — which also writes to a stream — has one. The Clojure convention
       is to use a bang for functions with side effects. Rename the

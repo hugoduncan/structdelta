@@ -21,7 +21,7 @@
         (catch Exception e
           {:error (str path ": " (ex-message e))})))))
 
-(defn- fail
+(defn- fail!
   "Print error message to err and return exit status 1."
   [err msg]
   (print-line! err (str "structdelta: " msg))
@@ -34,18 +34,18 @@
   Never throws for bad input."
   [args out err]
   (if (not= 2 (count args))
-    (fail err "usage: structdelta <before> <after>")
+    (fail! err "usage: structdelta <before> <after>")
     (let [[before-path after-path] args
           before-result (read-source before-path)]
       (if (:error before-result)
-        (fail err (:error before-result))
+        (fail! err (:error before-result))
         (let [after-result (read-source after-path)]
           (if (:error after-result)
-            (fail err (:error after-result))
+            (fail! err (:error after-result))
             (let [result (compare-top-level-forms (:source before-result)
                                                   (:source after-result))]
               (if (:error result)
-                (fail err (:error result))
+                (fail! err (:error result))
                 (do (print-line! out (pr-str result))
                     0)))))))))
 

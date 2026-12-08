@@ -67,3 +67,5 @@
 - Addressed code-shaper follow-up: extracted `fail` helper to reduce nesting depth in `run`. Each error branch now calls `(fail err msg)` instead of repeating the print-and-return pattern. Tests, fmt, lint all green.
 
 - Code-shaper review (second pass): 1 follow-up step added (rename `fail` to `fail!` for naming consistency).
+
+- Addressed code-shaper second-pass follow-up: renamed `fail` to `fail!` in `cli.clj` (definition + 4 call sites) for naming consistency with `print-line!`. Tests, fmt, lint all green.
