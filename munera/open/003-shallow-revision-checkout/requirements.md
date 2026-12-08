@@ -58,7 +58,7 @@ Out of scope (separate tasks):
 - R3. That location holds a checkout of the given revision. The files
   match the committed state at that revision.
 - R4. The checkout is shallow. It carries only the given revision, not
-  the full history. Depth 1 is the target.
+  the full history. The depth must be exactly 1 (AC2 verifies this).
 - R5. The function returns a map with at least two keys: `:path`, the
   path to the checkout directory, and `:sha`, the full commit SHA of
   the checked out version. The SHA resolves from any accepted revision
@@ -67,6 +67,8 @@ Out of scope (separate tasks):
   it, and its working tree stays as it was.
 - R7. Failure gives a clear error: the path is not a git repository, or
   the revision does not exist, or the checkout directory is unusable.
+  A checkout directory inside the source repository counts as an
+  unusable checkout directory (R2), and must produce this error.
   The error must say which case failed.
 - R8. The code runs under both Clojure and Babashka with no changes
   (project constraint, see README and D-01).
@@ -97,8 +99,9 @@ Each criterion names the requirement it verifies.
   and its ref list is unchanged.
 - AC5 (R7): A non-repo path gives an error that says so. An unknown
   revision gives an error that says so. A non-empty checkout directory
-  gives an error that says so. None of these cases crashes with an
-  opaque message.
+  gives an error that says so. A checkout directory inside the fixture
+  repository gives an error that says so. None of these cases crashes
+  with an opaque message.
 - AC6 (R8): The test suite passes under both `bb test` and the Clojure
   test runner.
 
