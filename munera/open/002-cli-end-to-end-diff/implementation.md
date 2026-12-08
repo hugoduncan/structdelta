@@ -59,3 +59,5 @@
 - Docs review: 1 follow-up step added (stale `docs/requirements.md` scope note).
 
 - Addressed docs-review follow-up: updated `docs/requirements.md` "Current scope note" to reflect delivered functionality (library comparison + CLI) instead of claiming no functionality is implemented. Tests, fmt, lint all green.
+
+- Docs review (second pass): no new actionable issues. README, docs/, and systura entity docs are accurate and consistent with the implementation.
