@@ -2,13 +2,13 @@
 
 ## Slice 1: implementation and unit tests
 
-- [ ] Add `babashka/process {:mvn/version "0.6.26"}` to `deps.edn`;
+- [x] Add `babashka/process {:mvn/version "0.6.26"}` to `deps.edn`;
       verify `babashka.process` resolves under `clj`
-- [ ] Implement `structdelta.git/checkout-revision` per design
+- [x] Implement `structdelta.git/checkout-revision` per design
       Algorithm steps 1–7 (validate repo; resolve revision incl.
       abbreviated-SHA rejection; validate checkout dir; init; shallow
       fetch from `file://`; checkout FETCH_HEAD; return `{:path :sha}`)
-- [ ] Quick REPL check: scratch fixture repo, call returns `{:path :sha}`
+- [x] Quick REPL check: scratch fixture repo, call returns `{:path :sha}`
 - [ ] Add `test/structdelta/git_test.clj` with real fixture repos in
       temp dirs (no mocks); register in `structdelta.test-runner`
 - [ ] AC1 test: two-commit fixture; older commit checked out; file
