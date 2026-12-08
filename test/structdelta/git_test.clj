@@ -36,6 +36,7 @@
 
 (defmacro with-temp-dir
   "Execute body with a fresh temp directory bound to temp-dir. Cleans up after."
+  {:clj-kondo/macroexpand-hook true}
   [& body]
   `(let [td# (temp-dir!)]
      (try

@@ -1,0 +1,1 @@
+{:hooks {:macroexpand {structdelta.git-test/with-temp-dir clj-kondo.gen-macros.structdelta.git-test/with-temp-dir}}}
