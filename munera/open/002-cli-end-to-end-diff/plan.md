@@ -35,7 +35,10 @@ Steps:
    args prints a usage line to stderr and exits non-zero; with two valid
    files prints the diff and exits 0.
 3. Add `test/structdelta/cli_test.clj` and register it in
-   `structdelta.test-runner` (require + add to `run-tests`). Tests use
+   `structdelta.test-runner`: require `[structdelta.cli-test]` and add
+   `'structdelta.cli-test` to the existing `t/run-tests` call (the
+   runner has no `run-tests` function; `-main` calls
+   `clojure.test/run-tests` inline). Tests use
    temp files/dirs and `StringWriter`s, calling `run` directly (D1, D7).
    One test per acceptance row; see edge cases below. Requires: step 1.
    Check: `clj -M:test` green; `bb test` also green (the runner is

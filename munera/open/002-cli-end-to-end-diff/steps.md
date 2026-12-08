@@ -18,7 +18,9 @@
       diff and exits 0
 - [ ] Add `test/structdelta/cli_test.clj` (temp files/dirs,
       `StringWriter`s, call `run` directly — D7) and register it in
-      `structdelta.test-runner`
+      `structdelta.test-runner`: require `[structdelta.cli-test]` and
+      add `'structdelta.cli-test` to the existing `t/run-tests` call
+      in `-main` (there is no separate `run-tests` function)
 - [ ] Success-path tests: added form; removed form; identical files →
       status 0, stdout is the expected `pr-str` map + newline (R1–R3)
 - [ ] Argument-count tests: 0, 1, and 3 args → status 1, empty stdout,
