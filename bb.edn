@@ -1,9 +1,17 @@
-{:paths ["src" "test"]
- :tasks {:requires ([structdelta.cli] [structdelta.test-runner])
+{:paths ["src"]
+ :tasks {:requires ([structdelta.cli])
          diff {:doc "Diff two Clojure files: bb diff <before> <after>"
                :task (apply structdelta.cli/-main *command-line-args*)}
-         test {:doc "Run the test suite."
-               :task (structdelta.test-runner/-main)}
+         test {:doc "Run tests"
+               :extra-paths ["test"]
+               :extra-deps
+               {io.github.cognitect-labs/test-runner
+                {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
+               :task (exec 'cognitect.test-runner.api/test)
+               :exec-args {:dirs ["test"]}
+               :org.babashka/cli
+               {:coerce {:nses [:symbol]
+                         :vars [:symbol]}}}
          fmt {:doc "Check formatting of src and test with cljfmt. Usage: bb fmt [check|fix] (default: check)."
               :task (let [[cmd & _] *command-line-args*]
                       (case cmd
