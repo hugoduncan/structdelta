@@ -1,0 +1,41 @@
+# Task decisions: task 003
+
+Internal execution decisions for this task. Created during design;
+revised during execution if needed.
+
+## Design decisions
+
+- Namespace `structdelta.git`, public function `checkout-revision`.
+  Private helper `run-git` wraps `babashka.process/shell` (with
+  `:continue true`) with a uniform `{:exit :out :err}` return shape.
+- Dependency: `babashka/process {:mvn/version "0.6.26"}` added to
+  `deps.edn`. Built into Babashka; no `bb.edn` change. User-directed
+  revision of the original ProcessBuilder design (which assumed
+  babashka.process was unavailable under Clojure CLI — it is available
+  as a Maven artifact, verified by spike).
+- Error values (`{:error msg}`) for all expected failures; exceptions
+  propagate only for unexpected infrastructure faults (missing git
+  binary, OS-level IO failure). Consistent with task 001 convention.
+- Strict revision validation: 40-hex regex for SHAs, `show-ref --verify
+  --quiet` against `refs/tags/` and `refs/heads/` for named refs. This
+  rejects HEAD and relative specifiers without special-casing.
+- Resolve revision to full SHA in source repo before fetching. Fetch by
+  resolved SHA eliminates ambiguity and provides `:sha` for free.
+- Checkout via init + fetch-from-path (no clone, no remote left behind).
+  Detached HEAD at FETCH_HEAD, depth 1.
+- Canonical-path containment check rejects both exact equality
+  (`checkout-dir == repo-path`) and strict containment (prefix +
+  separator). Handles symlinks and relative paths correctly. Review
+  finding: original draft only checked prefix, missing the equality
+  case; fixed during design review.
+- Sequential stdout/stderr reads in `run-git`; all git commands produce
+  small output, so no concurrent-read complexity is needed.
+- Tests build real fixture git repos in temp directories using the same
+  `run-git` helper / `babashka.process/shell`. No mocks. Each test
+  cleans up its temp tree.
+- New test namespace `structdelta.git-test`, registered in
+  `structdelta.test-runner`.
+
+## Plan decisions
+
+(to be filled during planning)
