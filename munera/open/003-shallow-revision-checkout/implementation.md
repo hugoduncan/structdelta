@@ -25,3 +25,4 @@
 - Addressed final test-shaper follow-up: added test for empty existing checkout directory succeeding. All 46 tests pass under clj and bb; cljfmt clean.
 - Review: no new actionable issues found.
 - Task-test-review skill review (third pass): no new actionable issues found.
+- Test-shaper review: added 1 step (no test checks out second commit to verify content differs)
