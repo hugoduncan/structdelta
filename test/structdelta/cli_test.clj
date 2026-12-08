@@ -69,7 +69,7 @@
         (let [r (run-cli args)]
           (is (= 1 (:status r)))
           (is (= "" (:out r)))
-          (is (.contains (:err r) missing)))))))
+          (is (str/includes? (:err r) missing)))))))
 
 (deftest directory-as-path
   (testing "a directory as a path exits 1 and stderr names the path"
@@ -91,12 +91,12 @@
         (let [r (run-cli [bad good])]
           (is (= 1 (:status r)))
           (is (= "" (:out r)))
-          (is (.contains (:err r) "before"))))
+          (is (str/includes? (:err r) "before"))))
       (testing "invalid after"
         (let [r (run-cli [good bad])]
           (is (= 1 (:status r)))
           (is (= "" (:out r)))
-          (is (.contains (:err r) "after")))))))
+          (is (str/includes? (:err r) "after")))))))
 
 (deftest no-evaluation
   (testing "a file containing a throwing form diffs successfully"
