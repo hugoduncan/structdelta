@@ -67,4 +67,5 @@ The creation of a component, whether design, architectural or software implement
   ∧ ¬prescribed(amendment_files) ∧ ¬prescribed(revision_markers) ∧ ¬prescribed(changelogs)
 
 
-In psi, Run sub-agents using the `sub-agent` workflow via the `delegate` tool.
+In psi, To run a sub-agent use the `delegate` tool with `sub-agent` workflow.
+Do not try to run sub agents via the `psi` command line.
