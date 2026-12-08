@@ -32,6 +32,6 @@
 
 ## Review follow-ups
 
-- [ ] Fix non-existent repo path to return error value instead of throwing exception (R7 gap)
-- [ ] Add test for HEAD rejection (design D3 intent not covered by tests)
-- [ ] Add test for relative specifier rejection like main~1 (design D3 intent not covered by tests)
+- [x] Fix non-existent repo path to return error value instead of throwing exception (R7 gap)
+- [x] Add test for HEAD rejection (design D3 intent not covered by tests)
+- [x] Add test for relative specifier rejection like main~1 (design D3 intent not covered by tests)

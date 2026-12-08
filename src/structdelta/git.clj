@@ -9,13 +9,15 @@
 
 (defn- run-git
   "Run git with args in dir. Returns {:exit n :out s :err s}.
-  Never throws for non-zero git exits."
+  Never throws for non-zero git exits or missing directories."
   [dir & args]
-  (let [{:keys [exit out err]}
-        (apply process/shell
-               {:dir dir :out :string :err :string :continue true}
-               "git" args)]
-    {:exit exit :out (str/trim out) :err (str/trim err)}))
+  (if-not (.isDirectory (File. dir))
+    {:exit 128 :out "" :err (str "not a directory: " dir)}
+    (let [{:keys [exit out err]}
+          (apply process/shell
+                 {:dir dir :out :string :err :string :continue true}
+                 "git" args)]
+      {:exit exit :out (str/trim out) :err (str/trim err)})))
 
 (defn- resolve-revision
   "Resolve revision to a full commit SHA in repo-path.

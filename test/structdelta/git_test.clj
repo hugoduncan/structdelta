@@ -234,3 +234,33 @@
         ;; Verify directory was created
         (is (.exists (File. checkout-dir)))
         (is (.isDirectory (File. checkout-dir)))))))
+
+(deftest non-existent-repo-path-gives-error
+  (testing "R7: non-existent repo path gives clear error, not exception"
+    (let [non-existent (str *temp-dir* "/does-not-exist")
+          checkout-dir (str *temp-dir* "/checkout")]
+
+      ;; Directory does not exist at all
+      (is (not (.exists (File. non-existent))))
+
+      (let [result (structdelta.git/checkout-revision non-existent "abc123" checkout-dir)]
+        (is (find result :error))
+        (is (re-find #"not a git repository" (:error result)))))))
+
+(deftest head-rejected
+  (testing "D3: HEAD is rejected as revision specifier"
+    (let [{:keys [repo]} (create-fixture-repo! *temp-dir*)
+          checkout-dir   (str *temp-dir* "/checkout")
+          result         (structdelta.git/checkout-revision repo "HEAD" checkout-dir)]
+
+      (is (find result :error))
+      (is (re-find #"revision not found" (:error result))))))
+
+(deftest relative-specifier-rejected
+  (testing "D3: relative specifier like main~1 is rejected"
+    (let [{:keys [repo]} (create-fixture-repo! *temp-dir*)
+          checkout-dir   (str *temp-dir* "/checkout")
+          result         (structdelta.git/checkout-revision repo "main~1" checkout-dir)]
+
+      (is (find result :error))
+      (is (re-find #"revision not found" (:error result))))))
