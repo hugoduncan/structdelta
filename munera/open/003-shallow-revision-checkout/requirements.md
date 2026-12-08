@@ -3,9 +3,9 @@
 ## Purpose
 
 Provide one building block for version diffing. A function checks out
-one revision of a local git repository into a new temporary location.
-The checkout is shallow. The return value includes the path to the
-checkout.
+one revision of a local git repository into a caller-supplied
+directory. The checkout is shallow. The return value includes the
+path to the checkout.
 
 A later task will call this function twice, once per version, and diff
 the two checkouts. This task delivers only the single-checkout block.
@@ -24,9 +24,9 @@ In scope:
 
 - One library function in the structdelta source tree. The namespace
   and name are design choices, not requirements.
-- Input: a path to a local git repository, and one revision specifier.
-- Output: a value that includes the path to a shallow checkout of that
-  revision at a temporary location.
+- Input: a path to a local git repository, one revision specifier, and
+  a directory for the checkout.
+- Output: a value that includes the path to the shallow checkout.
 
 Out of scope (separate tasks):
 
@@ -35,26 +35,29 @@ Out of scope (separate tasks):
 - Working-tree state, meaning uncommitted changes. Committed revisions
   only.
 - A CLI command. This is a library building block (see D-05).
-- Cleanup of temporary directories. The caller owns cleanup.
+- Cleanup of the checkout directory. The caller owns cleanup.
 
 ## Requirements
 
-- R1. The function takes the path to a local git repository and one
-  revision specifier. Any rev-parseable ref is accepted: commit SHA,
-  tag name, or branch name.
-- R2. The function creates a new temporary location that is not inside
-  the source repository.
+- R1. The function takes the path to a local git repository, one
+  revision specifier, and a directory for the checkout. Any
+  rev-parseable ref is accepted: commit SHA, tag name, or branch name.
+- R2. The function checks out into the given directory. It must not be
+  inside the source repository. If the directory already exists and is
+  non-empty, the function fails with a clear error.
 - R3. That location holds a checkout of the given revision. The files
   match the committed state at that revision.
 - R4. The checkout is shallow. It carries only the given revision, not
   the full history. Depth 1 is the target.
 - R5. The function returns a map with at least two keys: `:path`, the
-  path to the checkout, and `:sha`, the full commit SHA of the checked
-  out version. The SHA resolves from any accepted ref form (R1).
+  path to the checkout directory, and `:sha`, the full commit SHA of
+  the checked out version. The SHA resolves from any accepted ref form
+  (R1).
 - R6. The source repository is not changed. No new branches or refs in
   it, and its working tree stays as it was.
 - R7. Failure gives a clear error: the path is not a git repository, or
-  the revision does not exist. The error must say which case failed.
+  the revision does not exist, or the checkout directory is unusable.
+  The error must say which case failed.
 - R8. The code runs under both Clojure and Babashka with no changes
   (project constraint, see README and D-01).
 
@@ -83,7 +86,8 @@ Each criterion names the requirement it verifies.
 - AC4 (R6): After the call, `git status` in the source repo is clean
   and its ref list is unchanged.
 - AC5 (R7): A non-repo path gives an error that says so. An unknown
-  revision gives an error that says so. Neither case crashes with an
+  revision gives an error that says so. A non-empty checkout directory
+  gives an error that says so. None of these cases crashes with an
   opaque message.
 - AC6 (R8): The test suite passes under both `bb test` and the Clojure
   test runner.
@@ -99,7 +103,6 @@ Each criterion names the requirement it verifies.
 
 ## Causes of incidental complexity
 
-- Temporary directory naming and collision avoidance.
 - Shelling out to the git CLI, because no git library is in deps. This
   brings process handling and error capture. Keep it minimal.
 
@@ -109,8 +112,11 @@ Each criterion names the requirement it verifies.
   name, or branch name. Folded into R1 and AC3.
 - Q2 (resolved): The return value is a map with `:path` and `:sha`.
   Folded into R5 and AC3.
-- Q3 (resolved): The caller cleans up the temporary directory. Cleanup
+- Q3 (resolved): The caller cleans up the checkout directory. Cleanup
   is out of scope for this task.
+- Q4 (resolved): The caller supplies the checkout directory. The
+  function does not create a temporary location. Folded into R1, R2,
+  and AC5.
 
 ## Criticality
 
