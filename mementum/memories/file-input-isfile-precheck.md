@@ -1,0 +1,3 @@
+💡 Deterministic file rejection: `.isFile` pre-check before `slurp`
+
+Whether reading a directory throws (and with what message) varies by platform, so relying on `slurp` exceptions alone gives non-deterministic failure behaviour. Pattern from task 002: check `(when-not (.isFile (java.io.File p)) ...)` first — one deterministic check covers missing path, directory, and other non-regular files — then wrap `slurp` in `try/catch` for remaining IO errors. `java.io.File` works identically under Clojure and Babashka.
