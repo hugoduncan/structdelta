@@ -36,6 +36,11 @@ and receive the structural difference as EDN on standard output.
   (`bb diff <before> <after>`).
 - R6. Work under both Clojure (`clojure -M -m structdelta.cli ...`)
   and Babashka, with no code changes between them.
+- R7. Update the README to document the `bb diff` command. The README
+  currently documents only `bb test` and `bb install`. The new
+  documentation must show how to run `bb diff <before> <after>` and
+  describe the output (EDN on standard output) and failure behaviour
+  (error on standard error, non-zero exit status).
 
 ## Example
 
@@ -119,18 +124,25 @@ marked MV.
 | Case | Expected result | Verifies |
 |---|---|---|
 | Two valid files with one added form | EDN map with `:added` and empty `:removed` on stdout, exit 0 | R1–R3 |
+| Two valid files with one removed form | EDN map with empty `:added` and `:removed` containing the removal on stdout, exit 0 (removal is half of the comparison contract; task 001 R5 and systura R-03) | R2, R3 |
 | Two identical files | EDN map with empty `:added` and `:removed`, exit 0 | R2, R3 |
+| No arguments given | Error on stderr, nothing on stdout, non-zero exit | R4 |
 | One argument given | Error on stderr, nothing on stdout, non-zero exit | R4 |
 | Three arguments given | Error on stderr, nothing on stdout, non-zero exit | R4 |
 | A path does not exist | Error on stderr, nothing on stdout, non-zero exit | R4 |
+| A path exists but cannot be read (for example a directory) | Error on stderr, nothing on stdout, non-zero exit | R4 |
 | One file contains invalid Clojure | Error on stderr, nothing on stdout, non-zero exit | R4 |
 | `bb diff` task runs from repo root (MV) | Same output as the Clojure invocation | R5, R6 |
+| README documents `bb diff` usage (MV) | README shows the `bb diff <before> <after>` command and describes EDN output and failure behaviour; existing `bb test` and `bb install` documentation is unchanged | R7 |
 
 Additional criteria:
 
 - Output is deterministic across repeated runs (same inputs, same
-  bytes).
-- No file content is evaluated during a run.
+  bytes) (MV; project quality requirement "Deterministic results",
+  docs/requirements.md).
+- No file content is evaluated during a run (test; project quality
+  requirement "No loading or evaluation of analysed code",
+  docs/requirements.md).
 
 ## Complexity and risks
 
