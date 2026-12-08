@@ -25,3 +25,10 @@ revised during execution if needed.
 - Tests: new `test/structdelta/cli_test.clj` calling `run` with temp
   files and `StringWriter`s; registered in `structdelta.test-runner`.
   No process spawning in tests.
+
+## Plan decisions
+
+- Two slices: (1) `run` + `-main` + full in-process test suite;
+  (2) `bb.edn` wiring, both-runtimes manual verification, README.
+- Test namespace required as `[structdelta.cli-test]`, matching the
+  existing `[structdelta.core-test]` convention; no alias needed.

@@ -1,1 +1,2 @@
 - no ambiguity review feedback
+- Plan review follow-ups applied: `bb test` now runs after Slice 1 (shared runner), and `bb fmt check` + `bb lint` added to final verification. Gates live in bb.edn (`fmt` shells out to cljfmt, `lint` to clj-kondo).
