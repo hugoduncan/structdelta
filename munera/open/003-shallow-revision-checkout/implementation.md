@@ -9,3 +9,4 @@
 - Review: added 1 step to be addressed
 - Addressed final review follow-up: use fully qualified ref path (`refs/tags/<name>` or `refs/heads/<name>`) in `rev-parse` after tag/branch resolution to avoid ambiguity when both a tag and branch share the same name. Added test for tag/branch name collision. All 45 tests pass under clj and bb.
 - Review: added 1 step (formatting regression in test_runner.clj)
+- Fixed formatting regression in test_runner.clj: restored 2-space indent to `-main` body via `cljfmt fix`. All 45 tests pass under clj and bb; cljfmt check clean.
