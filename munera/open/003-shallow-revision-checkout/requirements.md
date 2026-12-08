@@ -35,20 +35,22 @@ Out of scope (separate tasks):
 - Working-tree state, meaning uncommitted changes. Committed revisions
   only.
 - A CLI command. This is a library building block (see D-05).
-- Cleanup of temporary directories, unless Q3 below is answered.
+- Cleanup of temporary directories. The caller owns cleanup.
 
 ## Requirements
 
 - R1. The function takes the path to a local git repository and one
-  revision specifier.
+  revision specifier. Any rev-parseable ref is accepted: commit SHA,
+  tag name, or branch name.
 - R2. The function creates a new temporary location that is not inside
   the source repository.
 - R3. That location holds a checkout of the given revision. The files
   match the committed state at that revision.
 - R4. The checkout is shallow. It carries only the given revision, not
   the full history. Depth 1 is the target.
-- R5. The return value includes the path to the checkout. The exact
-  shape is open (see Q2).
+- R5. The function returns a map with at least two keys: `:path`, the
+  path to the checkout, and `:sha`, the full commit SHA of the checked
+  out version. The SHA resolves from any accepted ref form (R1).
 - R6. The source repository is not changed. No new branches or refs in
   it, and its working tree stays as it was.
 - R7. Failure gives a clear error: the path is not a git repository, or
@@ -74,8 +76,10 @@ Each criterion names the requirement it verifies.
   The files in the checkout match the content at that commit.
 - AC2 (R4): `git -C <checkout> rev-list --count HEAD` returns 1. This
   proves shallowness, not just correctness.
-- AC3 (R5): The return value includes a path. The path exists, is a
-  git repository, and its HEAD is the requested revision.
+- AC3 (R5): The return value is a map with `:path` and `:sha`. The
+  path exists, is a git repository, and its HEAD equals the SHA. A tag
+  name and a branch name as input resolve to the same full SHA as the
+  commit itself.
 - AC4 (R6): After the call, `git status` in the source repo is clean
   and its ref list is unchanged.
 - AC5 (R7): A non-repo path gives an error that says so. An unknown
@@ -99,24 +103,17 @@ Each criterion names the requirement it verifies.
 - Shelling out to the git CLI, because no git library is in deps. This
   brings process handling and error capture. Keep it minimal.
 
-## Open questions
+## Resolved questions
 
-These change scope or success criteria. They need answers before
-design.
-
-- Q1. Which revision forms must work? Any rev-parseable ref (commit
-  SHA, tag, branch name), or only commit SHAs? Affects R1 and AC5.
-- Q2. What is the return value shape? A plain path string, or a map
-  with `:path` plus other keys such as repo and revision? "Must
-  include the checkout path" suggests a map. If a map, what else does
-  it carry?
-- Q3. Who removes the temporary directory? The caller, or does this
-  function provide cleanup (for example a delete function in its
-  return value)? Affects scope and adds an acceptance criterion if
-  cleanup is in scope.
+- Q1 (resolved): Any rev-parseable ref must work: commit SHA, tag
+  name, or branch name. Folded into R1 and AC3.
+- Q2 (resolved): The return value is a map with `:path` and `:sha`.
+  Folded into R5 and AC3.
+- Q3 (resolved): The caller cleans up the temporary directory. Cleanup
+  is out of scope for this task.
 
 ## Criticality
 
-Unknown, pending user input. Expected: low. This is a building block
-used by later tasks, not a shipped feature. Failure surfaces as an
-error at the call site, not silent data loss. Confirm with the user.
+Low, confirmed by the user's answers being scoped to a building block.
+This function is used by later tasks, not shipped directly. Failure
+surfaces as an error at the call site, not silent data loss.
