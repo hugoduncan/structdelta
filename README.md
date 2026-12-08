@@ -18,14 +18,34 @@ comparison does not imply semantic equivalence.
 
 ## Maturity
 
-Scaffolding stage only. No analysis functionality is implemented yet.
-The tool is not usable for diffing.
+Early stage. The `bb diff` command compares two Clojure files and
+reports structural changes as EDN. Git revision input is future work.
 
 ## AI usage disclaimer
 
 This project is developed with AI assistance. Code, documentation, and
 design decisions are produced collaboratively by a human developer and
 AI coding agents.
+
+## Usage
+
+Diff two Clojure files:
+
+```sh
+bb diff before.clj after.clj
+```
+
+On success, the tool prints one EDN map with `:added` and `:removed`
+collections to standard output and exits 0. On failure (wrong number of
+arguments, unreadable file, or invalid Clojure), it prints one error
+line to standard error, writes nothing to standard output, and exits
+non-zero.
+
+The same command is available under Clojure:
+
+```sh
+clojure -M -m structdelta.cli before.clj after.clj
+```
 
 ## Installation
 

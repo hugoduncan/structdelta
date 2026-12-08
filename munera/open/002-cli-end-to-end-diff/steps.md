@@ -40,21 +40,21 @@
 
 ## Slice 2: Babashka wiring, end-to-end verification, README
 
-- [ ] Add `diff` task to `bb.edn`: extend task `:requires` with
+- [x] Add `diff` task to `bb.edn`: extend task `:requires` with
       `[structdelta.cli]`; task body
       `(apply structdelta.cli/-main *command-line-args*)` (D6, R5)
-- [ ] Check `bb diff` with no args exits non-zero with usage on stderr;
+- [x] Check `bb diff` with no args exits non-zero with usage on stderr;
       `bb test` still green
-- [ ] MV: run the requirements example under both `bb diff` and
+- [x] MV: run the requirements example under both `bb diff` and
       `clojure -M -m structdelta.cli`; confirm byte-identical stdout,
       exit 0 (R5, R6)
-- [ ] MV: run one failure case (e.g. missing file) under both runtimes;
+- [x] MV: run one failure case (e.g. missing file) under both runtimes;
       confirm non-zero exit, stderr-only output (R4, R6)
-- [ ] Update README with a Usage section: `bb diff <before> <after>`,
+- [x] Update README with a Usage section: `bb diff <before> <after>`,
       EDN on stdout, error on stderr + non-zero exit on failure; also
       document the Clojure invocation; leave `bb test`/`bb install`
       docs unchanged (R7); update the Maturity section so it no longer
       claims the tool is unusable for diffing (task-decisions.md)
-- [ ] Run `bb fmt check` and `bb lint`; confirm both pass on the new
+- [x] Run `bb fmt check` and `bb lint`; confirm both pass on the new
       files (`src/structdelta/cli.clj`, `test/structdelta/cli_test.clj`)
-- [ ] Record verification outcomes in implementation.md
+- [x] Record verification outcomes in implementation.md

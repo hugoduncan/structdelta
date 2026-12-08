@@ -32,3 +32,16 @@
   `structdelta.test-runner`. `clj -M:test` and `bb test` green (29
   tests); `bb fmt check` and `bb lint` clean. Tests assert stderr
   substrings, not exact wording, per design assumption.
+
+- Slice 2 complete: added `diff` task to `bb.edn` (requires extended
+  with `[structdelta.cli]`; body applies `-main`). Verified:
+  - `bb diff` no args → exit 1, usage on stderr; `bb test` green (29
+    tests).
+  - Requirements example under both runtimes → identical stdout
+    `{:added [(def bar 2)], :removed []}`, exit 0.
+  - Missing-file case under both runtimes → exit 1, empty stdout,
+    stderr `structdelta: <path>: not a readable file`.
+  - README: added Usage section (bb diff + Clojure invocation, output
+    and failure behaviour); Maturity updated per task-decisions.md;
+    `bb test`/`bb install` docs untouched.
+  - `bb fmt check` and `bb lint` clean.

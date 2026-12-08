@@ -1,5 +1,7 @@
 {:paths ["src" "test"]
- :tasks {:requires ([structdelta.test-runner])
+ :tasks {:requires ([structdelta.cli] [structdelta.test-runner])
+         diff {:doc "Diff two Clojure files: bb diff <before> <after>"
+               :task (apply structdelta.cli/-main *command-line-args*)}
          test {:doc "Run the test suite."
                :task (structdelta.test-runner/-main)}
          fmt {:doc "Check formatting of src and test with cljfmt. Usage: bb fmt [check|fix] (default: check)."
