@@ -65,3 +65,6 @@ The creation of a component, whether design, architectural or software implement
   ∧ authoritative(O,active_tasks) ∧ should(read_before(agents,B,acting))
   ∧ edit_directly(protocol_files) ∧ history_via(git_diff,git_log)
   ∧ ¬prescribed(amendment_files) ∧ ¬prescribed(revision_markers) ∧ ¬prescribed(changelogs)
+
+
+In psi, Run sub-agents using the `sub-agent` workflow via the `delegate` tool.
