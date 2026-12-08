@@ -1,6 +1,6 @@
 # Design steps: follow-ups from review
 
-- [ ] Abbreviated commit SHAs (e.g. `a1b2c3d`): the design's 40-hex
+- [x] Abbreviated commit SHAs (e.g. `a1b2c3d`): the design's 40-hex
   regex sends them to the tag/branch checks, which fail, producing a
   "revision not found" error even though the revision exists. R1 says
   "commit SHA" without specifying full length, and R7 requires errors

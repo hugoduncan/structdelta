@@ -22,7 +22,7 @@ library is added.
 ;; Returns {:error msg} on failure. Never throws for expected errors.
 ;;
 ;; repo-path    — path to a local git repository directory
-;; revision     — commit SHA (40 hex), tag name, or branch name
+;; revision     — commit SHA (full 40 hex characters), tag name, or branch name
 ;; checkout-dir — destination directory; created if absent (with
 ;;                parents); must not be inside repo-path; must not
 ;;                already exist and be non-empty
@@ -42,6 +42,11 @@ these are not "clear error" cases per R7.
    - If `revision` matches `^[0-9a-f]{40}$`: run
      `git cat-file -e <sha>^{commit}`. Exit ≠ 0 → error "revision not
      found".
+   - Else if `revision` matches `^[0-9a-f]{7,39}$`: return error
+     "abbreviated commit SHAs are not accepted; provide the full
+     40-character SHA" (R7). This prevents abbreviated SHAs from
+     falling through to tag/branch checks and producing a misleading
+     "revision not found" error.
    - Else: run `git show-ref --verify --quiet refs/tags/<revision>`;
      if exit = 0, it is a tag. Otherwise run
      `git show-ref --verify --quiet refs/heads/<revision>`; if exit =
@@ -149,6 +154,13 @@ too lenient: `refs/heads/master~1` resolves (verified by spike). Using
 `show-ref --verify --quiet` against explicit ref namespaces plus a 40-hex
 regex for SHAs naturally rejects HEAD, `~1`, and other excluded forms
 without special-casing. This matches R1's "exactly three forms" precisely.
+
+Abbreviated commit SHAs (7–39 hex characters) are explicitly rejected
+with a dedicated error message rather than falling through to the
+tag/branch checks. Without this guard, an abbreviated SHA would fail
+both `show-ref` lookups and produce a misleading "revision not found"
+error. The explicit rejection satisfies R7's requirement that errors say
+which case failed.
 
 Alternative considered: lenient (pass anything to rev-parse). Rejected:
 accepts excluded forms silently, violating the terminology contract.

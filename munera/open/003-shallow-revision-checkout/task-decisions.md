@@ -19,6 +19,14 @@ revised during execution if needed.
 - Strict revision validation: 40-hex regex for SHAs, `show-ref --verify
   --quiet` against `refs/tags/` and `refs/heads/` for named refs. This
   rejects HEAD and relative specifiers without special-casing.
+- Abbreviated commit SHAs (7–39 hex characters) are explicitly rejected
+  with a dedicated error message ("abbreviated commit SHAs are not
+  accepted; provide the full 40-character SHA"). Without this guard,
+  they would fall through to tag/branch checks and produce a misleading
+  "revision not found" error. Decision made during design review
+  follow-up: reject rather than accept-with-uniqueness-check, because
+  R1 says "commit SHA" without specifying length, and the strictest
+  interpretation (full 40 chars only) is simplest and most predictable.
 - Resolve revision to full SHA in source repo before fetching. Fetch by
   resolved SHA eliminates ambiguity and provides `:sha` for free.
 - Checkout via init + fetch-from-path (no clone, no remote left behind).
