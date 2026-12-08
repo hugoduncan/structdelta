@@ -58,3 +58,9 @@
 - [x] Run `bb fmt check` and `bb lint`; confirm both pass on the new
       files (`src/structdelta/cli.clj`, `test/structdelta/cli_test.clj`)
 - [x] Record verification outcomes in implementation.md
+
+## Follow-up: test-shaper review
+
+- [ ] Replace `.contains` with `str/includes?` in `directory-as-path`
+      test (line 84 of `cli_test.clj`) to match the assertion style
+      used everywhere else in the file

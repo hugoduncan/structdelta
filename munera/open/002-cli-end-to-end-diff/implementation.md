@@ -51,3 +51,5 @@
 - Test review: no actionable issues found. Tests are well-formed, cover all observable behaviours from the design, inject state (not behaviour), have no mocks/stubs, and follow testing guidelines.
 
 - Implementation review (second pass): no new actionable issues. Coverage, consistency, simplification, and correctness all verified against requirements and design.
+
+- Test-shaper review: 1 follow-up step added (assertion style inconsistency).
