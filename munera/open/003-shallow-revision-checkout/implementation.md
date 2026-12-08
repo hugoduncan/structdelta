@@ -11,6 +11,7 @@
 - Review: added 1 step (formatting regression in test_runner.clj)
 - Fixed formatting regression in test_runner.clj: restored 2-space indent to `-main` body via `cljfmt fix`. All 45 tests pass under clj and bb; cljfmt check clean.
 - Review: no new actionable issues found.
+- Addressed clj-kondo lint error: created `.clj-kondo/config.edn` to exclude `temp-dir` from unresolved-symbol linting (macro-introduced binding not tracked by clj-kondo). All 46 tests pass under clj and bb; clj-kondo clean on src and test.
 - Review: added 1 step (clj-kondo lint error in git_test.clj)
 - Addressed final review follow-up: extracted `perform-checkout` helper function to reduce nesting in `checkout-revision` from 8 levels to 4 levels. All 46 tests pass under clj and bb; cljfmt and clj-kondo clean.
 - Review: added 1 step (simplify checkout-revision nesting)
