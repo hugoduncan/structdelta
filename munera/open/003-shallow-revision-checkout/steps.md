@@ -1,0 +1,31 @@
+# Steps: shallow checkout of a repository revision
+
+## Slice 1: implementation and unit tests
+
+- [ ] Add `babashka/process {:mvn/version "0.6.26"}` to `deps.edn`;
+      verify `babashka.process` resolves under `clj`
+- [ ] Implement `structdelta.git/checkout-revision` per design
+      Algorithm steps 1–7 (validate repo; resolve revision incl.
+      abbreviated-SHA rejection; validate checkout dir; init; shallow
+      fetch from `file://`; checkout FETCH_HEAD; return `{:path :sha}`)
+- [ ] Quick REPL check: scratch fixture repo, call returns `{:path :sha}`
+- [ ] Add `test/structdelta/git_test.clj` with real fixture repos in
+      temp dirs (no mocks); register in `structdelta.test-runner`
+- [ ] AC1 test: two-commit fixture; older commit checked out; file
+      content matches that commit
+- [ ] AC2 test: `rev-list --count HEAD` = 1 in the checkout
+- [ ] AC3 tests: return map keys; path is a repo; HEAD equals SHA; tag
+      and branch inputs resolve to the same full SHA
+- [ ] AC4 test: source repo clean and refs unchanged after call
+- [ ] AC5 tests: non-repo, unknown revision, non-empty checkout dir,
+      inside-repo checkout dir each give a distinct clear error; no
+      crash
+- [ ] Abbreviated-SHA test: 7–39 hex input gives the dedicated
+      rejection message (D3 follow-up)
+- [ ] Directory-creation test: missing parents are created (R2/Q5)
+- [ ] `clj -M:test` green
+
+## Slice 2: dual-runtime verification and artifacts
+
+- [ ] `bb test` green (AC6, R8)
+- [ ] Update steps.md, implementation.md; commit
