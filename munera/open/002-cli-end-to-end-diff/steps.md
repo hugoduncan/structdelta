@@ -61,6 +61,6 @@
 
 ## Follow-up: test-shaper review
 
-- [ ] Replace `.contains` with `str/includes?` in `directory-as-path`
+- [x] Replace `.contains` with `str/includes?` in `directory-as-path`
       test (line 84 of `cli_test.clj`) to match the assertion style
       used everywhere else in the file

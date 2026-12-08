@@ -81,7 +81,7 @@
       (.deleteOnExit dir)
       (is (= 1 (:status r)))
       (is (= "" (:out r)))
-      (is (.contains (:err r) (.getAbsolutePath dir))))))
+      (is (str/includes? (:err r) (.getAbsolutePath dir))))))
 
 (deftest parse-failure
   (testing "invalid Clojure in before or after exits 1 with the core error message"
