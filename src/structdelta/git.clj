@@ -78,6 +78,31 @@
       (when-not (.isDirectory f)
         (str "could not create checkout directory: " checkout-dir)))))
 
+(defn- perform-checkout
+  "Initialize repo, fetch revision, and checkout FETCH_HEAD in checkout-dir.
+  Returns {:path s :sha s} on success, or {:error msg} on failure."
+  [repo-path sha checkout-dir]
+  (let [repo-canonical (.getCanonicalPath (File. repo-path))
+        init (run-git checkout-dir "init" "-q")
+        fetch (when (zero? (:exit init))
+                (run-git checkout-dir "fetch" "--depth" "1"
+                         (str "file://" repo-canonical) sha))
+        checkout (when (and (zero? (:exit init))
+                            (zero? (:exit fetch)))
+                   (run-git checkout-dir "checkout" "-q" "FETCH_HEAD"))]
+    (cond
+      (not= 0 (:exit init))
+      {:error (str "git init failed: " (:err init))}
+
+      (not= 0 (:exit fetch))
+      {:error (str "git fetch failed: " (:err fetch))}
+
+      (not= 0 (:exit checkout))
+      {:error (str "git checkout failed: " (:err checkout))}
+
+      :else
+      {:path checkout-dir :sha sha})))
+
 (defn checkout-revision
   "Check out one revision of a local git repository into checkout-dir.
   The checkout is shallow (depth 1) with a detached HEAD.
@@ -105,23 +130,4 @@
                               (create-checkout-dir checkout-dir))]
             (if dir-error
               {:error dir-error}
-              (let [repo-canonical (.getCanonicalPath (File. repo-path))
-                    init (run-git checkout-dir "init" "-q")
-                    fetch (when (zero? (:exit init))
-                            (run-git checkout-dir "fetch" "--depth" "1"
-                                     (str "file://" repo-canonical) sha))
-                    checkout (when (and (zero? (:exit init))
-                                        (zero? (:exit fetch)))
-                               (run-git checkout-dir "checkout" "-q" "FETCH_HEAD"))]
-                (cond
-                  (not= 0 (:exit init))
-                  {:error (str "git init failed: " (:err init))}
-
-                  (not= 0 (:exit fetch))
-                  {:error (str "git fetch failed: " (:err fetch))}
-
-                  (not= 0 (:exit checkout))
-                  {:error (str "git checkout failed: " (:err checkout))}
-
-                  :else
-                  {:path checkout-dir :sha sha})))))))))
+              (perform-checkout repo-path sha checkout-dir))))))))

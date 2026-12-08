@@ -39,4 +39,4 @@
 - [x] Fix formatting regression in `test_runner.clj`: `-main` body lost indentation when git-test was added; run `bb fmt fix` or manually restore 2-space indent
 - [x] Replace `use-fixtures :each` and dynamic var `*temp-dir*` in `git_test.clj` with a macro or explicit binding pattern (coding standards: no use-fixtures, no dynamic vars)
 - [x] Add test for empty existing checkout directory succeeding (boundary between "non-existent dir" and "non-empty dir" cases per R2)
-- [ ] Simplify `checkout-revision` nesting: extract git operations (init, fetch, checkout) into a helper function to reduce 8-level nesting in the success path
+- [x] Simplify `checkout-revision` nesting: extract git operations (init, fetch, checkout) into a helper function to reduce 8-level nesting in the success path
