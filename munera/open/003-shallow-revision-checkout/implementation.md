@@ -6,3 +6,4 @@
 - Implementation completed: `structdelta.git/checkout-revision` implemented per design algorithm steps 1–7. All acceptance criteria tests passing under both Clojure CLI (`clj -M:test`) and Babashka (`bb test`). Test suite covers AC1–AC6 with real fixture repos in temp directories (no mocks).
 - Review: added 3 follow-up items to steps.md
 - Addressed 3 review follow-ups: fixed non-existent repo path to return error value (guard in run-git); added tests for HEAD rejection and relative specifier rejection (D3 coverage). All 44 tests pass under clj and bb.
+- Review: added 1 step to be addressed
