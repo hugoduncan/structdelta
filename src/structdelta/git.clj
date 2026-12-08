@@ -35,14 +35,18 @@
     {:error (str "abbreviated commit SHAs are not accepted; provide the full 40-character SHA, got: " revision)}
 
     :else
-    (let [tag (run-git repo-path "show-ref" "--verify" "--quiet" (str "refs/tags/" revision))
+    (let [tag-ref (str "refs/tags/" revision)
+          branch-ref (str "refs/heads/" revision)
+          tag (run-git repo-path "show-ref" "--verify" "--quiet" tag-ref)
           branch (when-not (zero? (:exit tag))
-                   (run-git repo-path "show-ref" "--verify" "--quiet" (str "refs/heads/" revision)))
-          ref-exists? (or (zero? (:exit tag))
-                          (some-> branch :exit zero?))]
-      (if-not ref-exists?
+                   (run-git repo-path "show-ref" "--verify" "--quiet" branch-ref))
+          qualified-ref (cond
+                          (zero? (:exit tag)) tag-ref
+                          (some-> branch :exit zero?) branch-ref
+                          :else nil)]
+      (if-not qualified-ref
         {:error (str "revision not found: " revision)}
-        (let [r (run-git repo-path "rev-parse" (str revision "^{commit}"))]
+        (let [r (run-git repo-path "rev-parse" (str qualified-ref "^{commit}"))]
           (if (zero? (:exit r))
             {:sha (:out r)}
             {:error (str "revision not found: " revision)}))))))

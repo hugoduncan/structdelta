@@ -264,3 +264,24 @@
 
       (is (find result :error))
       (is (re-find #"revision not found" (:error result))))))
+
+(deftest tag-and-branch-same-name-resolves-to-tag
+  (testing "Tag and branch with same name: fully qualified ref resolves to tag (not ambiguous)"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          checkout-dir        (str *temp-dir* "/checkout")]
+
+      ;; Create a second commit so we can have different SHAs for tag vs branch
+      (spit (str repo "/file.txt") "version 3\n")
+      (run-git! repo "add" ".")
+      (run-git! repo "commit" "-q" "-m" "third commit")
+      (let [sha2 (run-git! repo "rev-parse" "HEAD")]
+
+        ;; Create tag and branch with same name pointing to different commits
+        (run-git! repo "tag" "-a" "shared-name" sha1 "-m" "tag at first commit")
+        (run-git! repo "branch" "shared-name" sha2)
+
+        ;; Checkout by name — should resolve to tag (refs/tags/ checked first)
+        (let [result (structdelta.git/checkout-revision repo "shared-name" checkout-dir)]
+          (is (nil? (:error result)))
+          ;; Should get the tag's SHA, not the branch's SHA
+          (is (= sha1 (:sha result))))))))
