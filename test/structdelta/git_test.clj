@@ -313,3 +313,22 @@
             (is (nil? (:error result)))
             ;; Should get the tag's SHA, not the branch's SHA
             (is (= sha1 (:sha result)))))))))
+
+(deftest empty-existing-checkout-dir-succeeds
+  ;; Tests that an existing but empty checkout directory succeeds (boundary between non-existent and non-empty)
+  (testing "R2: empty existing checkout directory succeeds"
+    (with-temp-dir
+      (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+            checkout-dir        (str temp-dir "/checkout")]
+
+        ;; Create an empty directory (exists but is empty)
+        (.mkdirs (File. checkout-dir))
+        (is (.exists (File. checkout-dir)))
+        (is (.isDirectory (File. checkout-dir)))
+        (is (empty? (seq (.list (File. checkout-dir)))))
+
+        ;; Checkout should succeed into the empty directory
+        (let [result (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+          (is (nil? (:error result)))
+          (is (= checkout-dir (:path result)))
+          (is (= sha1 (:sha result))))))))

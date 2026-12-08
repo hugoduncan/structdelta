@@ -38,4 +38,4 @@
 - [x] Use fully qualified ref path in `rev-parse` after tag/branch resolution to avoid ambiguity when both a tag and branch share the same name (e.g. `refs/tags/<name>^{commit}` instead of `<name>^{commit}`)
 - [x] Fix formatting regression in `test_runner.clj`: `-main` body lost indentation when git-test was added; run `bb fmt fix` or manually restore 2-space indent
 - [x] Replace `use-fixtures :each` and dynamic var `*temp-dir*` in `git_test.clj` with a macro or explicit binding pattern (coding standards: no use-fixtures, no dynamic vars)
-- [ ] Add test for empty existing checkout directory succeeding (boundary between "non-existent dir" and "non-empty dir" cases per R2)
+- [x] Add test for empty existing checkout directory succeeding (boundary between "non-existent dir" and "non-empty dir" cases per R2)
