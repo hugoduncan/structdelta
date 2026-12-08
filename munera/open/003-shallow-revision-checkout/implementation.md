@@ -10,7 +10,8 @@
 - Addressed final review follow-up: use fully qualified ref path (`refs/tags/<name>` or `refs/heads/<name>`) in `rev-parse` after tag/branch resolution to avoid ambiguity when both a tag and branch share the same name. Added test for tag/branch name collision. All 45 tests pass under clj and bb.
 - Review: added 1 step (formatting regression in test_runner.clj)
 - Fixed formatting regression in test_runner.clj: restored 2-space indent to `-main` body via `cljfmt fix`. All 45 tests pass under clj and bb; cljfmt check clean.
-- Review: no new actionable issues found. Implementation covers all requirements and acceptance criteria, is consistent with design decisions and codebase patterns, and has no simplification or performance concerns warranting action.
+- Review: no new actionable issues found.
+- Test review (task-test-review skill): no new actionable issues found. Tests are well-formed, cover all observable behaviours from the design, use real infrastructure without mocks, and follow project testing conventions. Implementation covers all requirements and acceptance criteria, is consistent with design decisions and codebase patterns, and has no simplification or performance concerns warranting action.
 - Test review: added 1 step (use-fixtures/dynamic-var style violation)
 - Addressed test review follow-up: replaced `use-fixtures :each` and dynamic var `*temp-dir*` with `with-temp-dir` macro using lexical binding. All 45 tests pass under clj and bb; cljfmt clean.- Test review (second pass): no new actionable issues found. Tests are well-formed, cover all acceptance criteria and design observable behaviors, follow testing-without-mocks convention, and pass under both runtimes.
 - Test-shaper review: added 1 step (missing boundary test for empty existing checkout directory)
