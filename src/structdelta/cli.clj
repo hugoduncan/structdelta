@@ -21,6 +21,12 @@
         (catch Exception e
           {:error (str path ": " (ex-message e))})))))
 
+(defn- fail
+  "Print error message to err and return exit status 1."
+  [err msg]
+  (print-line! err (str "structdelta: " msg))
+  1)
+
 (defn run
   "Run the CLI. Returns an exit status (0 or 1).
   On success, prints the diff as EDN to out and returns 0.
@@ -28,22 +34,18 @@
   Never throws for bad input."
   [args out err]
   (if (not= 2 (count args))
-    (do (print-line! err "structdelta: usage: structdelta <before> <after>")
-        1)
+    (fail err "usage: structdelta <before> <after>")
     (let [[before-path after-path] args
           before-result (read-source before-path)]
       (if (:error before-result)
-        (do (print-line! err (str "structdelta: " (:error before-result)))
-            1)
+        (fail err (:error before-result))
         (let [after-result (read-source after-path)]
           (if (:error after-result)
-            (do (print-line! err (str "structdelta: " (:error after-result)))
-                1)
+            (fail err (:error after-result))
             (let [result (compare-top-level-forms (:source before-result)
                                                   (:source after-result))]
               (if (:error result)
-                (do (print-line! err (str "structdelta: " (:error result)))
-                    1)
+                (fail err (:error result))
                 (do (print-line! out (pr-str result))
                     0)))))))))
 

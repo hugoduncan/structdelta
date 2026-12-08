@@ -63,3 +63,5 @@
 - Docs review (second pass): no new actionable issues. README, docs/, and systura entity docs are accurate and consistent with the implementation.
 
 - Code-shaper review: 1 follow-up step added (simplify `run` nesting via `fail` helper).
+
+- Addressed code-shaper follow-up: extracted `fail` helper to reduce nesting depth in `run`. Each error branch now calls `(fail err msg)` instead of repeating the print-and-return pattern. Tests, fmt, lint all green.

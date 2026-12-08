@@ -73,7 +73,7 @@
 
 ## Follow-up: code-shaper review
 
-- [ ] Extract a `fail` helper in `cli.clj` to reduce nesting depth in
+- [x] Extract a `fail` helper in `cli.clj` to reduce nesting depth in
       `run`: the error-handling pattern `(do (print-line! err (str
       "structdelta: " msg)) 1)` is repeated four times, producing four
       levels of nested `let`/`if`. A small private helper like
