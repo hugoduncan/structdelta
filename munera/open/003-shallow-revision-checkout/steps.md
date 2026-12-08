@@ -40,3 +40,4 @@
 - [x] Replace `use-fixtures :each` and dynamic var `*temp-dir*` in `git_test.clj` with a macro or explicit binding pattern (coding standards: no use-fixtures, no dynamic vars)
 - [x] Add test for empty existing checkout directory succeeding (boundary between "non-existent dir" and "non-empty dir" cases per R2)
 - [x] Simplify `checkout-revision` nesting: extract git operations (init, fetch, checkout) into a helper function to reduce 8-level nesting in the success path
+- [ ] Fix clj-kondo lint error: "Unresolved symbol: temp-dir" in git_test.clj:77. The macro-generated binding from `with-temp-dir` is not resolved by clj-kondo. Add `#_:clj-kondo/ignore` or configure clj-kondo to understand the macro pattern.
