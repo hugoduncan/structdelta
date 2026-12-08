@@ -46,5 +46,8 @@ The eventual tool must support:
 
 ## Current scope note
 
-The initial scope is Clojure source code only. The project is currently
-at scaffolding stage: no functionality is implemented.
+The initial scope is Clojure source code only. The tool currently
+supports structural comparison of two Clojure files via the library
+function `compare-top-level-forms` and the command-line interface
+(`bb diff <before> <after>`). Git revision input, namespace-level
+analysis, and versioned output schema remain future work.

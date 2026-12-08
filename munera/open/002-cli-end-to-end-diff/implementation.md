@@ -57,3 +57,5 @@
 - Addressed test-shaper follow-up: replaced `.contains` with `str/includes?` in `directory-as-path` test for assertion-style consistency. Tests, fmt, lint all green.
 
 - Docs review: 1 follow-up step added (stale `docs/requirements.md` scope note).
+
+- Addressed docs-review follow-up: updated `docs/requirements.md` "Current scope note" to reflect delivered functionality (library comparison + CLI) instead of claiming no functionality is implemented. Tests, fmt, lint all green.

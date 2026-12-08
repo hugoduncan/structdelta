@@ -67,6 +67,6 @@
 
 ## Follow-up: docs review
 
-- [ ] Update `docs/requirements.md` "Current scope note" — it still
+- [x] Update `docs/requirements.md` "Current scope note" — it still
       claims "no functionality is implemented", which is stale after
       tasks 001 and 002 delivered working comparison and CLI
