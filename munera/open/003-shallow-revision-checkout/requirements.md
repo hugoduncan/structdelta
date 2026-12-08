@@ -51,8 +51,10 @@ Out of scope (separate tasks):
   revision specifier, and a directory for the checkout. Any of the
   three forms is accepted: commit SHA, tag name, or branch name.
 - R2. The function checks out into the given directory. It must not be
-  inside the source repository. If the directory already exists and is
-  non-empty, the function fails with a clear error.
+  inside the source repository. If the directory does not exist, the
+  function creates it, including any missing parent directories (Q5).
+  If the directory already exists and is non-empty, the function fails
+  with a clear error.
 - R3. That location holds a checkout of the given revision. The files
   match the committed state at that revision.
 - R4. The checkout is shallow. It carries only the given revision, not
@@ -125,6 +127,9 @@ Each criterion names the requirement it verifies.
 - Q4 (resolved): The caller supplies the checkout directory. The
   function does not create a temporary location. Folded into R1, R2,
   and AC5.
+- Q5 (resolved): If the checkout directory does not exist, the
+  function creates it, including any missing parent directories.
+  Folded into R2.
 
 ## Criticality
 
