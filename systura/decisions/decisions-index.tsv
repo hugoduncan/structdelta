@@ -4,3 +4,4 @@ D-03	structdelta	EDN output	systura/decisions/structdelta/decisions/D-03-edn-out
 D-04	structdelta	Git revision source	systura/decisions/structdelta/decisions/D-04-git-revision-source.md
 D-05	structdelta	Library and CLI split	systura/decisions/structdelta/decisions/D-05-library-and-cli-split.md
 D-06	structdelta	Structural not semantic comparison	systura/decisions/structdelta/decisions/D-06-structural-not-semantic.md
+D-07	structdelta	CLI failure reporting and exit status	systura/decisions/structdelta/decisions/D-07-cli-failure-reporting.md
