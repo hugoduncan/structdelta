@@ -37,11 +37,19 @@ Out of scope (separate tasks):
 - A CLI command. This is a library building block (see D-05).
 - Cleanup of the checkout directory. The caller owns cleanup.
 
+## Terminology
+
+- Revision specifier: one of exactly three forms — a commit SHA, a tag
+  name, or a branch name (see Q1). `HEAD` and relative specifiers such
+  as `main~1` are excluded.
+- Ref: a named reference in the repository, meaning a tag or a branch.
+  A raw commit SHA is not a ref.
+
 ## Requirements
 
 - R1. The function takes the path to a local git repository, one
-  revision specifier, and a directory for the checkout. Any
-  rev-parseable ref is accepted: commit SHA, tag name, or branch name.
+  revision specifier, and a directory for the checkout. Any of the
+  three forms is accepted: commit SHA, tag name, or branch name.
 - R2. The function checks out into the given directory. It must not be
   inside the source repository. If the directory already exists and is
   non-empty, the function fails with a clear error.
@@ -51,8 +59,8 @@ Out of scope (separate tasks):
   the full history. Depth 1 is the target.
 - R5. The function returns a map with at least two keys: `:path`, the
   path to the checkout directory, and `:sha`, the full commit SHA of
-  the checked out version. The SHA resolves from any accepted ref form
-  (R1).
+  the checked out version. The SHA resolves from any accepted revision
+  specifier form (R1).
 - R6. The source repository is not changed. No new branches or refs in
   it, and its working tree stays as it was.
 - R7. Failure gives a clear error: the path is not a git repository, or
@@ -108,7 +116,7 @@ Each criterion names the requirement it verifies.
 
 ## Resolved questions
 
-- Q1 (resolved): Any rev-parseable ref must work: commit SHA, tag
+- Q1 (resolved): Any revision specifier must work: commit SHA, tag
   name, or branch name. Folded into R1 and AC3.
 - Q2 (resolved): The return value is a map with `:path` and `:sha`.
   Folded into R5 and AC3.
