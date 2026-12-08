@@ -70,3 +70,13 @@
 - [x] Update `docs/requirements.md` "Current scope note" — it still
       claims "no functionality is implemented", which is stale after
       tasks 001 and 002 delivered working comparison and CLI
+
+## Follow-up: code-shaper review
+
+- [ ] Extract a `fail` helper in `cli.clj` to reduce nesting depth in
+      `run`: the error-handling pattern `(do (print-line! err (str
+      "structdelta: " msg)) 1)` is repeated four times, producing four
+      levels of nested `let`/`if`. A small private helper like
+      `(defn- fail [err msg] (print-line! err (str "structdelta: "
+      msg)) 1)` would flatten each branch to a single call and make the
+      happy path easier to follow
