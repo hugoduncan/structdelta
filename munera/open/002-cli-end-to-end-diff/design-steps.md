@@ -12,7 +12,7 @@
       `clojure.test/run-tests` inline. Registration means requiring
       `[structdelta.cli-test]` and adding `'structdelta.cli-test` to the
       existing `t/run-tests` call (plan review, Slice 1 step 3).
-- [ ] README Maturity section will be stale after this task: it says
+- [x] README Maturity section will be stale after this task: it says
       "Scaffolding stage only... The tool is not usable for diffing",
       which contradicts the delivered `bb diff` command. Plan Slice 2
       step 3 says to leave other README sections unchanged, which would
@@ -20,3 +20,6 @@
       Maturity wording as part of R7 (preferred; documentation accuracy,
       not scope creep) or record an explicit deferral in
       task-decisions.md.
+      Resolved by plan review: decision recorded in task-decisions.md —
+      update the Maturity wording as part of R7. Plan Slice 2 step 3 and
+      steps.md updated accordingly; implementation must follow.

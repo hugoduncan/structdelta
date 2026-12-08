@@ -32,3 +32,9 @@ revised during execution if needed.
   (2) `bb.edn` wiring, both-runtimes manual verification, README.
 - Test namespace required as `[structdelta.cli-test]`, matching the
   existing `[structdelta.core-test]` convention; no alias needed.
+- Plan-review follow-up applied: README Maturity section. The current
+  README says "Scaffolding stage only... The tool is not usable for
+  diffing", which becomes false once `bb diff` ships. Decision: update
+  the Maturity wording as part of R7 (documentation accuracy, not scope
+  creep) — preferred over deferring a known-false statement. Plan Slice
+  2 step 3 and steps.md updated; implementation must follow.

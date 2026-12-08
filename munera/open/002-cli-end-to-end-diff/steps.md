@@ -53,7 +53,8 @@
 - [ ] Update README with a Usage section: `bb diff <before> <after>`,
       EDN on stdout, error on stderr + non-zero exit on failure; also
       document the Clojure invocation; leave `bb test`/`bb install`
-      docs unchanged (R7)
+      docs unchanged (R7); update the Maturity section so it no longer
+      claims the tool is unusable for diffing (task-decisions.md)
 - [ ] Run `bb fmt check` and `bb lint`; confirm both pass on the new
       files (`src/structdelta/cli.clj`, `test/structdelta/cli_test.clj`)
 - [ ] Record verification outcomes in implementation.md

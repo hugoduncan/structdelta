@@ -13,3 +13,15 @@
   (`test/structdelta/test_runner.clj`); there is no `run-tests`
   function in that namespace. design-steps.md item marked done; all
   follow-ups now complete.
+
+- Plan review (third pass, against current source): plan matches the
+  codebase. `src/structdelta/cli.clj` is still the placeholder;
+  `bb.edn` has no `diff` task and its `:requires` only loads
+  `structdelta.test-runner`; `test/structdelta/test_runner.clj` runs
+  only `'structdelta.core-test` via an inline `t/run-tests` call in
+  `-main`. Core parse errors are already prefixed with the input name
+  (`"before: ..."` / `"after: ..."`) by `parse-or-error`, so design
+  step 3's stderr message needs no extra naming logic. Last open
+  design-steps.md item (stale README Maturity section) resolved:
+  decision recorded in task-decisions.md — update Maturity wording as
+  part of R7; plan.md and steps.md updated. All follow-ups complete.

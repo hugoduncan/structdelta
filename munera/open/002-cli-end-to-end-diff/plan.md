@@ -93,10 +93,14 @@ Steps:
    `bb diff <before> <after>` — EDN map with `:added`/`:removed` on
    stdout, exit 0; on failure one error line on stderr and non-zero
    exit. Also document the Clojure invocation
-   (`clojure -M -m structdelta.cli ...`). Leave existing `bb test` and
-   `bb install` documentation unchanged (R7). Requires: step 2 confirms
-   behaviour. Check: re-read README against R7 wording; confirm no other
-   sections changed.
+   (`clojure -M -m structdelta.cli ...`). Leave the existing `bb test`
+   and `bb install` documentation unchanged (R7). Also update the
+   Maturity section, which currently claims "The tool is not usable for
+   diffing" and would be false after this task; replace it with wording
+   that reflects the delivered file-level `bb diff` command while noting
+   that Git revision input remains future work (recorded in
+   task-decisions.md). Requires: step 2 confirms behaviour. Check:
+   re-read README against R7 wording; confirm no other sections changed.
 
 Decisions implemented: D6 (task calls shared `-main`; no logic in
 bb.edn), R7 (README scope).
