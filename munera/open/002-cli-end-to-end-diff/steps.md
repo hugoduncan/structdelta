@@ -80,3 +80,11 @@
       `(defn- fail [err msg] (print-line! err (str "structdelta: "
       msg)) 1)` would flatten each branch to a single call and make the
       happy path easier to follow
+
+## Follow-up: code-shaper review (second pass)
+
+- [ ] Rename `fail` to `fail!` in `cli.clj`: `fail` writes to the error
+      stream (side effect) but lacks the bang suffix, while `print-line!`
+      — which also writes to a stream — has one. The Clojure convention
+      is to use a bang for functions with side effects. Rename the
+      function and update all call sites in `run`
