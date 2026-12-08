@@ -36,3 +36,4 @@
 - [x] Add test for HEAD rejection (design D3 intent not covered by tests)
 - [x] Add test for relative specifier rejection like main~1 (design D3 intent not covered by tests)
 - [x] Use fully qualified ref path in `rev-parse` after tag/branch resolution to avoid ambiguity when both a tag and branch share the same name (e.g. `refs/tags/<name>^{commit}` instead of `<name>^{commit}`)
+- [ ] Fix formatting regression in `test_runner.clj`: `-main` body lost indentation when git-test was added; run `bb fmt fix` or manually restore 2-space indent

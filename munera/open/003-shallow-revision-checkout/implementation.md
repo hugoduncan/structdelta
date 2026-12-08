@@ -8,3 +8,4 @@
 - Addressed 3 review follow-ups: fixed non-existent repo path to return error value (guard in run-git); added tests for HEAD rejection and relative specifier rejection (D3 coverage). All 44 tests pass under clj and bb.
 - Review: added 1 step to be addressed
 - Addressed final review follow-up: use fully qualified ref path (`refs/tags/<name>` or `refs/heads/<name>`) in `rev-parse` after tag/branch resolution to avoid ambiguity when both a tag and branch share the same name. Added test for tag/branch name collision. All 45 tests pass under clj and bb.
+- Review: added 1 step (formatting regression in test_runner.clj)
