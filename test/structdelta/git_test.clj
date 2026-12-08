@@ -1,0 +1,236 @@
+(ns structdelta.git-test
+  (:require
+   [babashka.process :as process]
+   [clojure.string :as str]
+   [clojure.test :refer [deftest is testing use-fixtures]]
+   [structdelta.git])
+  (:import (java.io File)
+           (java.nio.file Files)))
+
+(defn- run-git!
+  "Run git command in dir. Throws on non-zero exit."
+  [dir & args]
+  (let [{:keys [exit out err]}
+        (apply process/shell
+               {:dir dir :out :string :err :string}
+               "git" args)]
+    (when-not (zero? exit)
+      (throw (ex-info (str "git failed: " (str/join " " args))
+                      {:exit exit :out out :err err})))
+    (str/trim out)))
+
+(defn- temp-dir!
+  "Create a temporary directory. Returns its path."
+  []
+  (let [f (Files/createTempDirectory "structdelta-git-test"
+                                     (into-array java.nio.file.attribute.FileAttribute []))]
+    (.toString f)))
+
+(defn- delete-recursively!
+  "Delete file or directory recursively."
+  [^File f]
+  (when (.exists f)
+    (doseq [child (.listFiles f)]
+      (delete-recursively! child))
+    (.delete f)))
+
+(def ^:dynamic *temp-dir* nil)
+
+(defn with-temp-dir
+  "Run f with a fresh temp directory path. Cleans up after."
+  [f]
+  (let [dir (temp-dir!)]
+    (try
+      (binding [*temp-dir* dir]
+        (f))
+      (finally
+        (delete-recursively! (File. dir))))))
+
+(use-fixtures :each with-temp-dir)
+
+(defn- create-fixture-repo!
+  "Create a git repo in dir with two commits. Returns {:repo path :sha1 s :sha2 s}.
+  Commit 1 has file.txt with 'version 1'.
+  Commit 2 has file.txt with 'version 2'."
+  [dir]
+  (let [repo-dir (str dir "/repo")]
+    (.mkdirs (File. repo-dir))
+
+    ;; Initialize repo
+    (run-git! repo-dir "init" "-q")
+    (run-git! repo-dir "config" "user.email" "test@example.com")
+    (run-git! repo-dir "config" "user.name" "Test User")
+
+    ;; First commit
+    (spit (str repo-dir "/file.txt") "version 1\n")
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+
+      ;; Second commit
+      (spit (str repo-dir "/file.txt") "version 2\n")
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
+(deftest ac1-checkout-older-commit-matches-content
+  (testing "AC1: two-commit fixture; older commit checked out; file content matches that commit"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          checkout-dir        (str *temp-dir* "/checkout")
+          result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+
+      (is (nil? (:error result)))
+      (is (= checkout-dir (:path result)))
+      (is (= sha1 (:sha result)))
+
+      ;; Verify file content matches first commit
+      (let [content (slurp (str checkout-dir "/file.txt"))]
+        (is (= "version 1\n" content))))))
+
+(deftest ac2-checkout-is-shallow
+  (testing "AC2: rev-list --count HEAD = 1 in the checkout"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          checkout-dir        (str *temp-dir* "/checkout")
+          result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+
+      (is (nil? (:error result)))
+
+      ;; Verify shallow: only one commit in history
+      (let [count-str (run-git! checkout-dir "rev-list" "--count" "HEAD")
+            count     (Integer/parseInt count-str)]
+        (is (= 1 count))))))
+
+(deftest ac3-return-map-and-revision-forms
+  (testing "AC3: return map has :path and :sha; path is a repo; HEAD equals SHA"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          checkout-dir        (str *temp-dir* "/checkout")
+          result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+
+      ;; Check return map structure
+      (is (nil? (:error result)))
+      (is (contains? result :path))
+      (is (contains? result :sha))
+      (is (= checkout-dir (:path result)))
+      (is (= sha1 (:sha result)))
+
+      ;; Verify path is a git repo
+      (let [git-dir (run-git! checkout-dir "rev-parse" "--git-dir")]
+        (is (not (str/blank? git-dir))))
+
+      ;; Verify HEAD equals SHA
+      (let [head-sha (run-git! checkout-dir "rev-parse" "HEAD")]
+        (is (= sha1 head-sha))))))
+
+(deftest ac3-tag-and-branch-resolve-to-same-sha
+  (testing "AC3: tag and branch inputs resolve to the same full SHA as the commit itself"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          checkout-dir1       (str *temp-dir* "/checkout-tag")
+          checkout-dir2       (str *temp-dir* "/checkout-branch")]
+
+      ;; Create tag and branch pointing to first commit
+      (run-git! repo "tag" "-a" "v1.0" sha1 "-m" "tag v1.0")
+      (run-git! repo "branch" "release-v1" sha1)
+
+      ;; Checkout by tag
+      (let [result-tag (structdelta.git/checkout-revision repo "v1.0" checkout-dir1)]
+        (is (nil? (:error result-tag)))
+        (is (= sha1 (:sha result-tag))))
+
+      ;; Checkout by branch
+      (let [result-branch (structdelta.git/checkout-revision repo "release-v1" checkout-dir2)]
+        (is (nil? (:error result-branch)))
+        (is (= sha1 (:sha result-branch)))))))
+
+(deftest ac4-source-repo-unchanged
+  (testing "AC4: source repo clean and refs unchanged after call"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          checkout-dir        (str *temp-dir* "/checkout")
+          refs-before         (run-git! repo "show-ref")
+          result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+
+      (is (nil? (:error result)))
+
+      ;; Verify working tree is clean
+      (let [status (run-git! repo "status" "--porcelain")]
+        (is (= "" status)))
+
+      ;; Verify refs unchanged
+      (let [refs-after (run-git! repo "show-ref")]
+        (is (= refs-before refs-after))))))
+
+(deftest ac5-non-repo-path-gives-error
+  (testing "AC5: non-repo path gives clear error"
+    (let [non-repo     (str *temp-dir* "/not-a-repo")
+          checkout-dir (str *temp-dir* "/checkout")]
+
+      ;; Create the directory so it exists but is not a git repo
+      (.mkdirs (File. non-repo))
+
+      (let [result (structdelta.git/checkout-revision non-repo "abc123" checkout-dir)]
+        (is (find result :error))
+        (is (re-find #"not a git repository" (:error result)))))))
+
+(deftest ac5-unknown-revision-gives-error
+  (testing "AC5: unknown revision gives clear error"
+    (let [{:keys [repo]} (create-fixture-repo! *temp-dir*)
+          checkout-dir   (str *temp-dir* "/checkout")
+          result         (structdelta.git/checkout-revision repo "0000000000000000000000000000000000000000" checkout-dir)]
+
+      (is (find result :error))
+      (is (re-find #"revision not found" (:error result))))))
+
+(deftest ac5-non-empty-checkout-dir-gives-error
+  (testing "AC5: non-empty checkout directory gives clear error"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          checkout-dir        (str *temp-dir* "/checkout")]
+
+      ;; Create non-empty directory
+      (.mkdirs (File. checkout-dir))
+      (spit (str checkout-dir "/existing.txt") "content")
+
+      (let [result (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+        (is (find result :error))
+        (is (re-find #"already exists and is not empty" (:error result)))))))
+
+(deftest ac5-checkout-inside-repo-gives-error
+  (testing "AC5: checkout directory inside source repository gives clear error"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          checkout-dir        (str repo "/checkout-inside")
+          result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+
+      (is (find result :error))
+      (is (re-find #"must not be inside the source repository" (:error result))))))
+
+(deftest ac5-checkout-equal-to-repo-gives-error
+  (testing "AC5: checkout directory equal to source repository gives clear error"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          result              (structdelta.git/checkout-revision repo sha1 repo)]
+
+      (is (find result :error))
+      (is (re-find #"must not be inside the source repository" (:error result))))))
+
+(deftest abbreviated-sha-rejected
+  (testing "Abbreviated SHA (7-39 hex) gives dedicated rejection message"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          checkout-dir        (str *temp-dir* "/checkout")
+          abbreviated         (subs sha1 0 7)
+          result              (structdelta.git/checkout-revision repo abbreviated checkout-dir)]
+
+      (is (find result :error))
+      (is (re-find #"abbreviated commit SHAs are not accepted" (:error result))))))
+
+(deftest directory-creation-with-missing-parents
+  (testing "Directory creation: missing parents are created (R2/Q5)"
+    (let [{:keys [repo sha1]} (create-fixture-repo! *temp-dir*)
+          checkout-dir        (str *temp-dir* "/deep/nested/path/checkout")]
+
+      ;; Parent directories don't exist yet
+      (is (not (.exists (File. (str *temp-dir* "/deep")))))
+
+      (let [result (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+        (is (nil? (:error result)))
+
+        ;; Verify directory was created
+        (is (.exists (File. checkout-dir)))
+        (is (.isDirectory (File. checkout-dir)))))))
