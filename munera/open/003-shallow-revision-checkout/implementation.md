@@ -46,3 +46,4 @@
 - Task-test-review skill review (sixth pass): no new actionable issues found. Tests cover all observable behaviors from the design, use real infrastructure without mocks, follow project testing conventions, and pass under both runtimes.
 - Task-test-review skill review (seventh pass): no new actionable issues found.
 - Implementation review (coverage, consistency, simplification, test quality): no new actionable issues found. All 50 tests pass under clj and bb.
+- Task-test-review skill review (eighth pass): added 2 steps — detached HEAD invariant untested; validation-error side-effect invariant untested
