@@ -340,3 +340,18 @@
         ;; Verify file content matches second commit
         (let [content (slurp (str checkout-dir "/file.txt"))]
           (is (= "version 2\n" content)))))))
+
+(deftest hex-named-ref-resolves-correctly
+  ;; Tests that a branch or tag named with 7 hex characters resolves as a ref, not rejected as abbreviated SHA
+  (testing "R1: hex-named refs (e.g. 'abcdef1') resolve correctly, not rejected as abbreviated SHA"
+    (with-temp-dir
+      (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+            checkout-dir        (str temp-dir "/checkout")]
+
+        ;; Create a branch named with 7 hex characters
+        (run-git! repo "branch" "abcdef1" sha1)
+
+        ;; Checkout by the hex-named branch — should succeed, not be rejected as abbreviated SHA
+        (let [result (structdelta.git/checkout-revision repo "abcdef1" checkout-dir)]
+          (is (nil? (:error result)))
+          (is (= sha1 (:sha result))))))))

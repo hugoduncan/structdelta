@@ -31,9 +31,6 @@
         {:sha revision}
         {:error (str "revision not found: " revision)}))
 
-    (re-find abbreviated-sha-re revision)
-    {:error (str "abbreviated commit SHAs are not accepted; provide the full 40-character SHA, got: " revision)}
-
     :else
     (let [tag-ref (str "refs/tags/" revision)
           branch-ref (str "refs/heads/" revision)
@@ -44,12 +41,15 @@
                           (zero? (:exit tag)) tag-ref
                           (some-> branch :exit zero?) branch-ref
                           :else nil)]
-      (if-not qualified-ref
-        {:error (str "revision not found: " revision)}
+      (if qualified-ref
         (let [r (run-git repo-path "rev-parse" (str qualified-ref "^{commit}"))]
           (if (zero? (:exit r))
             {:sha (:out r)}
-            {:error (str "revision not found: " revision)}))))))
+            {:error (str "revision not found: " revision)}))
+        ;; Ref lookup failed — check if it looks like an abbreviated SHA
+        (if (re-find abbreviated-sha-re revision)
+          {:error (str "abbreviated commit SHAs are not accepted; provide the full 40-character SHA, got: " revision)}
+          {:error (str "revision not found: " revision)})))))
 
 (defn- validate-checkout-dir
   "Validate checkout-dir against repo-path.
