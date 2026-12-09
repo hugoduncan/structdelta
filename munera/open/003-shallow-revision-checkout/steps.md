@@ -67,3 +67,8 @@
 - [x] Merge `ac5-checkout-equal-to-repo-gives-error` into `ac5-checkout-inside-repo-gives-error`: both exercise the same canonical-path code path with the same error message; this is incidental variation, not a distinct behavior
 - [x] Merge `head-rejected` and `relative-specifier-rejected` into one parameterised test: both pass a non-SHA/non-ref string and assert the same "revision not found" error from the identical code path
 - [ ] Add `^:integration` metadata to slow boundary tests (those doing fetch/checkout) to enable fast feedback loop exclusion
+- [ ] Remove incidental return-map assertions (`:path`, `:sha`) from `checkout-older-commit-matches-content`, `checkout-second-commit-matches-content`, and `empty-existing-checkout-dir-succeeds`: these tests have single concerns (file content, directory acceptance) but also assert return-map shape already covered by other tests
+- [ ] Rename `-rejected` suffix to `-gives-error` in `abbreviated-sha-rejected` and `head-and-relative-specifier-rejected` for consistency with 6 other error tests using `-gives-error`
+- [ ] Use `assert-error-matching` helper in `validation-errors-produce-no-side-effects` instead of bare `(is (find result :error))`: all other error tests use the helper
+- [ ] Add `testing` blocks to multi-scenario tests (`checkout-inside-or-equal-to-repo-gives-error`, `head-and-relative-specifier-rejected`, `source-repo-unchanged`) to match pattern in `core_test.clj` and `cli_test.clj`
+- [ ] Add test for checkout-dir with trailing separator (e.g., `/tmp/checkout/`) to verify canonical-path normalization handles this boundary
