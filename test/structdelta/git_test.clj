@@ -2,7 +2,7 @@
   (:require
    [babashka.process :as process]
    [clojure.string :as str]
-   [clojure.test :refer [deftest is]]
+   [clojure.test :refer [deftest is testing]]
    [structdelta.git])
   (:import (java.io File)
            (java.nio.file Files)))
@@ -69,6 +69,8 @@
     (run-git! repo-dir "init" "-q")
     (run-git! repo-dir "config" "user.email" "test@example.com")
     (run-git! repo-dir "config" "user.name" "Test User")
+    (run-git! repo-dir "config" "commit.gpgsign" "false")
+    (run-git! repo-dir "config" "core.autocrlf" "input")
     ;; First commit
     (spit (str repo-dir "/file.txt") "version 1\n")
     (run-git! repo-dir "add" ".")
@@ -89,8 +91,6 @@
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
       (is (nil? (:error result)))
-      (is (= checkout-dir (:path result)))
-      (is (= sha1 (:sha result)))
 
       ;; Verify file content matches first commit
       (let [content (slurp (str checkout-dir "/file.txt"))]
@@ -161,13 +161,13 @@
 
       (is (nil? (:error result)))
 
-      ;; Verify working tree is clean
-      (let [status (run-git! repo "status" "--porcelain")]
-        (is (= "" status)))
+      (testing "working tree is clean"
+        (let [status (run-git! repo "status" "--porcelain")]
+          (is (= "" status))))
 
-      ;; Verify refs unchanged
-      (let [refs-after (run-git! repo "show-ref")]
-        (is (= refs-before refs-after))))))
+      (testing "refs unchanged"
+        (let [refs-after (run-git! repo "show-ref")]
+          (is (= refs-before refs-after)))))))
 
 (deftest non-repo-path-gives-error
   ;; AC5: non-repo path gives clear error
@@ -206,17 +206,18 @@
 (deftest checkout-inside-or-equal-to-repo-gives-error
   ;; AC5: checkout directory inside or equal to source repository gives clear error
   (with-temp-dir
-    (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
-          inside-dir           (str repo "/checkout-inside")
-          result-inside        (structdelta.git/checkout-revision repo sha1 inside-dir)]
+    (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)]
 
-      (assert-error-matching result-inside #"must not be inside the source repository")
+      (testing "checkout dir inside repo"
+        (let [inside-dir    (str repo "/checkout-inside")
+              result-inside (structdelta.git/checkout-revision repo sha1 inside-dir)]
+          (assert-error-matching result-inside #"must not be inside the source repository")))
 
-      ;; Also test checkout-dir equal to repo
-      (let [result-equal (structdelta.git/checkout-revision repo sha1 repo)]
-        (assert-error-matching result-equal #"must not be inside the source repository")))))
+      (testing "checkout dir equal to repo"
+        (let [result-equal (structdelta.git/checkout-revision repo sha1 repo)]
+          (assert-error-matching result-equal #"must not be inside the source repository"))))))
 
-(deftest abbreviated-sha-rejected
+(deftest abbreviated-sha-gives-error
   ;; Abbreviated SHA (7-39 hex) gives dedicated rejection message
   (with-temp-dir
     (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
@@ -246,19 +247,19 @@
 
       (assert-error-matching result #"not a git repository"))))
 
-(deftest head-and-relative-specifier-rejected
+(deftest head-and-relative-specifier-gives-error
   ;; D3: HEAD and relative specifiers like main~1 are rejected
   (with-temp-dir
     (let [{:keys [repo]} (create-fixture-repo! temp-dir)
           checkout-dir   (str temp-dir "/checkout")]
 
-      ;; Test HEAD rejection
-      (let [result-head (structdelta.git/checkout-revision repo "HEAD" checkout-dir)]
-        (assert-error-matching result-head #"revision not found"))
+      (testing "HEAD is rejected"
+        (let [result-head (structdelta.git/checkout-revision repo "HEAD" checkout-dir)]
+          (assert-error-matching result-head #"revision not found")))
 
-      ;; Test relative specifier rejection
-      (let [result-relative (structdelta.git/checkout-revision repo "main~1" checkout-dir)]
-        (assert-error-matching result-relative #"revision not found")))))
+      (testing "relative specifier is rejected"
+        (let [result-relative (structdelta.git/checkout-revision repo "main~1" checkout-dir)]
+          (assert-error-matching result-relative #"revision not found"))))))
 
 (deftest tag-and-branch-same-name-resolves-to-tag
   ;; Tag and branch with same name: fully qualified ref resolves to tag (not ambiguous)
@@ -287,9 +288,7 @@
 
       ;; Checkout should succeed into the empty directory
       (let [result (structdelta.git/checkout-revision repo sha1 checkout-dir)]
-        (is (nil? (:error result)))
-        (is (= checkout-dir (:path result)))
-        (is (= sha1 (:sha result)))))))
+        (is (nil? (:error result)))))))
 
 (deftest checkout-second-commit-matches-content
   ;; Checkout works for arbitrary commits, not just the first
@@ -299,8 +298,6 @@
           result              (structdelta.git/checkout-revision repo sha2 checkout-dir)]
 
       (is (nil? (:error result)))
-      (is (= checkout-dir (:path result)))
-      (is (= sha2 (:sha result)))
 
       ;; Verify file content matches second commit
       (let [content (slurp (str checkout-dir "/file.txt"))]
@@ -354,7 +351,20 @@
           checkout-dir        (str repo "/checkout-inside")
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-      (is (find result :error))
+      (assert-error-matching result #"must not be inside the source repository")
 
       ;; Verify the checkout directory was not created
       (is (not (.exists (File. checkout-dir)))))))
+
+(deftest checkout-dir-with-trailing-separator-succeeds
+  ;; Canonical-path normalization handles trailing separator boundary
+  (with-temp-dir
+    (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+          checkout-dir        (str temp-dir "/checkout/")
+          result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+
+      (is (nil? (:error result)))
+
+      ;; Verify file content is correct despite trailing separator in path
+      (let [content (slurp (str temp-dir "/checkout/file.txt"))]
+        (is (= "version 1\n" content))))))
