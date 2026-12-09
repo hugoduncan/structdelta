@@ -61,14 +61,14 @@
 - [x] Remove redundant single `testing` wrapper from all 23 tests: other test files only use `testing` for multi-scenario deftests; single-concern tests have no wrapper
 - [x] Rename local `sha2` in `tag-and-branch-same-name-resolves-to-tag` to `sha3` or `third-sha`: current name shadows the fixture's `:sha2` with a different value (third commit)
 - [x] Fix formatting in `create-fixture-repo!`: remove blank line after first `let` binding and align indentation with rest of file
-- [ ] Isolate fixture from host git config: set `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM` to empty or add explicit config (`commit.gpgsign false`, `core.autocrlf input`) to prevent non-deterministic behaviour across machines
+- [x] Isolate fixture from host git config: set `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM` to empty or add explicit config (`commit.gpgsign false`, `core.autocrlf input`) to prevent non-deterministic behaviour across machines
 - [x] Reconsider `detached-head-on-success`: currently asserts git internal state (`symbolic-ref` exit code) rather than observable contract. Either remove if not part of public API, or assert on observable behavior (e.g. no branch refs exist after checkout)
 - [ ] Consider structured error types or shared constants for error message assertions: 10 tests use fragile regex on implementation strings; a rewording breaks all without behavioral regression
 - [x] Merge `ac5-checkout-equal-to-repo-gives-error` into `ac5-checkout-inside-repo-gives-error`: both exercise the same canonical-path code path with the same error message; this is incidental variation, not a distinct behavior
 - [x] Merge `head-rejected` and `relative-specifier-rejected` into one parameterised test: both pass a non-SHA/non-ref string and assert the same "revision not found" error from the identical code path
 - [ ] Add `^:integration` metadata to slow boundary tests (those doing fetch/checkout) to enable fast feedback loop exclusion
-- [ ] Remove incidental return-map assertions (`:path`, `:sha`) from `checkout-older-commit-matches-content`, `checkout-second-commit-matches-content`, and `empty-existing-checkout-dir-succeeds`: these tests have single concerns (file content, directory acceptance) but also assert return-map shape already covered by other tests
-- [ ] Rename `-rejected` suffix to `-gives-error` in `abbreviated-sha-rejected` and `head-and-relative-specifier-rejected` for consistency with 6 other error tests using `-gives-error`
-- [ ] Use `assert-error-matching` helper in `validation-errors-produce-no-side-effects` instead of bare `(is (find result :error))`: all other error tests use the helper
-- [ ] Add `testing` blocks to multi-scenario tests (`checkout-inside-or-equal-to-repo-gives-error`, `head-and-relative-specifier-rejected`, `source-repo-unchanged`) to match pattern in `core_test.clj` and `cli_test.clj`
-- [ ] Add test for checkout-dir with trailing separator (e.g., `/tmp/checkout/`) to verify canonical-path normalization handles this boundary
+- [x] Remove incidental return-map assertions (`:path`, `:sha`) from `checkout-older-commit-matches-content`, `checkout-second-commit-matches-content`, and `empty-existing-checkout-dir-succeeds`: these tests have single concerns (file content, directory acceptance) but also assert return-map shape already covered by other tests
+- [x] Rename `-rejected` suffix to `-gives-error` in `abbreviated-sha-rejected` and `head-and-relative-specifier-rejected` for consistency with 6 other error tests using `-gives-error`
+- [x] Use `assert-error-matching` helper in `validation-errors-produce-no-side-effects` instead of bare `(is (find result :error))`: all other error tests use the helper
+- [x] Add `testing` blocks to multi-scenario tests (`checkout-inside-or-equal-to-repo-gives-error`, `head-and-relative-specifier-rejected`, `source-repo-unchanged`) to match pattern in `core_test.clj` and `cli_test.clj`
+- [x] Add test for checkout-dir with trailing separator (e.g., `/tmp/checkout/`) to verify canonical-path normalization handles this boundary
