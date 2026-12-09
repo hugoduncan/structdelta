@@ -125,27 +125,35 @@
         (let [head-sha (run-git! checkout-dir "rev-parse" "HEAD")]
           (is (= sha1 head-sha)))))))
 
-(deftest ac3-tag-and-branch-resolve-to-same-sha
-  ;; Tests that tag and branch inputs resolve to the same full SHA as the commit itself
-  (testing "AC3: tag and branch inputs resolve to the same full SHA as the commit itself"
+(deftest ac3-tag-resolves-to-same-sha
+  ;; Tests that tag input resolves to the same full SHA as the commit itself
+  (testing "AC3: tag input resolves to the same full SHA as the commit itself"
     (with-temp-dir
       (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
-            checkout-dir1       (str temp-dir "/checkout-tag")
-            checkout-dir2       (str temp-dir "/checkout-branch")]
+            checkout-dir        (str temp-dir "/checkout-tag")]
 
-        ;; Create tag and branch pointing to first commit
+        ;; Create tag pointing to first commit
         (run-git! repo "tag" "-a" "v1.0" sha1 "-m" "tag v1.0")
-        (run-git! repo "branch" "release-v1" sha1)
 
         ;; Checkout by tag
-        (let [result-tag (structdelta.git/checkout-revision repo "v1.0" checkout-dir1)]
-          (is (nil? (:error result-tag)))
-          (is (= sha1 (:sha result-tag))))
+        (let [result (structdelta.git/checkout-revision repo "v1.0" checkout-dir)]
+          (is (nil? (:error result)))
+          (is (= sha1 (:sha result))))))))
+
+(deftest ac3-branch-resolves-to-same-sha
+  ;; Tests that branch input resolves to the same full SHA as the commit itself
+  (testing "AC3: branch input resolves to the same full SHA as the commit itself"
+    (with-temp-dir
+      (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+            checkout-dir        (str temp-dir "/checkout-branch")]
+
+        ;; Create branch pointing to first commit
+        (run-git! repo "branch" "release-v1" sha1)
 
         ;; Checkout by branch
-        (let [result-branch (structdelta.git/checkout-revision repo "release-v1" checkout-dir2)]
-          (is (nil? (:error result-branch)))
-          (is (= sha1 (:sha result-branch))))))))
+        (let [result (structdelta.git/checkout-revision repo "release-v1" checkout-dir)]
+          (is (nil? (:error result)))
+          (is (= sha1 (:sha result))))))))
 
 (deftest ac4-source-repo-unchanged
   ;; Tests that the source repository is not modified after a successful checkout
