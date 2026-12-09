@@ -255,14 +255,12 @@
   (testing "R7: non-existent repo path gives clear error, not exception"
     (with-temp-dir
       (let [non-existent (str temp-dir "/does-not-exist")
-            checkout-dir (str temp-dir "/checkout")]
+            checkout-dir (str temp-dir "/checkout")
+            ;; Directory does not exist — function should handle gracefully
+            result       (structdelta.git/checkout-revision non-existent "abc123" checkout-dir)]
 
-        ;; Directory does not exist at all
-        (is (not (.exists (File. non-existent))))
-
-        (let [result (structdelta.git/checkout-revision non-existent "abc123" checkout-dir)]
-          (is (find result :error))
-          (is (re-find #"not a git repository" (:error result))))))))
+        (is (find result :error))
+        (is (re-find #"not a git repository" (:error result)))))))
 
 (deftest head-rejected
   ;; Tests that HEAD is rejected as a revision specifier
@@ -355,3 +353,18 @@
         (let [result (structdelta.git/checkout-revision repo "abcdef1" checkout-dir)]
           (is (nil? (:error result)))
           (is (= sha1 (:sha result))))))))
+
+(deftest checkout-dir-exists-as-file-gives-error
+  ;; Tests that when checkout-dir is an existing file, the function gives a clear error
+  (testing "R7: checkout-dir path that exists as a file gives clear error"
+    (with-temp-dir
+      (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+            checkout-dir        (str temp-dir "/checkout-file")]
+
+        ;; Create a file at the checkout-dir path
+        (spit checkout-dir "this is a file, not a directory")
+
+        ;; Checkout should fail with clear error about directory creation
+        (let [result (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+          (is (find result :error))
+          (is (re-find #"could not create checkout directory" (:error result))))))))
