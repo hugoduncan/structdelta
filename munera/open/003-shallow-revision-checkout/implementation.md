@@ -49,3 +49,4 @@
 - Task-test-review skill review (eighth pass): added 2 steps — detached HEAD invariant untested; validation-error side-effect invariant untested
 - Addressed final 2 follow-ups: added test for detached HEAD on success (verifies `git symbolic-ref HEAD` exits non-zero) and test for validation errors producing no side effects (verifies checkout directory not created when validation fails). All 52 tests pass under clj and bb; cljfmt and clj-kondo clean.
 - Task-test-review skill review (ninth pass): no new actionable issues found. Tests are well-formed, cover all observable behaviours from the design, use real infrastructure without mocks, and follow project testing conventions.
+- Test-shaper review (simplicity, consistency, robustness facets): added 14 follow-up steps covering single-concern splits, naming/structure consistency with other test files, fixture isolation, error-assertion ceremony, redundant tests, and fast-feedback metadata

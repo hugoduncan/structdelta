@@ -50,3 +50,20 @@
 - [x] Split `ac3-tag-and-branch-resolve-to-same-sha` into two tests: one for tag resolution and one for branch resolution. Currently tests two distinct behaviors (tag input and branch input) in a single test, violating the simplicity principle of single concern per test
 - [x] Add test verifying detached HEAD on success: design invariant states "checkout has exactly one commit and detached HEAD" but no test asserts HEAD is detached. Verify `git symbolic-ref HEAD` exits non-zero after successful checkout
 - [x] Add test verifying validation errors produce no side effects: design invariant states "validation errors produce no side effects: nothing is created or modified before all checks pass." Assert that when validation fails (e.g. inside-repo dir), the checkout directory was not created on the filesystem
+
+## Test-shaper review follow-ups
+
+- [ ] Split `ac3-return-map-and-revision-forms` into single-concern tests: currently bundles return-map shape, path-is-valid-repo, and HEAD-equals-SHA. The first is already covered by `ac1`; the third overlaps with `detached-head-on-success`. Keep only the unique assertion (path is a valid git repo) or split into separate tests
+- [ ] Remove unnecessary third commit from `tag-and-branch-same-name-resolves-to-tag`: the fixture already returns `sha2` which can serve as the branch target, avoiding incidental setup that inflates the test
+- [ ] Extract error-assertion helper for the 10 tests repeating `(is (find result :error))` + `(is (re-find #"..." (:error result)))`: a small helper like `assert-error-matching` compresses ceremony without hiding intent
+- [ ] Replace raw `process/shell` in `detached-head-on-success` with a helper (e.g. `git-exit-code`) to maintain the file's pattern of encapsulating git interactions behind named helpers
+- [ ] Drop `acN-` prefix from test names: other test files (`core_test.clj`, `cli_test.clj`) use descriptive-behaviour names only; move traceability to comments or a glossary
+- [ ] Remove redundant single `testing` wrapper from all 23 tests: other test files only use `testing` for multi-scenario deftests; single-concern tests have no wrapper
+- [ ] Rename local `sha2` in `tag-and-branch-same-name-resolves-to-tag` to `sha3` or `third-sha`: current name shadows the fixture's `:sha2` with a different value (third commit)
+- [ ] Fix formatting in `create-fixture-repo!`: remove blank line after first `let` binding and align indentation with rest of file
+- [ ] Isolate fixture from host git config: set `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM` to empty or add explicit config (`commit.gpgsign false`, `core.autocrlf input`) to prevent non-deterministic behaviour across machines
+- [ ] Reconsider `detached-head-on-success`: currently asserts git internal state (`symbolic-ref` exit code) rather than observable contract. Either remove if not part of public API, or assert on observable behavior (e.g. no branch refs exist after checkout)
+- [ ] Consider structured error types or shared constants for error message assertions: 10 tests use fragile regex on implementation strings; a rewording breaks all without behavioral regression
+- [ ] Merge `ac5-checkout-equal-to-repo-gives-error` into `ac5-checkout-inside-repo-gives-error`: both exercise the same canonical-path code path with the same error message; this is incidental variation, not a distinct behavior
+- [ ] Merge `head-rejected` and `relative-specifier-rejected` into one parameterised test: both pass a non-SHA/non-ref string and assert the same "revision not found" error from the identical code path
+- [ ] Add `^:integration` metadata to slow boundary tests (those doing fetch/checkout) to enable fast feedback loop exclusion
