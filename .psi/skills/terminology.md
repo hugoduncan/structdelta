@@ -1,1 +1,0 @@
-/Users/duncan/projects/hugoduncan/architecture/skills/terminology.md
