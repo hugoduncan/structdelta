@@ -376,3 +376,33 @@
         (let [result (structdelta.git/checkout-revision repo sha1 checkout-dir)]
           (is (find result :error))
           (is (re-find #"could not create checkout directory" (:error result))))))))
+
+(deftest detached-head-on-success
+  ;; Tests that successful checkout produces a detached HEAD state
+  (testing "Design invariant: checkout has detached HEAD on success"
+    (with-temp-dir
+      (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+            checkout-dir        (str temp-dir "/checkout")
+            result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+
+        (is (nil? (:error result)))
+
+        ;; Verify HEAD is detached: symbolic-ref should fail (exit non-zero)
+        ;; In a detached HEAD state, there's no symbolic reference for HEAD
+        (let [{:keys [exit]} (process/shell
+                              {:dir checkout-dir :out :string :err :string :continue true}
+                              "git" "symbolic-ref" "HEAD")]
+          (is (not= 0 exit)))))))
+
+(deftest validation-errors-produce-no-side-effects
+  ;; Tests that validation errors do not create or modify the filesystem
+  (testing "Design invariant: validation errors produce no side effects"
+    (with-temp-dir
+      (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+            checkout-dir        (str repo "/checkout-inside")
+            result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+
+        (is (find result :error))
+
+        ;; Verify the checkout directory was not created
+        (is (not (.exists (File. checkout-dir))))))))

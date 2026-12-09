@@ -47,3 +47,4 @@
 - Task-test-review skill review (seventh pass): no new actionable issues found.
 - Implementation review (coverage, consistency, simplification, test quality): no new actionable issues found. All 50 tests pass under clj and bb.
 - Task-test-review skill review (eighth pass): added 2 steps — detached HEAD invariant untested; validation-error side-effect invariant untested
+- Addressed final 2 follow-ups: added test for detached HEAD on success (verifies `git symbolic-ref HEAD` exits non-zero) and test for validation errors producing no side effects (verifies checkout directory not created when validation fails). All 52 tests pass under clj and bb; cljfmt and clj-kondo clean.
