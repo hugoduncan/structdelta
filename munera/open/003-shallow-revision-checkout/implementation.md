@@ -36,3 +36,4 @@
 - Test-shaper review (simple, consistent, robust facets): added 2 steps — remove setup-verification assertion from `non-existent-repo-path-gives-error`; add test for checkout-dir path that exists as a file
 - Test-shaper review (simple, consistent, robust facets): added 2 steps — remove setup-verification assertion from `non-existent-repo-path-gives-error`; add test for checkout-dir path that exists as a file
 - Addressed 2 test-shaper follow-ups: removed setup-verification assertion from `non-existent-repo-path-gives-error` and fixed redundant let warning; added test for checkout-dir existing as a file. All 49 tests pass under clj and bb; cljfmt and clj-kondo clean.
+- Test-shaper review (simple, consistent, robust facets): added 1 step — split `ac3-tag-and-branch-resolve-to-same-sha` into separate tag and branch tests for single concern per test
