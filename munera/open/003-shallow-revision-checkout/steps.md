@@ -109,3 +109,12 @@
 - [x] Rename `result-head`/`result-relative` in `head-and-relative-specifier-gives-error` to plain `result`: changed both to use plain `result` for consistency with other multi-scenario tests
 - [x] Improve `assert-error-matching` failure message: added context showing what was actually received when assertion fails
 - [x] Assert `(:path result)` equals input directory in `return-map-path-is-valid-repo`: added assertion to verify the consumer can rely on this value
+
+## Test-shaper review follow-ups (simplicity, consistency, robustness — twelfth pass)
+
+- [ ] Split `return-map-path-is-valid-repo` into single-concern tests: currently asserts both that `:path` equals input directory AND that path is a valid git repo. These are two distinct boundary contracts; split into separate tests for single concern per test
+- [ ] Split `source-repo-unchanged` into single-concern tests: currently checks both "working tree is clean" and "refs unchanged" via `testing` wrappers. These are two separate observable outcomes; split into independent tests with explicit arrange/act/assert flow
+- [ ] Split `checkout-inside-or-equal-to-repo-gives-error` into single-concern tests: currently tests both "inside repo" and "equal to repo" using `testing` wrappers. These are distinct inputs triggering the same validation rule; split for independent failure reporting
+- [ ] Split `head-and-relative-specifier-gives-error` into single-concern tests: currently tests both "HEAD" rejection and "relative specifier (main~1)" rejection. These are distinct revision inputs; separate tests improve single-concern clarity and failure diagnosis
+- [ ] Remove incidental content verification from `checkout-dir-with-trailing-separator-succeeds`: test's stated concern is canonical-path normalization of trailing separators, but also asserts file content correctness (`"version 1\n"`). Keep concern narrow: assert only that operation succeeds without error
+- [ ] Remove incidental content verification from `sibling-directory-with-shared-prefix-succeeds`: test's stated concern is canonical-path false-match prevention (D5), but also verifies file content. Sibling-prefix boundary contract is "operation succeeds"; content checking obscures the single concern

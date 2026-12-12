@@ -73,3 +73,4 @@
 - Task-test-review skill review (eleventh pass): no new actionable issues found. Three facets reviewed (well-formedness, behavior coverage, infrastructure dependencies); all clean. Two previously deferred items remain unchecked.
 - Test-shaper review (simplicity, consistency, robustness): added 4 follow-up steps to be addressed
 - Addressed 4 test-shaper follow-ups: fixed `=` argument order in `head-equals-returned-sha`; renamed scoped variables in `head-and-relative-specifier-gives-error` for consistency; improved `assert-error-matching` failure messages; added `(:path result)` assertion in `return-map-path-is-valid-repo`. Resolved 2 deferred items with rationale. All 54 tests pass under clj and bb; clj-kondo and cljfmt clean.
+- Test-shaper review (simplicity, consistency, robustness facets — twelfth pass): added 6 follow-up steps to be addressed
