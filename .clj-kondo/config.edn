@@ -1,2 +1,2 @@
 {:linters {:unresolved-symbol
-           {:exclude [temp-dir repo sha1 checkout-dir result]}}}
+           {:exclude [repo sha1 checkout-dir result]}}}
