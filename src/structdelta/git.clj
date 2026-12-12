@@ -48,7 +48,9 @@
             {:error (str "revision not found: " revision)}))
         ;; Ref lookup failed — check if it looks like an abbreviated SHA
         (if (re-find abbreviated-sha-re revision)
-          {:error (str "abbreviated commit SHAs are not accepted; provide the full 40-character SHA, got: " revision)}
+          {:error (str "abbreviated commit SHAs are not accepted;"
+                       " provide the full 40-character SHA, got: "
+                       revision)}
           {:error (str "revision not found: " revision)})))))
 
 (defn- validate-checkout-dir

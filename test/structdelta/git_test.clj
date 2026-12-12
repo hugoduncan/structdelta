@@ -37,8 +37,9 @@
 (defn- temp-dir!
   "Create a temporary directory. Returns its path."
   []
-  (let [f (Files/createTempDirectory "structdelta-git-test"
-                                     (into-array java.nio.file.attribute.FileAttribute []))]
+  (let [f (Files/createTempDirectory
+           "structdelta-git-test"
+           (into-array java.nio.file.attribute.FileAttribute []))]
     (.toString f)))
 
 (defn- delete-recursively!
@@ -188,7 +189,8 @@
   (with-temp-dir
     (let [{:keys [repo]} (create-fixture-repo! temp-dir)
           checkout-dir   (str temp-dir "/checkout")
-          result         (structdelta.git/checkout-revision repo "0000000000000000000000000000000000000000" checkout-dir)]
+          sha-zero       "0000000000000000000000000000000000000000"
+          result         (structdelta.git/checkout-revision repo sha-zero checkout-dir)]
 
       (assert-error-matching result #"revision not found"))))
 
@@ -206,18 +208,20 @@
         (assert-error-matching result #"already exists and is not empty")))))
 
 (deftest checkout-inside-or-equal-to-repo-gives-error
-  ;; AC5: checkout directory inside or equal to source repository gives clear error
+  ;; AC5: checkout directory inside or equal to source repo gives error
   (with-temp-dir
-    (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)]
+    (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+          msg #"must not be inside the source repository"]
 
       (testing "checkout dir inside repo"
-        (let [inside-dir    (str repo "/checkout-inside")
-              result-inside (structdelta.git/checkout-revision repo sha1 inside-dir)]
-          (assert-error-matching result-inside #"must not be inside the source repository")))
+        (let [inside-dir (str repo "/checkout-inside")
+              result     (structdelta.git/checkout-revision
+                          repo sha1 inside-dir)]
+          (assert-error-matching result msg)))
 
       (testing "checkout dir equal to repo"
-        (let [result-equal (structdelta.git/checkout-revision repo sha1 repo)]
-          (assert-error-matching result-equal #"must not be inside the source repository"))))))
+        (let [result (structdelta.git/checkout-revision repo sha1 repo)]
+          (assert-error-matching result msg))))))
 
 (deftest abbreviated-sha-gives-error
   ;; Abbreviated SHA (7-39 hex) gives dedicated rejection message
@@ -225,7 +229,8 @@
     (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
           checkout-dir        (str temp-dir "/checkout")
           abbreviated         (subs sha1 0 7)
-          result              (structdelta.git/checkout-revision repo abbreviated checkout-dir)]
+          result              (structdelta.git/checkout-revision
+                               repo abbreviated checkout-dir)]
 
       (assert-error-matching result #"abbreviated commit SHAs are not accepted"))))
 
@@ -245,7 +250,8 @@
     (let [non-existent (str temp-dir "/does-not-exist")
           checkout-dir (str temp-dir "/checkout")
           ;; Directory does not exist — function should handle gracefully
-          result       (structdelta.git/checkout-revision non-existent "abc123" checkout-dir)]
+          result       (structdelta.git/checkout-revision
+                        non-existent "abc123" checkout-dir)]
 
       (assert-error-matching result #"not a git repository"))))
 
@@ -260,7 +266,8 @@
           (assert-error-matching result-head #"revision not found")))
 
       (testing "relative specifier is rejected"
-        (let [result-relative (structdelta.git/checkout-revision repo "main~1" checkout-dir)]
+        (let [result-relative
+              (structdelta.git/checkout-revision repo "main~1" checkout-dir)]
           (assert-error-matching result-relative #"revision not found"))))))
 
 (deftest tag-and-branch-same-name-resolves-to-tag
@@ -306,7 +313,8 @@
         (is (= "version 2\n" content))))))
 
 (deftest hex-named-ref-resolves-correctly
-  ;; R1: hex-named refs (e.g. 'abcdef1') resolve correctly, not rejected as abbreviated SHA
+  ;; R1: hex-named refs (e.g. 'abcdef1') resolve correctly,
+  ;; not rejected as abbreviated SHA
   (with-temp-dir
     (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
           checkout-dir        (str temp-dir "/checkout")]
@@ -314,7 +322,8 @@
       ;; Create a branch named with 7 hex characters
       (run-git! repo "branch" "abcdef1" sha1)
 
-      ;; Checkout by the hex-named branch — should succeed, not be rejected as abbreviated SHA
+      ;; Checkout by the hex-named branch — should succeed,
+      ;; not be rejected as abbreviated SHA
       (let [result (structdelta.git/checkout-revision repo "abcdef1" checkout-dir)]
         (is (nil? (:error result)))
         (is (= sha1 (:sha result)))))))
