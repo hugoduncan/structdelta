@@ -28,6 +28,12 @@
                  :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
                 "git" args)))
 
+(defn- assert-success
+  "Assert result has no :error. Includes the error value on failure."
+  [result]
+  (let [e (:error result)]
+    (is (nil? e) (str "expected success but got error: " e))))
+
 (defn- assert-error-matching
   "Assert result contains :error and error message matches pattern."
   [result pattern]
@@ -92,7 +98,7 @@
           checkout-dir        (str temp-dir "/checkout")
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-      (is (nil? (:error result)))
+      (assert-success result)
 
       ;; Verify file content matches first commit
       (let [content (slurp (str checkout-dir "/file.txt"))]
@@ -105,7 +111,7 @@
           checkout-dir        (str temp-dir "/checkout")
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-      (is (nil? (:error result)))
+      (assert-success result)
 
       ;; Verify shallow: only one commit in history
       (let [count-str (run-git! checkout-dir "rev-list" "--count" "HEAD")
@@ -119,7 +125,7 @@
           checkout-dir        (str temp-dir "/checkout")
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-      (is (nil? (:error result)))
+      (assert-success result)
 
       ;; Verify path is a git repo
       (let [git-dir (run-git! checkout-dir "rev-parse" "--git-dir")]
@@ -136,7 +142,7 @@
 
       ;; Checkout by tag
       (let [result (structdelta.git/checkout-revision repo "v1.0" checkout-dir)]
-        (is (nil? (:error result)))
+        (assert-success result)
         (is (= sha1 (:sha result)))))))
 
 (deftest branch-resolves-to-same-sha
@@ -150,7 +156,7 @@
 
       ;; Checkout by branch
       (let [result (structdelta.git/checkout-revision repo "release-v1" checkout-dir)]
-        (is (nil? (:error result)))
+        (assert-success result)
         (is (= sha1 (:sha result)))))))
 
 (deftest source-repo-unchanged
@@ -161,7 +167,7 @@
           refs-before         (run-git! repo "show-ref")
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-      (is (nil? (:error result)))
+      (assert-success result)
 
       (testing "working tree is clean"
         (let [status (run-git! repo "status" "--porcelain")]
@@ -241,7 +247,7 @@
           ;; Fresh temp dir — /deep does not exist. Success proves parents were created.
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-      (is (nil? (:error result))))))
+      (assert-success result))))
 
 (deftest non-existent-repo-path-gives-error
   ;; R7: non-existent repo path gives clear error, not exception
@@ -281,7 +287,7 @@
 
       ;; Checkout by name — should resolve to tag (refs/tags/ checked first)
       (let [result (structdelta.git/checkout-revision repo "shared-name" checkout-dir)]
-        (is (nil? (:error result)))
+        (assert-success result)
         ;; Should get the tag's SHA, not the branch's SHA
         (is (= sha1 (:sha result)))))))
 
@@ -296,7 +302,7 @@
 
       ;; Checkout should succeed into the empty directory
       (let [result (structdelta.git/checkout-revision repo sha1 checkout-dir)]
-        (is (nil? (:error result)))))))
+        (assert-success result)))))
 
 (deftest checkout-second-commit-matches-content
   ;; Checkout works for arbitrary commits, not just the first
@@ -305,7 +311,7 @@
           checkout-dir        (str temp-dir "/checkout")
           result              (structdelta.git/checkout-revision repo sha2 checkout-dir)]
 
-      (is (nil? (:error result)))
+      (assert-success result)
 
       ;; Verify file content matches second commit
       (let [content (slurp (str checkout-dir "/file.txt"))]
@@ -324,7 +330,7 @@
       ;; Checkout by the hex-named branch — should succeed,
       ;; not be rejected as abbreviated SHA
       (let [result (structdelta.git/checkout-revision repo "abcdef1" checkout-dir)]
-        (is (nil? (:error result)))
+        (assert-success result)
         (is (= sha1 (:sha result)))))))
 
 (deftest checkout-dir-exists-as-file-gives-error
@@ -347,7 +353,7 @@
           checkout-dir        (str temp-dir "/checkout")
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-      (is (nil? (:error result)))
+      (assert-success result)
 
       ;; Verify HEAD is detached: symbolic-ref should fail (exit non-zero)
       ;; In a detached HEAD state, there's no symbolic reference for HEAD
@@ -373,7 +379,7 @@
           checkout-dir        (str temp-dir "/checkout/")
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-      (is (nil? (:error result)))
+      (assert-success result)
 
       ;; Verify file content is correct despite trailing separator in path
       (let [content (slurp (str temp-dir "/checkout/file.txt"))]
@@ -386,7 +392,7 @@
           checkout-dir        (str temp-dir "/checkout")
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-      (is (nil? (:error result)))
+      (assert-success result)
 
       (let [head-sha (run-git! checkout-dir "rev-parse" "HEAD")]
         (is (= (:sha result) head-sha))))))
@@ -398,7 +404,7 @@
           checkout-dir        (str temp-dir "/checkout")
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
-      (is (nil? (:error result)))
+      (assert-success result)
 
       (let [remotes (run-git! checkout-dir "remote")]
         (is (str/blank? remotes))))))
