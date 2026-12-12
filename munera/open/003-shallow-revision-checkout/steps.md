@@ -157,4 +157,4 @@
 
 ## Test-shaper review follow-ups (twentieth pass)
 
-- [ ] Use `with-checkout-fixture` in `head-equals-returned-sha-succeeds` and `checkout-has-no-remotes-succeeds`: both use the standard two-commit fixture checked out at sha1 into `/checkout`, matching the macro's setup exactly, but duplicate the manual 4-line boilerplate instead of using the macro
+- [x] Use `with-checkout-fixture` in `head-equals-returned-sha-succeeds` and `checkout-has-no-remotes-succeeds`: both use the standard two-commit fixture checked out at sha1 into `/checkout`, matching the macro's setup exactly, but duplicate the manual 4-line boilerplate instead of using the macro

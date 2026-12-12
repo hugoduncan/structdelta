@@ -392,26 +392,16 @@
 
 (deftest head-equals-returned-sha-succeeds
   (testing "checkout HEAD equals the returned :sha"
-    (with-temp-dir
-      (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
-            checkout-dir        (str temp-dir "/checkout")
-            result              (structdelta.git/checkout-revision
-                                 repo sha1 checkout-dir)]
-
-        (assert-success result)
-        (is (= (:sha result)
-               (run-git! checkout-dir "rev-parse" "HEAD")))))))
+    (with-checkout-fixture
+      (assert-success result)
+      (is (= (:sha result)
+             (run-git! checkout-dir "rev-parse" "HEAD"))))))
 
 (deftest checkout-has-no-remotes-succeeds
   (testing "init+fetch approach leaves no remote configuration"
-    (with-temp-dir
-      (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
-            checkout-dir        (str temp-dir "/checkout")
-            result              (structdelta.git/checkout-revision
-                                 repo sha1 checkout-dir)]
-
-        (assert-success result)
-        (is (str/blank? (run-git! checkout-dir "remote")))))))
+    (with-checkout-fixture
+      (assert-success result)
+      (is (str/blank? (run-git! checkout-dir "remote"))))))
 
 (deftest sibling-directory-with-shared-prefix-succeeds
   (testing "naive starts-with? check would mistake shared-prefix sibling"
