@@ -2,6 +2,8 @@
 
 ## Open
 
+- [ ] 005 - List files changed between two revisions (`open/005-list-files-changed-between-revisions`) — requirements + design + plan done; implementation not started
+
 ## Closed
 
 - [x] 004 - Migrate file and path usage to babashka.fs (`closed/004-migrate-file-usage-to-babashka-fs`)
