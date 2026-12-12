@@ -2,12 +2,12 @@
 
 ## Slice 1: dependency
 
-- [ ] Add `babashka/fs {:mvn/version "0.5.34"}` to deps.edn; verify
+- [x] Add `babashka/fs {:mvn/version "0.5.34"}` to deps.edn; verify
       `clj -Sforce -M:test` resolves (AC4 evidence)
 
 ## Slice 2: src migration
 
-- [ ] Migrate cli.clj read-source to `fs/regular-file?`; drop File
+- [x] Migrate cli.clj read-source to `fs/regular-file?`; drop File
       import; suites green under both runtimes
 - [ ] Migrate git.clj run-git directory check to `fs/directory?`;
       suites green

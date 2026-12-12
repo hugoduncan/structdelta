@@ -1,7 +1,7 @@
 (ns structdelta.cli
   "The command-line entry point for structdelta."
-  (:require [structdelta.core :refer [compare-top-level-forms]])
-  (:import (java.io File)))
+  (:require [babashka.fs :as fs]
+            [structdelta.core :refer [compare-top-level-forms]]))
 
 (defn- print-line!
   "Write one line of text to w, followed by a newline."
@@ -13,13 +13,12 @@
   "Read the file at path as a string.
   Returns {:source s} or {:error msg}. Never throws."
   [path]
-  (let [f (File. path)]
-    (if-not (.isFile f)
-      {:error (str path ": not a readable file")}
-      (try
-        {:source (slurp f)}
-        (catch Exception e
-          {:error (str path ": " (ex-message e))})))))
+  (if-not (fs/regular-file? path)
+    {:error (str path ": not a readable file")}
+    (try
+      {:source (slurp path)}
+      (catch Exception e
+        {:error (str path ": " (ex-message e))}))))
 
 (defn- fail!
   "Print error message to err and return exit status 1."
