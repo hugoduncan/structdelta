@@ -19,7 +19,9 @@ comparison does not imply semantic equivalence.
 ## Maturity
 
 Early stage. The `bb diff` command compares two Clojure files and
-reports structural changes as EDN. Git revision input is future work.
+reports structural changes as EDN. Shallow checkout of a single
+revision is available as a library function; end-to-end diffing of two
+revisions is future work.
 
 ## AI usage disclaimer
 

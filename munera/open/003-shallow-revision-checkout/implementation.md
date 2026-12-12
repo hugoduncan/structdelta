@@ -92,3 +92,4 @@
 - Test-shaper review (twentieth pass, simplicity/consistency/robustness facets): added 1 follow-up step
 - Refactored head-equals-returned-sha-succeeds and checkout-has-no-remotes-succeeds to use with-checkout-fixture macro. Both tests now reduce boilerplate while maintaining single-concern clarity. All 58 tests pass under clj and bb; clj-kondo and cljfmt clean.
 - Review: added 3 steps (README maturity section, helper return convention consistency, nil-step invariant hardening)
+- Addressed 3 docs + code-shaper review follow-ups: updated README Maturity to reflect available git checkout library; merged `validate-checkout-dir` and `create-checkout-dir` into `prepare-checkout-dir` eliminating the dual-convention inconsistency; added comment documenting nil-step invariant in `perform-checkout`. All 58 tests pass under clj and bb; cljfmt and clj-kondo clean.

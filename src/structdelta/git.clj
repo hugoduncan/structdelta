@@ -37,13 +37,15 @@
           branch-ref (str "refs/heads/" revision)
           tag (run-git repo-path "show-ref" "--verify" "--quiet" tag-ref)
           branch (when-not (zero? (:exit tag))
-                   (run-git repo-path "show-ref" "--verify" "--quiet" branch-ref))
+                   (run-git repo-path "show-ref" "--verify" "--quiet"
+                            branch-ref))
           qualified-ref (cond
                           (zero? (:exit tag)) tag-ref
                           (some-> branch :exit zero?) branch-ref
                           :else nil)]
       (if qualified-ref
-        (let [r (run-git repo-path "rev-parse" (str qualified-ref "^{commit}"))]
+        (let [r (run-git repo-path "rev-parse"
+                         (str qualified-ref "^{commit}"))]
           (if (zero? (:exit r))
             {:sha (:out r)}
             {:error (str "revision not found: " revision)}))
@@ -54,9 +56,9 @@
                        revision)}
           {:error (str "revision not found: " revision)})))))
 
-(defn- validate-checkout-dir
-  "Validate checkout-dir against repo-path.
-  Returns nil when valid, or {:error msg}."
+(defn- prepare-checkout-dir
+  "Validate and create checkout-dir.
+  Returns nil on success, or {:error msg}."
   [repo-path checkout-dir]
   (let [repo-canonical (.getCanonicalPath (File. repo-path))
         checkout-canonical (.getCanonicalPath (File. checkout-dir))]
@@ -68,23 +70,23 @@
 
       (let [f (File. checkout-dir)]
         (and (.exists f) (.isDirectory f) (seq (.list f))))
-      {:error "checkout directory already exists and is not empty"})))
+      {:error "checkout directory already exists and is not empty"}
 
-(defn- create-checkout-dir
-  "Create checkout-dir including missing parents.
-  Returns nil on success, or {:error msg}."
-  [checkout-dir]
-  (let [f (File. checkout-dir)]
-    (if (.mkdirs f)
-      nil
-      (when-not (.isDirectory f)
-        {:error (str "could not create checkout directory: " checkout-dir)}))))
+      :else
+      (let [f (File. checkout-dir)]
+        (if (.mkdirs f)
+          nil
+          (when-not (.isDirectory f)
+            {:error (str "could not create checkout directory: "
+                         checkout-dir)}))))))
 
 (defn- perform-checkout
   "Initialize repo, fetch revision, and checkout FETCH_HEAD in checkout-dir.
   Returns {:path s :sha s} on success, or {:error msg} on failure."
   [repo-path sha checkout-dir]
   (let [repo-canonical (.getCanonicalPath (File. repo-path))
+        ;; Each step guards the next: a nil step means its predecessor
+        ;; failed, and (:exit nil) returns nil, matching no condition below.
         init (run-git checkout-dir "init" "-q")
         fetch (when (zero? (:exit init))
                 (run-git checkout-dir "fetch" "--depth" "1"
@@ -119,17 +121,13 @@
                  and be non-empty"
   [repo-path revision checkout-dir]
   (let [repo-check (run-git repo-path "rev-parse" "--git-dir")]
-    (cond
-      (not= 0 (:exit repo-check))
+    (if-not (zero? (:exit repo-check))
       {:error (str repo-path ": not a git repository")}
-
-      :else
       (let [resolved (resolve-revision repo-path revision)]
         (if-let [err (:error resolved)]
           {:error err}
           (let [sha (:sha resolved)
-                dir-error (or (validate-checkout-dir repo-path checkout-dir)
-                              (create-checkout-dir checkout-dir))]
+                dir-error (prepare-checkout-dir repo-path checkout-dir)]
             (if dir-error
               dir-error
               (perform-checkout repo-path sha checkout-dir))))))))
