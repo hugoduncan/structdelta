@@ -164,3 +164,9 @@
 - [x] Update README Maturity section: "Git revision input is future work" is now misleading — `structdelta.git/checkout-revision` exists. Change to something like "Shallow checkout of a single revision is available as a library function; end-to-end diffing of two revisions is future work"
 - [x] Unify private helper return conventions in `git.clj`: `validate-checkout-dir` and `create-checkout-dir` use nil-on-success, while `resolve-revision` and `perform-checkout` use map-on-success. Pick one convention (either both use nil, or all use a uniform error-or-success shape) so that `checkout-revision` can use a single composition pattern throughout
 - [x] Harden nil-step invariant in `perform-checkout`: when a sequential step (`init`, `fetch`) fails, the next step binds to `nil`. The current cond catches this via `(not= 0 (:exit fetch))` on nil (works because `:exit` on nil is nil, and `(not= 0 nil)` is true), but this is fragile. Add a short comment documenting the invariant or restructure so each step's result is explicitly checked before proceeding
+
+## Code-shaper review follow-ups (second pass)
+
+- [ ] Decompose `resolve-revision` in `git.clj`: extract one or two private helpers (e.g. `resolve-tag-or-branch` returning `{:sha s}` or nil, and inline the abbreviated-SHA error construction) so the top-level `cond` reads as a clean three-case dispatch without ~30-line nested branches
+- [ ] Replace nil-propagation pattern in `perform-checkout` with explicit nesting: use nested `(if-not (zero? (:exit ...))` guards instead of the current flat `let` + `cond` that relies on `(zero? nil)` returning falsy, making flow control explicit and consistent with `checkout-revision`'s `if-let` idiom
+- [ ] Standardise exit-code check idiom in `git.clj`: file uses both `(zero? (:exit r))` and `(not= 0 (:exit init))`; pick one form (e.g. `zero?` for success, `pos?` or `not (zero? ...)` for failure) and apply consistently
