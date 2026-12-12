@@ -141,3 +141,7 @@
 - [x] Rename `relative-specifier-gives-error` and update its testing description: the name promises relative-specifier handling that doesn't exist in production code (no special parsing of `~` or `^`). Either rename to reflect what's actually tested (unresolvable specifier) or add a comment explaining the intent is to document that relative syntax falls through to generic ref-lookup failure
 - [x] Rename `validation-errors-produce-no-side-effects` to conform to naming convention: sole deftest lacking `-gives-error` or `-succeeds` suffix. Also rename to reflect single scenario tested (checkout-dir inside repo) rather than implying broader coverage of all validation error paths
 - [x] Fix let-binding value misalignment in `tag-and-branch-same-name-resolves-to-tag-succeeds`: first `_` binding starts value at column 32 instead of column 38, breaking alignment with other bindings in the same let block
+
+## Test-shaper review follow-ups (seventeenth pass)
+
+- [ ] Rename `git-exit-code` to `git-exit-code!`: the helper executes external git commands via `process/shell`, matching `run-git!` and all other test helpers that have side effects. The missing bang suffix is inconsistent with the established naming convention
