@@ -154,3 +154,7 @@
 ## Test-shaper review follow-ups (nineteenth pass)
 
 - [x] Extract fixture macro to compress repeated setup boilerplate: ~26 of 30 tests repeat the same 4-line pattern (`with-temp-dir` + `create-fixture-repo!` destructure + `checkout-dir` construction + `checkout-revision` call). A `with-checkout-fixture` macro (or similar) that binds `repo`, `sha1`, and `checkout-dir` would reduce each test body to just the function call and assertions. Reduces maintenance surface if fixture signature changes, without hiding intent
+
+## Test-shaper review follow-ups (twentieth pass)
+
+- [ ] Use `with-checkout-fixture` in `head-equals-returned-sha-succeeds` and `checkout-has-no-remotes-succeeds`: both use the standard two-commit fixture checked out at sha1 into `/checkout`, matching the macro's setup exactly, but duplicate the manual 4-line boilerplate instead of using the macro
