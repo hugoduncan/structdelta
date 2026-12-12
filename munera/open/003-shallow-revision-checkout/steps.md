@@ -102,3 +102,10 @@
 ## Task-test-review skill review follow-ups (tenth pass)
 
 - [x] Add test for sibling directory boundary (D5): verify that a checkout directory with a shared prefix but different path (e.g., `/tmp/xyz/repo` vs `/tmp/xyz/repo-other`) does not trigger the "inside repository" error. Design D5 explicitly states the canonical-path check "prevents false matches on sibling directories with shared prefixes" but no test covers this boundary
+
+## Test-shaper review follow-ups (simplicity, consistency, robustness)
+
+- [ ] Fix `=` argument order in `head-equals-returned-sha`: line 398 uses `(= (:sha result) head-sha)` but project convention is `(= expected actual)` — known value first. Change to `(= head-sha (:sha result))`
+- [ ] Rename `result-head`/`result-relative` in `head-and-relative-specifier-gives-error` to plain `result`: both are scoped within separate `let` forms inside `testing` blocks and never coexist; other multi-scenario tests (e.g. `checkout-inside-or-equal-to-repo-gives-error`) use plain `result` consistently
+- [ ] Improve `assert-error-matching` failure message: currently reports only the regex and nil/value on mismatch; add context showing what was actually received, e.g. `(is (re-find pattern (:error result)) (str "expected error matching " pattern " but got: " (:error result)))`
+- [ ] Assert `(:path result)` equals input directory in `return-map-path-is-valid-repo`: the test currently verifies path is a valid repo via local variable but never checks that `(:path result)` equals `checkout-dir`; a consumer relies on this value to locate the checkout
