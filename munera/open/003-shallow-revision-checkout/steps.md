@@ -167,6 +167,6 @@
 
 ## Code-shaper review follow-ups (second pass)
 
-- [ ] Decompose `resolve-revision` in `git.clj`: extract one or two private helpers (e.g. `resolve-tag-or-branch` returning `{:sha s}` or nil, and inline the abbreviated-SHA error construction) so the top-level `cond` reads as a clean three-case dispatch without ~30-line nested branches
-- [ ] Replace nil-propagation pattern in `perform-checkout` with explicit nesting: use nested `(if-not (zero? (:exit ...))` guards instead of the current flat `let` + `cond` that relies on `(zero? nil)` returning falsy, making flow control explicit and consistent with `checkout-revision`'s `if-let` idiom
-- [ ] Standardise exit-code check idiom in `git.clj`: file uses both `(zero? (:exit r))` and `(not= 0 (:exit init))`; pick one form (e.g. `zero?` for success, `pos?` or `not (zero? ...)` for failure) and apply consistently
+- [x] Decompose `resolve-revision` in `git.clj`: extract one or two private helpers (e.g. `resolve-tag-or-branch` returning `{:sha s}` or nil, and inline the abbreviated-SHA error construction) so the top-level `cond` reads as a clean three-case dispatch without ~30-line nested branches
+- [x] Replace nil-propagation pattern in `perform-checkout` with explicit nesting: use nested `(if-not (zero? (:exit ...))` guards instead of the current flat `let` + `cond` that relies on `(zero? nil)` returning falsy, making flow control explicit and consistent with `checkout-revision`'s `if-let` idiom
+- [x] Standardise exit-code check idiom in `git.clj`: file uses both `(zero? (:exit r))` and `(not= 0 (:exit init))`; pick one form (e.g. `zero?` for success, `pos?` or `not (zero? ...)` for failure) and apply consistently
