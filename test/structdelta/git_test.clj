@@ -52,12 +52,9 @@
   "Execute body with a fresh temp directory bound to temp-dir. Cleans up after."
   {:clj-kondo/macroexpand-hook true}
   [& body]
-  `(let [td# (temp-dir!)]
-     (try
-       (let [~'temp-dir td#]
-         ~@body)
-       (finally
-         (fs/delete-tree td#)))))
+  `(fs/with-temp-dir [td# {:prefix "structdelta-git-test"}]
+     (let [~'temp-dir td#]
+       ~@body)))
 
 (defn- create-fixture-repo!
   "Create a git repo in dir with two commits. Returns {:repo path :sha1 s :sha2 s}.
