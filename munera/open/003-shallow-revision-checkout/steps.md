@@ -80,3 +80,9 @@
 - [x] Resolve two unchecked test-shaper items: either mark as complete with deferral rationale or remove from steps.md and document decision in implementation.md (structured error types, integration metadata)
 - [x] Complete task-decisions.md "Plan decisions" section: fill in key planning choices (slice strategy, test organization, runtime verification approach) or remove empty section if no distinct planning decisions were made
 - [x] Wrap lines exceeding ~90 characters in `git.clj` and `git_test.clj`: 1 line in git.clj is 118 chars, 9 lines in git_test.clj exceed 90 chars. Rest of project stays under 90 (max outlier: 99). Not enforced by cljfmt or clj-kondo but deviates from established codebase style
+
+## Implementation review follow-ups (second pass)
+
+- [ ] Add test asserting checkout HEAD equals returned `:sha`: run `git rev-parse HEAD` inside the checkout directory and compare to `(:sha result)`. AC3 states "its HEAD equals the SHA" but no test closes this loop. The existing `detached-head-on-success` only asserts HEAD is detached (no symbolic ref), not which commit it points to
+- [ ] Align private helper error returns with codebase convention: `validate-checkout-dir` and `create-checkout-dir` return bare strings or nil, while the rest of the codebase uses `{:error msg}` maps for error values. Either change both to return `{:error msg}` / nil, or rename them to signal their distinct contract (e.g., `validation-error-msg`)
+- [ ] Add test asserting checkout has no remotes: design decision D6 states the init+fetch approach "leaves no remote configuration in the checkout." Verify with `git remote` (expecting empty output) in a success-path test. Low priority — mechanism inherently satisfies it, but design calls it out as a distinguishing advantage over clone

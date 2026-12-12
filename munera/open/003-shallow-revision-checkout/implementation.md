@@ -59,3 +59,4 @@
 - Implementation review (coverage, consistency, simplification, performance): no new actionable issues found. All requirements R1–R8, acceptance criteria AC1–AC6, and design decisions D1–D7 are implemented and tested. Code is well-decomposed with appropriate helper functions. Tests are simple, consistent, robust, and follow project conventions. All 51 tests pass under clj and bb; cljfmt and clj-kondo clean.
 - Implementation review (coverage, consistency, simplification): added 1 step — wrap lines exceeding ~90 chars in git.clj and git_test.clj to match project-wide style convention.
 - Wrapped 10 lines exceeding 90 chars in git.clj (1) and git_test.clj (9): argument reflow, local binding extraction (sha-zero, msg), comment splitting. All 51 tests pass under clj and bb; cljfmt and clj-kondo clean.
+- Review: added 3 follow-up steps (AC3 HEAD-equals-SHA test gap, helper error shape inconsistency, D6 remote-free invariant untested)
