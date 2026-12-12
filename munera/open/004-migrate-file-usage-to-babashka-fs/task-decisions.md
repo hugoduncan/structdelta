@@ -24,4 +24,12 @@ Decisions internal to this task's execution.
 
 ## Execution decisions
 
-(none yet)
+- Slice order (plan): dependency first; then cli.clj alone, then
+  git.clj site by site, each gated by both suites; test helpers last.
+  Chosen so a regression is attributable to exactly one change.
+  Alternative considered: migrate all src in one commit — rejected as
+  harder to bisect for an equivalence refactor where any single call's
+  semantics could surprise.
+- No new tests planned: behaviour is unchanged by design, and every
+  migration site has an existing pinning test named in the plan steps.
+  New tests would assert already-covered behaviour.
