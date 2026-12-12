@@ -16,15 +16,15 @@ mechanical once the call mapping below is fixed.
 
 ## Dependency decision (D1)
 
-Pin `babashka/fs {:mvn/version "0.5.27"}` in deps.edn, next to
-`babashka/process`. Both runtimes verified against 0.5.27 semantics:
+Pin `babashka/fs {:mvn/version "0.5.34"}` in deps.edn, next to
+`babashka/process`. Both runtimes verified against these semantics:
 
 - `fs/regular-file?`, `fs/directory?`, `fs/canonicalize`,
   `fs/create-temp-dir`, `fs/delete-tree`, `fs/list-dir`,
-  `fs/exists?` exist and behave identically on Clojure CLI (via the
-  Maven artifact) and Babashka (built in).
-- `fs/file?` and `fs/subpath?` do NOT exist on either runtime. The
-  design uses only verified calls.
+  `fs/exists?`, and `fs/file-separator` exist and behave identically on
+  Clojure CLI (via the Maven artifact) and Babashka (built in).
+- `fs/file?` and `fs/subpath?` do NOT exist on either runtime, nor in
+  the upstream API. The design uses only verified calls.
 
 Alternative considered: `java.nio.file.Files/Paths`. Rejected — more
 verbose, no simplification over File, and not the D-08 choice.
@@ -58,12 +58,15 @@ messages and control flow are unchanged at every site.
   the directory is created.
 - The inside-repo prefix test currently does
   `(str/starts-with? checkout-canonical (str repo-canonical File/separator))`.
-  `File/separator` must go (R1). Probed: babashka.fs has no
-  `path-separator`, and `subpath?` does not exist on either runtime.
-  Chosen replacement: `(System/getProperty "file.separator")` — core,
-  import-free, identical value to `File/separator` on both runtimes.
-  The sibling-prefix false positive (repo vs repo-other) stays
-  excluded by the separator-terminated prefix check; the existing test
+  `File/separator` must go (R1). Probed against both runtimes and the
+  upstream API.md: the correct function is `fs/file-separator` (the
+  `path-separator` name in older versions; master's API lists both,
+  with `file-separator` documented as "via File/separator"). Verified
+  `(= fs/file-separator java.io.File/separator)` true on Babashka and
+  Clojure CLI. Replacement: `(str/starts-with? checkout-canonical
+  (str repo-canonical (fs/file-separator)))`. The sibling-prefix false
+  positive (repo vs repo-other) stays excluded by the separator-
+  terminated prefix check; the existing test
   `sibling-directory-with-shared-prefix-succeeds` pins this. Alternative
   considered: walking parents with `fs/parent` to root — rejected as
   more code for identical behaviour on this platform pair.
