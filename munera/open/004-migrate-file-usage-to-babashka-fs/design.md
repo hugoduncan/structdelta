@@ -59,12 +59,14 @@ messages and control flow are unchanged at every site.
 - The inside-repo prefix test currently does
   `(str/starts-with? checkout-canonical (str repo-canonical File/separator))`.
   `File/separator` must go (R1). Probed against both runtimes and the
-  upstream API.md: the correct function is `fs/file-separator` (the
-  `path-separator` name in older versions; master's API lists both,
-  with `file-separator` documented as "via File/separator"). Verified
+  upstream API.md: the correct symbol is `fs/file-separator`,
+  documented as "via File/separator". Verified
   `(= fs/file-separator java.io.File/separator)` true on Babashka and
   Clojure CLI. Replacement: `(str/starts-with? checkout-canonical
-  (str repo-canonical (fs/file-separator)))`. The sibling-prefix false
+  (str repo-canonical fs/file-separator))`. Note: `file-separator` is a
+  def of the separator string, not a function — use the bare symbol,
+  never `(fs/file-separator)` (throws ClassCastException on both
+  runtimes; confirmed during implementation). The sibling-prefix false
   positive (repo vs repo-other) stays excluded by the separator-
   terminated prefix check; the existing test
   `sibling-directory-with-shared-prefix-succeeds` pins this. Alternative

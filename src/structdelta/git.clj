@@ -1,8 +1,8 @@
 (ns structdelta.git
   "Shallow checkout of a single revision from a local git repository."
-  (:require [babashka.process :as process]
-            [clojure.string :as str])
-  (:import (java.io File)))
+  (:require [babashka.fs :as fs]
+            [babashka.process :as process]
+            [clojure.string :as str]))
 
 (def ^:private full-sha-re #"^[0-9a-f]{40}$")
 (def ^:private abbreviated-sha-re #"^[0-9a-f]{7,39}$")
@@ -11,7 +11,7 @@
   "Run git with args in dir. Returns {:exit n :out s :err s}.
   Never throws for non-zero git exits or missing directories."
   [dir & args]
-  (if-not (.isDirectory (File. dir))
+  (if-not (fs/directory? dir)
     {:exit 128 :out "" :err (str "not a directory: " dir)}
     (let [{:keys [exit out err]}
           (apply process/shell
@@ -76,33 +76,32 @@
   "Validate and create checkout-dir.
   Returns nil on success, or {:error msg}."
   [repo-path checkout-dir]
-  (let [repo-canonical (.getCanonicalPath (File. repo-path))
-        checkout-canonical
-        (.getCanonicalPath (File. checkout-dir))]
+  (let [repo-canonical    (str (fs/canonicalize repo-path))
+        checkout-canonical (str (fs/canonicalize checkout-dir))]
     (cond
       (or (= checkout-canonical repo-canonical)
           (str/starts-with? checkout-canonical
-                            (str repo-canonical File/separator)))
+                            (str repo-canonical fs/file-separator)))
       {:error "checkout directory must not be inside the source repository"}
 
-      (let [f (File. checkout-dir)]
-        (and (.exists f) (.isDirectory f) (seq (.list f))))
+      (and (fs/directory? checkout-dir)
+           (seq (fs/list-dir checkout-dir)))
       {:error "checkout directory already exists and is not empty"}
 
       :else
-      (let [f (File. checkout-dir)]
-        (if (.mkdirs f)
-          nil
-          (when-not (.isDirectory f)
-            {:error (str "could not create checkout directory: "
-                         checkout-dir)}))))))
+      (try
+        (fs/create-dirs checkout-dir)
+        nil
+        (catch Exception _e
+          {:error (str "could not create checkout directory: "
+                       checkout-dir)})))))
 
 (defn- perform-checkout
   "Initialize repo, fetch revision, and checkout FETCH_HEAD in
   checkout-dir. Returns {:path s :sha s} on success, or {:error msg}
   on failure."
   [repo-path sha checkout-dir]
-  (let [repo-canonical (.getCanonicalPath (File. repo-path))
+  (let [repo-canonical (str (fs/canonicalize repo-path))
         init (run-git checkout-dir "init" "-q")]
     (if (git-ok? init)
       (let [fetch (run-git checkout-dir "fetch" "--depth" "1"

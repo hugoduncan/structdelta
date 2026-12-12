@@ -1,11 +1,10 @@
 (ns structdelta.git-test
   (:require
+   [babashka.fs :as fs]
    [babashka.process :as process]
    [clojure.string :as str]
    [clojure.test :refer [deftest is testing]]
-   [structdelta.git])
-  (:import (java.io File)
-           (java.nio.file Files)))
+   [structdelta.git]))
 
 (defn- run-git!
   "Run git command in dir. Throws on non-zero exit."
@@ -47,18 +46,7 @@
 (defn- temp-dir!
   "Create a temporary directory. Returns its path."
   []
-  (let [f (Files/createTempDirectory
-           "structdelta-git-test"
-           (into-array java.nio.file.attribute.FileAttribute []))]
-    (.toString f)))
-
-(defn- delete-recursively!
-  "Delete file or directory recursively."
-  [^File f]
-  (when (.exists f)
-    (doseq [child (.listFiles f)]
-      (delete-recursively! child))
-    (.delete f)))
+  (str (fs/create-temp-dir {:prefix "structdelta-git-test"})))
 
 (defmacro with-temp-dir
   "Execute body with a fresh temp directory bound to temp-dir. Cleans up after."
@@ -69,7 +57,7 @@
        (let [~'temp-dir td#]
          ~@body)
        (finally
-         (delete-recursively! (File. td#))))))
+         (fs/delete-tree td#)))))
 
 (defn- create-fixture-repo!
   "Create a git repo in dir with two commits. Returns {:repo path :sha1 s :sha2 s}.
@@ -77,7 +65,7 @@
   Commit 2 has file.txt with 'version 2'."
   [dir]
   (let [repo-dir (str dir "/repo")]
-    (.mkdirs (File. repo-dir))
+    (fs/create-dirs repo-dir)
     (run-git! repo-dir "init" "-q")
     (run-git! repo-dir "config" "user.email" "test@example.com")
     (run-git! repo-dir "config" "user.name" "Test User")
@@ -115,7 +103,7 @@
                ~'result       result#]
            ~@body))
        (finally
-         (delete-recursively! (File. td#))))))
+         (fs/delete-tree td#)))))
 
 (deftest checkout-first-commit-matches-content-succeeds
   (testing "file content matches the checked-out commit"
@@ -193,7 +181,7 @@
     (with-temp-dir
       (let [non-repo     (str temp-dir "/not-a-repo")
             checkout-dir (str temp-dir "/checkout")
-            _            (.mkdirs (File. non-repo))
+            _            (fs/create-dirs non-repo)
             result       (structdelta.git/checkout-revision
                           non-repo "abc123" checkout-dir)]
 
@@ -215,7 +203,7 @@
     (with-temp-dir
       (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
             checkout-dir        (str temp-dir "/checkout")
-            _                   (.mkdirs (File. checkout-dir))
+            _                   (fs/create-dirs checkout-dir)
             _                   (spit (str checkout-dir "/existing.txt")
                                       "content")
             result              (structdelta.git/checkout-revision
@@ -317,7 +305,7 @@
     (with-temp-dir
       (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
             checkout-dir        (str temp-dir "/checkout")
-            _                   (.mkdirs (File. checkout-dir))
+            _                   (fs/create-dirs checkout-dir)
             result              (structdelta.git/checkout-revision
                                  repo sha1 checkout-dir)]
 
@@ -378,7 +366,7 @@
 
         (assert-error-matching result
                                #"must not be inside the source repository")
-        (is (not (.exists (File. checkout-dir))))))))
+        (is (not (fs/exists? checkout-dir)))))))
 
 (deftest checkout-dir-with-trailing-separator-succeeds
   (testing "canonical-path normalization handles trailing separator"
