@@ -381,3 +381,202 @@
                                  repo sha1 checkout-dir)]
 
         (assert-success result)))))
+
+(defn- create-changed-files-fixture!
+  "Create a git repo in dir with two commits for changed-files tests.
+  Returns {:repo path :sha1 s :sha2 s}.
+
+  Commit 1 contains: keep.txt, change.txt ('version 1'), gone.txt,
+  added.txt, my file.txt.
+  Commit 2 changes change.txt ('version 2'), deletes added.txt and
+  gone.txt, adds notes.md (non-Clojure), renames keep.txt ->
+  kept/file.txt and 'my file.txt' -> 'wörld.txt' (content-preserving,
+  via git mv).
+
+  A tag v1.0 is placed on commit 1 and branch main points at commit 2."
+  [dir]
+  (let [repo-dir (str dir "/repo")]
+    (fs/create-dirs repo-dir)
+    (run-git! repo-dir "init" "-q")
+    (run-git! repo-dir "config" "user.email" "test@example.com")
+    (run-git! repo-dir "config" "user.name" "Test User")
+    (run-git! repo-dir "config" "commit.gpgsign" "false")
+    ;; First commit
+    (spit (str repo-dir "/keep.txt") "keep me\n")
+    (spit (str repo-dir "/change.txt") "version 1\n")
+    (spit (str repo-dir "/gone.txt") "to be deleted\n")
+    (spit (str repo-dir "/my file.txt") "space in name\n")
+    (spit (str repo-dir "/added.txt") "temporary addition\n")
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+      ;; Second commit: content-preserving renames
+      (fs/create-dirs (str repo-dir "/kept"))
+      (run-git! repo-dir "mv" "keep.txt" "kept/file.txt")
+      (run-git! repo-dir "mv" "my file.txt" "wörld.txt")
+      (run-git! repo-dir "rm" "-q" "added.txt" "gone.txt")
+      (spit (str repo-dir "/change.txt") "version 2\n")
+      ;; notes.md is a non-Clojure file added in this commit.
+      (spit (str repo-dir "/notes.md") "# notes\n")
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+        (run-git! repo-dir "tag" "v1.0" sha1)
+        (run-git! repo-dir "branch" "main" sha2)
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
+(defn- name-status-records
+  "Run git diff --name-status -M in dir and return the output lines as a set,
+  for cross-checking changed-files output."
+  [dir sha-a sha-b]
+  (set (str/split-lines
+        (run-git! dir "diff" "--name-status" "-M" sha-a sha-b))))
+
+(deftest changed-files-returns-expected-entries-succeeds
+  (testing "AC1: exact added/modified/deleted entries and renames"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+            result                    (structdelta.git/changed-files
+                                       repo sha1 sha2)]
+
+        (assert-success result)
+        (is (= #{[:added "notes.md"]
+                 [:deleted "added.txt"]
+                 [:deleted "gone.txt"]
+                 [:modified "change.txt"]}
+               (set (map (fn [e] [(:status e) (:path e)])
+                         (filter #(not= :renamed (:status %))
+                                 (:files result))))))
+        (is (= [{:status     :renamed
+                 :from       "keep.txt"
+                 :to         "kept/file.txt"
+                 :similarity 100}
+                {:status     :renamed
+                 :from       "my file.txt"
+                 :to         "wörld.txt"
+                 :similarity 100}]
+               (->> (:files result)
+                    (filter #(= :renamed (:status %)))
+                    (sort-by :from)))))))
+
+  (deftest changed-files-excludes-unchanged-and-includes-non-clojure-succeeds
+    (testing "AC1: unchanged files absent, non-Clojure files present"
+      (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+        (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+              result                    (structdelta.git/changed-files
+                                         repo sha1 sha2)]
+
+          (assert-success result)
+          (let [path-entries (set (map :path (:files result)))]
+            (testing "non-Clojure files are present"
+              (is (path-entries "notes.md")
+                  "added non-Clojure file is listed"))
+            (testing "unchanged files do not appear"
+              (doseq [unchanged ["keep.txt" "kept/file.txt" "wörld.txt"]]
+                (is (not (path-entries unchanged))
+                    (str "unchanged path absent: " unchanged))))))))
+
+    (deftest changed-files-matches-git-diff-name-status-succeeds
+      (testing "AC1 cross-check: normalised sets match git diff --name-status -M"
+        (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+          (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+                result                    (structdelta.git/changed-files
+                                           repo sha1 sha2)]
+
+            (assert-success result)
+            (is (= (name-status-records repo sha1 sha2)
+                   (set (map (fn [e]
+                               (case (:status e)
+                                 :renamed (str "R" (:similarity e) "\t"
+                                               (:from e) "\t" (:to e))
+                                 (let [code {:added "A" :modified "M"
+                                             :deleted "D"}]
+                                   (str (code (:status e)) "\t" (:path e)))))
+                             (:files result)))))))))
+
+    (deftest changed-files-identical-revisions-yields-empty-files-succeeds
+      (testing "identical revisions return {:files []}"
+        (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+          (let [{:keys [repo sha1]} (create-changed-files-fixture! temp-dir)
+                result               (structdelta.git/changed-files
+                                      repo sha1 sha1)]
+
+            (assert-success result)
+            (is (= {:files []} result))))))
+
+    (deftest parse-name-status-unknown-status-returns-error-succeeds
+      (testing "fabricated unknown status token returns {:error ...}, never throws"
+        (let [nul (str (char 0))
+              result (#'structdelta.git/parse-name-status
+                      (str "U" nul "some/path.txt" nul))]
+          (is (find result :error))
+          (is (re-find #"unknown diff-tree status" (:error result))))))
+
+    (deftest parse-name-status-malformed-rename-returns-error-succeeds
+      (testing "fabricated malformed rename record returns {:error ...}, never throws"
+        (let [nul    (str (char 0))
+              result (#'structdelta.git/parse-name-status
+                      (str "R100" nul "only-one-path" nul))]
+          (is (find result :error))
+          (is (re-find #"malformed rename record" (:error result))))))
+
+    (deftest changed-files-resolves-tag-and-branch-succeeds
+      (testing "AC2: tag and branch inputs resolve like full SHAs"
+        (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+          (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+                by-sha                    (structdelta.git/changed-files
+                                           repo sha1 sha2)
+                by-tag                    (structdelta.git/changed-files
+                                           repo "v1.0" sha2)]
+
+            (assert-success by-sha)
+            (assert-success by-tag)
+            (is (= (:files by-sha) (:files by-tag))
+                "tag input resolves to the same result as the SHA"))))))
+
+  (deftest changed-files-branch-input-resolves-succeeds
+    (testing "AC2: branch name resolves via a second commit"
+      (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+        (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+              _                         (run-git! repo "branch"
+                                                  "later-branch" sha2)
+              result                    (structdelta.git/changed-files
+                                         repo "v1.0" "later-branch")]
+
+          (assert-success result)
+          (is (= {:files []}
+                 (structdelta.git/changed-files repo "later-branch"
+                                                "later-branch")))
+          (is (seq (:files result)))))))
+
+  (deftest changed-files-abbreviated-sha-gives-error-succeeds
+    (testing "AC2: abbreviated SHA gives the inherited rejection error"
+      (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+        (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+              result                    (structdelta.git/changed-files
+                                         repo (subs sha1 0 7) sha2)]
+
+          (assert-error-matching result
+                                 #"abbreviated commit SHAs are not accepted"))))))
+
+(deftest changed-files-non-repo-path-gives-error-succeeds
+  (testing "AC3: non-repo directory path returns {:error ...}, not a throw"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [non-repo (str temp-dir "/not-a-repo")
+            _        (fs/create-dirs non-repo)
+            result   (structdelta.git/changed-files non-repo "abc" "def")]
+
+        (assert-error-matching result #"not a git repository")))))
+
+(deftest changed-files-unknown-revision-gives-error-succeeds
+  (testing "AC3: unknown revision strings return {:error ...}, not a throw"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (create-changed-files-fixture! temp-dir)]
+
+        (assert-error-matching
+         (structdelta.git/changed-files repo sha1 "no-such-ref")
+         #"revision not found")
+
+        (assert-error-matching
+         (structdelta.git/changed-files repo "no-such-ref" sha1)
+         #"revision not found")))))

@@ -42,7 +42,7 @@
 
       :else nil)))
 
-(defn- resolve-revision
+(defn resolve-revision
   "Resolve revision to a full commit SHA in repo-path.
   Returns {:sha s} or {:error msg}. Accepts only full 40-hex SHAs,
   tag names, and branch names (design D3)."
@@ -141,3 +141,91 @@
               dir-error
               (perform-checkout repo-path sha checkout-dir)))))
       {:error (str repo-path ": not a git repository")})))
+
+(defn- entry-key
+  "Sort key for a parsed file entry."
+  [entry]
+  (or (:from entry) (:path entry)))
+
+(defn- parse-name-status
+  "Parse git diff-tree -r --name-status -M -z NUL-delimited output
+  into a sorted vector of file entries. Returns {:files [...]} on
+  success, or {:error msg} for unknown statuses or malformed records;
+  never throws."
+  [out]
+  (let [nul         (str (char 0))
+        tokens      (loop [s   out
+                           acc []]
+                      (let [idx (.indexOf s nul)]
+                        (if (neg? idx)
+                          (conj acc s)
+                          (recur (subs s (inc idx))
+                                 (conj acc (subs s 0 idx))))))
+        tokens      (vec (remove str/blank? tokens))
+        token-count (count tokens)]
+    (loop [i   0
+           acc []]
+      (cond
+        (== i token-count) {:files (sort-by entry-key acc)}
+
+        :else
+        (let [status   (nth tokens i)
+              kind     {"A" :added    "M" :modified
+                        "D" :deleted  "R" :renamed}
+              kind     (kind (subs status 0 1))]
+          (cond
+            (contains? #{:added :modified :deleted} kind)
+            (if (< (inc i) token-count)
+              (recur (+ i 2)
+                     (conj acc {:status kind
+                                :path   (nth tokens (inc i))}))
+              {:error (str "unparsable diff-tree output: missing path"
+                           " after " status)})
+
+            (= kind :renamed)
+            (let [score (subs status 1)]
+              (if (and (<= (+ i 2) (dec token-count)) score)
+                (recur (+ i 3)
+                       (conj acc {:status     :renamed
+                                  :from       (nth tokens (inc i))
+                                  :to         (nth tokens (+ i 2))
+                                  :similarity (parse-long score)}))
+                {:error (str "unparsable diff-tree output: malformed"
+                             " rename record " status)}))
+
+            :else
+            {:error (str "unknown diff-tree status: " status)}))))))
+
+(defn changed-files
+  "List files whose trees differ between revision-a and revision-b in
+  the local git repository at repo-path. Tree-to-tree comparison with
+  rename detection; no filtering by path or status.
+
+  Returns {:files [...]} on success, sorted for deterministic output.
+  Each entry is one of:
+    {:status :added    :path s}
+    {:status :modified :path s}
+    {:status :deleted  :path s}
+    {:status :renamed  :from s :to s :similarity n}
+
+  Returns {:error msg} for expected failures (not a git repository,
+  unknown or abbreviated revision, unexpected git failure). Never
+  throws.
+
+  repo-path   - path to a local git repository directory
+  revision-a  - base revision: full SHA, tag name, or branch name
+  revision-b  - target revision, same syntax as revision-a"
+  [repo-path revision-a revision-b]
+  (if-not (git-ok? (run-git repo-path "rev-parse" "--git-dir"))
+    {:error (str repo-path ": not a git repository")}
+    (let [ra (resolve-revision repo-path revision-a)]
+      (if-let [err (:error ra)]
+        {:error err}
+        (let [rb (resolve-revision repo-path revision-b)]
+          (if-let [err (:error rb)]
+            {:error err}
+            (let [r (run-git repo-path "diff-tree" "-r" "--name-status"
+                             "-M" "-z" (:sha ra) (:sha rb))]
+              (if-not (git-ok? r)
+                {:error (str "git diff-tree failed: " (:err r))}
+                (parse-name-status (:out r))))))))))

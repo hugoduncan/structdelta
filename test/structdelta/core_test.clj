@@ -1,8 +1,71 @@
 (ns structdelta.core-test
   (:require
+   [babashka.fs :as fs]
+   [babashka.process :as process]
    [clojure.edn :as edn]
+   [clojure.string :as str]
    [clojure.test :refer [deftest is testing]]
    [structdelta.core]))
+
+(defn- run-git!
+  "Run git command in dir. Throws on non-zero exit."
+  [dir & args]
+  (let [{:keys [exit out err]}
+        (apply process/shell
+               {:dir dir :out :string :err :string
+                :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
+               "git" args)]
+    (when-not (zero? exit)
+      (throw (ex-info (str "git failed: " (str/join " " args))
+                      {:exit exit :out out :err err})))
+    (str/trim out)))
+
+(defn- assert-success
+  "Assert result has no :error. Includes the error value on failure."
+  [result]
+  (let [e (:error result)]
+    (is (nil? e) (str "expected success but got error: " e))))
+
+(defn- create-changed-files-fixture!
+  "Create a git repo in dir with two commits for changed-files tests.
+  Returns {:repo path :sha1 s :sha2 s}. Mirrors the fixture in
+  structdelta.git-test (minimal duplication to avoid a helper namespace).
+
+  Commit 1 contains: keep.txt, change.txt ('version 1'), gone.txt,
+  added.txt, my file.txt.
+  Commit 2 changes change.txt ('version 2'), deletes added.txt and
+  gone.txt, adds notes.md (non-Clojure), renames keep.txt ->
+  kept/file.txt and 'my file.txt' -> 'wörld.txt' (content-preserving,
+  via git mv). A tag v1.0 is placed on commit 1."
+  [dir]
+  (let [repo-dir (str dir "/repo")]
+    (fs/create-dirs repo-dir)
+    (run-git! repo-dir "init" "-q")
+    (run-git! repo-dir "config" "user.email" "test@example.com")
+    (run-git! repo-dir "config" "user.name" "Test User")
+    (run-git! repo-dir "config" "commit.gpgsign" "false")
+    ;; First commit
+    (spit (str repo-dir "/keep.txt") "keep me\n")
+    (spit (str repo-dir "/change.txt") "version 1\n")
+    (spit (str repo-dir "/gone.txt") "to be deleted\n")
+    (spit (str repo-dir "/my file.txt") "space in name\n")
+    (spit (str repo-dir "/added.txt") "temporary addition\n")
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+      ;; Second commit: content-preserving renames
+      (fs/create-dirs (str repo-dir "/kept"))
+      (run-git! repo-dir "mv" "keep.txt" "kept/file.txt")
+      (run-git! repo-dir "mv" "my file.txt" "wörld.txt")
+      (run-git! repo-dir "rm" "-q" "added.txt" "gone.txt")
+      (spit (str repo-dir "/change.txt") "version 2\n")
+      ;; notes.md is a non-Clojure file added in this commit.
+      (spit (str repo-dir "/notes.md") "# notes\n")
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+        (run-git! repo-dir "tag" "v1.0" sha1)
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
 
 (deftest top-level-forms-extraction
   (testing "empty string yields no forms"
@@ -225,3 +288,80 @@
              "{:a 1 :b :c}")]
       (is (= 1 (count (:added r))))
       (is (= 1 (count (:removed r)))))))
+
+(deftest changed-files-between-success-shape
+  (testing "AC1: facade returns added/modified/deleted entries and renames"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+            result                    (structdelta.core/changed-files-between
+                                       repo sha1 sha2)]
+
+        (assert-success result)
+        (is (= #{[:added "notes.md"]
+                 [:deleted "added.txt"]
+                 [:deleted "gone.txt"]
+                 [:modified "change.txt"]}
+               (set (map (fn [e] [(:status e) (:path e)])
+                         (filter #(not= :renamed (:status %))
+                                 (:files result))))))
+        (is (= #{[:renamed "keep.txt" "kept/file.txt" 100]
+                 [:renamed "my file.txt" "wörld.txt" 100]}
+               (set (map (fn [e] [(:status e) (:from e) (:to e)
+                                  (:similarity e)])
+                         (filter #(= :renamed (:status %))
+                                 (:files result)))))))))
+
+  (deftest changed-files-between-round-trips-edn
+    (testing "AC4: success value survives pr-str/read-string unchanged"
+      (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+        (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+              result                    (structdelta.core/changed-files-between
+                                         repo sha1 sha2)]
+
+          (assert-success result)
+          (is (= result (edn/read-string (pr-str result)))))))))
+
+(deftest changed-files-between-tag-resolves
+  (testing "AC2: tag input resolves like the full SHA"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+            by-sha                    (structdelta.core/changed-files-between
+                                       repo sha1 sha2)
+            by-tag                    (structdelta.core/changed-files-between
+                                       repo "v1.0" sha2)]
+
+        (assert-success by-sha)
+        (assert-success by-tag)
+        (is (= (:files by-sha) (:files by-tag)))))))
+
+(deftest changed-files-between-abbreviated-sha-gives-error
+  (testing "AC2: abbreviated SHA error passes through unchanged"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+            result                    (structdelta.core/changed-files-between
+                                       repo (subs sha1 0 7) sha2)]
+
+        (is (find result :error))
+        (is (re-find #"abbreviated commit SHAs are not accepted"
+                     (:error result)))))))
+
+(deftest changed-files-between-non-repo-dir-gives-error
+  (testing "AC3: non-repository directory returns {:error ...}, no throw"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [non-repo (str temp-dir "/not-a-repo")
+            _        (fs/create-dirs non-repo)
+            result   (structdelta.core/changed-files-between
+                      non-repo "abc" "def")]
+
+        (is (find result :error))
+        (is (re-find #"not a git repository" (:error result)))))))
+
+(deftest changed-files-between-unknown-revision-gives-error
+  (testing "AC3: unknown revision in either argument returns {:error ...}"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1]} (create-changed-files-fixture! temp-dir)]
+
+        (is (find (structdelta.core/changed-files-between
+                   repo sha1 "no-such-ref") :error))
+        (is (find (structdelta.core/changed-files-between
+                   repo "no-such-ref" sha1) :error))))))
