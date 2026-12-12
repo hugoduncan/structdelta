@@ -127,3 +127,10 @@
 ## Test-shaper review follow-ups (fourteenth pass)
 
 - [x] Complete the nested `let` binding fix from thirteenth pass: 8 tests still use nested `(let [result ...])` — `tag-resolves-to-same-sha`, `branch-resolves-to-same-sha`, `non-empty-checkout-dir-gives-error`, `tag-and-branch-same-name-resolves-to-tag`, `empty-existing-checkout-dir-succeeds`, `hex-named-ref-resolves-correctly`, `checkout-dir-exists-as-file-gives-error`, and `checkout-dir-inside-repo-gives-error`. Restructure each to use a flat `let` (using `_` bindings for intermediate setup side-effects) matching the 21 tests that already bind `result` in the outer scope
+
+## Test-shaper review follow-ups (fifteenth pass)
+
+- [ ] Replace leading `;;` comments with `(testing "...")` wrappers across all 29 deftests in git_test.clj. The other test files use `testing` for structure (cli_test.clj: all 9; core_test.clj: multi-scenario deftests). Comments disappear from test output and failure reports; `testing` descriptions persist
+- [ ] Add `-succeeds` suffix to success tests that lack it (16 tests, e.g. `checkout-is-shallow`, `tag-resolves-to-same-sha`, `directory-creation-with-missing-parents`). Error tests consistently use `-gives-error`; only 3 success tests use `-succeeds`. Apply the convention uniformly
+- [ ] Guard nil case in `assert-error-matching`: when function succeeds unexpectedly, `(re-find pattern nil)` produces NPE noise alongside the meaningful assertion failure. Wrap second `is` in `(when e ...)` or combine into a single guard
+- [ ] Expand `sibling-directory-with-shared-prefix-succeeds` comment to describe concrete failure mode instead of referencing internal design ID D5 and abstract "false matches". Current: "D5: canonical-path check prevents false matches on sibling directories with shared prefixes". Suggested: "A naive starts-with? path check would mistake .../repo-other as inside .../repo because they share a prefix"
