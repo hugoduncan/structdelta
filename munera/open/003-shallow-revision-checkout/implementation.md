@@ -70,3 +70,4 @@
 - Addressed 2 final task-test-review follow-ups: added trailing newline to `git_test.clj`; added `assert-success` helper and replaced 15 bare `(is (nil? (:error result)))` calls. All 53 tests pass under clj and bb; clj-kondo and cljfmt clean.
 - Task-test-review skill review (tenth pass): added 1 step to be addressed
 - Addressed sibling directory boundary test (D5): added `sibling-directory-with-shared-prefix-succeeds` verifying that a checkout dir with shared prefix (repo vs repo-other) does not trigger false "inside repository" error. All 54 tests pass under clj and bb; clj-kondo and cljfmt clean.
+- Task-test-review skill review (eleventh pass): no new actionable issues found. Three facets reviewed (well-formedness, behavior coverage, infrastructure dependencies); all clean. Two previously deferred items remain unchecked.
