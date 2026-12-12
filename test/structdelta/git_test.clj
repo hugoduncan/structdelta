@@ -20,7 +20,7 @@
                       {:exit exit :out out :err err})))
     (str/trim out)))
 
-(defn- git-exit-code
+(defn- git-exit-code!
   "Run git command in dir. Returns exit code without throwing."
   [dir & args]
   (:exit (apply process/shell
@@ -376,7 +376,7 @@
         (assert-success result)
         ;; symbolic-ref fails when HEAD is detached
         (is (not= 0
-                  (git-exit-code checkout-dir "symbolic-ref" "HEAD")))))))
+                  (git-exit-code! checkout-dir "symbolic-ref" "HEAD")))))))
 
 (deftest checkout-dir-inside-repo-gives-error-no-side-effects
   (testing "validation error produces no filesystem side effects"

@@ -144,4 +144,4 @@
 
 ## Test-shaper review follow-ups (seventeenth pass)
 
-- [ ] Rename `git-exit-code` to `git-exit-code!`: the helper executes external git commands via `process/shell`, matching `run-git!` and all other test helpers that have side effects. The missing bang suffix is inconsistent with the established naming convention
+- [x] Rename `git-exit-code` to `git-exit-code!`: the helper executes external git commands via `process/shell`, matching `run-git!` and all other test helpers that have side effects. The missing bang suffix is inconsistent with the established naming convention

@@ -84,3 +84,4 @@
 - Test-shaper review (simplicity, consistency, robustness facets — sixteenth pass): added 4 follow-up steps to be addressed
 - Addressed 4 sixteenth-pass test-shaper follow-ups: renamed `checkout-older-commit-matches-content-succeeds` → `checkout-first-commit-matches-content-succeeds`; renamed `relative-specifier-gives-error` → `unresolvable-specifier-gives-error`; renamed `validation-errors-produce-no-side-effects` → `checkout-dir-inside-repo-gives-error-no-side-effects`; fixed `_` binding alignment in `tag-and-branch-same-name-resolves-to-tag-succeeds`. All 58 tests pass under clj and bb; cljfmt and clj-kondo clean.
 - Test-shaper review (seventeenth pass, all four facets): added 1 follow-up step
+- Addressed seventeenth-pass test-shaper follow-up: renamed `git-exit-code` to `git-exit-code!` (definition and call site) for naming consistency with side-effecting helpers. All 58 tests pass under clj and bb.
