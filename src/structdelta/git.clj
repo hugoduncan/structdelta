@@ -76,7 +76,7 @@
   "Validate and create checkout-dir.
   Returns nil on success, or {:error msg}."
   [repo-path checkout-dir]
-  (let [repo-canonical    (str (fs/canonicalize repo-path))
+  (let [repo-canonical     (str (fs/canonicalize repo-path))
         checkout-canonical (str (fs/canonicalize checkout-dir))]
     (cond
       (or (= checkout-canonical repo-canonical)
