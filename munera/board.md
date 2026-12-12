@@ -2,6 +2,8 @@
 
 ## Open
 
+- [ ] 004 - Migrate file and path usage to babashka.fs (`open/004-migrate-file-usage-to-babashka-fs`)
+
 ## Closed
 
 - [x] 003 - Shallow checkout of a repository revision (`closed/003-shallow-revision-checkout`)
