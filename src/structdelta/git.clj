@@ -55,30 +55,31 @@
 
 (defn- validate-checkout-dir
   "Validate checkout-dir against repo-path.
-  Returns nil when valid, or an error message string."
+  Returns nil when valid, or {:error msg}."
   [repo-path checkout-dir]
   (let [repo-canonical (.getCanonicalPath (File. repo-path))
         checkout-canonical (.getCanonicalPath (File. checkout-dir))]
     (cond
       (= checkout-canonical repo-canonical)
-      "checkout directory must not be inside the source repository"
+      {:error "checkout directory must not be inside the source repository"}
 
-      (str/starts-with? checkout-canonical (str repo-canonical File/separator))
-      "checkout directory must not be inside the source repository"
+      (str/starts-with? checkout-canonical
+                        (str repo-canonical File/separator))
+      {:error "checkout directory must not be inside the source repository"}
 
       (let [f (File. checkout-dir)]
         (and (.exists f) (.isDirectory f) (seq (.list f))))
-      "checkout directory already exists and is not empty")))
+      {:error "checkout directory already exists and is not empty"})))
 
 (defn- create-checkout-dir
   "Create checkout-dir including missing parents.
-  Returns nil on success, or an error message string."
+  Returns nil on success, or {:error msg}."
   [checkout-dir]
   (let [f (File. checkout-dir)]
     (if (.mkdirs f)
       nil
       (when-not (.isDirectory f)
-        (str "could not create checkout directory: " checkout-dir)))))
+        {:error (str "could not create checkout directory: " checkout-dir)}))))
 
 (defn- perform-checkout
   "Initialize repo, fetch revision, and checkout FETCH_HEAD in checkout-dir.
@@ -131,5 +132,5 @@
                 dir-error (or (validate-checkout-dir repo-path checkout-dir)
                               (create-checkout-dir checkout-dir))]
             (if dir-error
-              {:error dir-error}
+              dir-error
               (perform-checkout repo-path sha checkout-dir))))))))

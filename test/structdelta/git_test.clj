@@ -379,3 +379,27 @@
       ;; Verify file content is correct despite trailing separator in path
       (let [content (slurp (str temp-dir "/checkout/file.txt"))]
         (is (= "version 1\n" content))))))
+
+(deftest head-equals-returned-sha
+  ;; AC3: checkout HEAD equals the returned :sha
+  (with-temp-dir
+    (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+          checkout-dir        (str temp-dir "/checkout")
+          result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+
+      (is (nil? (:error result)))
+
+      (let [head-sha (run-git! checkout-dir "rev-parse" "HEAD")]
+        (is (= (:sha result) head-sha))))))
+
+(deftest checkout-has-no-remotes
+  ;; D6: init+fetch approach leaves no remote configuration in checkout
+  (with-temp-dir
+    (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+          checkout-dir        (str temp-dir "/checkout")
+          result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
+
+      (is (nil? (:error result)))
+
+      (let [remotes (run-git! checkout-dir "remote")]
+        (is (str/blank? remotes))))))
