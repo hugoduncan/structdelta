@@ -101,4 +101,4 @@
 
 ## Task-test-review skill review follow-ups (tenth pass)
 
-- [ ] Add test for sibling directory boundary (D5): verify that a checkout directory with a shared prefix but different path (e.g., `/tmp/xyz/repo` vs `/tmp/xyz/repo-other`) does not trigger the "inside repository" error. Design D5 explicitly states the canonical-path check "prevents false matches on sibling directories with shared prefixes" but no test covers this boundary
+- [x] Add test for sibling directory boundary (D5): verify that a checkout directory with a shared prefix but different path (e.g., `/tmp/xyz/repo` vs `/tmp/xyz/repo-other`) does not trigger the "inside repository" error. Design D5 explicitly states the canonical-path check "prevents false matches on sibling directories with shared prefixes" but no test covers this boundary

@@ -408,3 +408,17 @@
 
       (let [remotes (run-git! checkout-dir "remote")]
         (is (str/blank? remotes))))))
+
+(deftest sibling-directory-with-shared-prefix-succeeds
+  ;; D5: canonical-path check prevents false matches on
+  ;; sibling directories with shared prefixes (e.g. /tmp/repo vs /tmp/repo-other)
+  (with-temp-dir
+    (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
+          checkout-dir        (str temp-dir "/repo-other")
+          result              (structdelta.git/checkout-revision
+                               repo sha1 checkout-dir)]
+
+      (assert-success result)
+
+      (let [content (slurp (str checkout-dir "/file.txt"))]
+        (is (= "version 1\n" content))))))
