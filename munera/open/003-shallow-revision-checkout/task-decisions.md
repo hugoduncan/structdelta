@@ -49,3 +49,22 @@ revised during execution if needed.
 - Two-slice strategy: slice 1 builds implementation and unit tests against real fixture repos; slice 2 verifies both runtimes end-to-end (AC6) and updates task artifacts. This separates functional correctness from runtime compatibility verification.
 - Test organization: single test namespace `structdelta.git-test` registered in existing `structdelta.test-runner`. Tests use `with-temp-dir` macro for lexical binding and cleanup, avoiding dynamic vars and `use-fixtures` per coding standards.
 - Runtime verification approach: run full test suite under both `clj -M:test` and `bb test` to verify AC6 (R8 dual-runtime constraint). No separate integration tier; all 51 tests run quickly with real git CLI calls on small temp repos.
+
+## Execution decisions
+
+- Test fixture macro `with-checkout-fixture`: introduced to compress the
+  repeated setup shared by tests that only need the standard two-commit
+  fixture checked out at sha1. Scope is deliberately narrow — it applies
+  to the 6 such tests and binds `repo`, `sha1`, `checkout-dir`, `result`.
+  The remaining 23 tests keep the explicit form because they need custom
+  setup (distinct checkout-dir name, pre-call tag/branch/file creation,
+  refs-before capture, or sha2); forcing them through a parameterised
+  macro would add optional arguments and hide intent, contrary to the
+  test-shaper guidance that helpers should compress ceremony without
+  hiding intent. Cleanup uses `try/finally` covering both fixture setup
+  and body so a throw during setup still removes the temp dir. Macro
+  hygiene: gensym `{:keys [repo# sha1#]}` destructuring of an inlined
+  call silently bound nil; the working form binds the fixture map to a
+  gensym first, then extracts with `(:repo fx#)` / `(:sha1 fx#)`. New
+  binding names added to the clj-kondo unresolved-symbol exclude list,
+  matching the existing `temp-dir` precedent.
