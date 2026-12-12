@@ -79,3 +79,4 @@
 - [x] Simplify nested let bindings in `create-fixture-repo!`: restructure three-level nesting to use flatter structure with intermediate bindings for better local comprehensibility
 - [x] Resolve two unchecked test-shaper items: either mark as complete with deferral rationale or remove from steps.md and document decision in implementation.md (structured error types, integration metadata)
 - [x] Complete task-decisions.md "Plan decisions" section: fill in key planning choices (slice strategy, test organization, runtime verification approach) or remove empty section if no distinct planning decisions were made
+- [ ] Wrap lines exceeding ~90 characters in `git.clj` and `git_test.clj`: 1 line in git.clj is 118 chars, 9 lines in git_test.clj exceed 90 chars. Rest of project stays under 90 (max outlier: 99). Not enforced by cljfmt or clj-kondo but deviates from established codebase style
