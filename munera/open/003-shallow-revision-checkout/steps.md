@@ -148,5 +148,5 @@
 
 ## Test-shaper review follow-ups (eighteenth pass)
 
-- [ ] Flatten nested `let` in assertion block of `checkout-is-shallow-succeeds`: the test has a nested `(let [count-str ... count ...])` after `assert-success`, while all other tests use flat bindings. Restructure to bind `count-str` in the outer `let` using `_` for the intermediate string, matching the established pattern
-- [ ] Add host git config isolation to production `run-git` helper in `src/structdelta/git.clj`: test helpers (`run-git!`, `git-exit-code!`) correctly set `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` to empty strings, but the production helper does not, creating a determinism gap where tests could behave differently on machines with global/system git configurations
+- [x] Flatten nested `let` in assertion block of `checkout-is-shallow-succeeds`: the test has a nested `(let [count-str ... count ...])` after `assert-success`, while all other tests use flat bindings. Restructure to bind `count-str` in the outer `let` using `_` for the intermediate string, matching the established pattern
+- [x] Add host git config isolation to production `run-git` helper in `src/structdelta/git.clj`: test helpers (`run-git!`, `git-exit-code!`) correctly set `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` to empty strings, but the production helper does not, creating a determinism gap where tests could behave differently on machines with global/system git configurations

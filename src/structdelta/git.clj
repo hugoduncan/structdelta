@@ -15,7 +15,8 @@
     {:exit 128 :out "" :err (str "not a directory: " dir)}
     (let [{:keys [exit out err]}
           (apply process/shell
-                 {:dir dir :out :string :err :string :continue true}
+                 {:dir dir :out :string :err :string :continue true
+                  :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
                  "git" args)]
       {:exit exit :out (str/trim out) :err (str/trim err)})))
 

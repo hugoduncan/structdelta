@@ -86,3 +86,4 @@
 - Test-shaper review (seventeenth pass, all four facets): added 1 follow-up step
 - Addressed seventeenth-pass test-shaper follow-up: renamed `git-exit-code` to `git-exit-code!` (definition and call site) for naming consistency with side-effecting helpers. All 58 tests pass under clj and bb.
 - Test-shaper review (eighteenth pass, simplicity/consistency/robustness facets): added 2 follow-up steps to be addressed
+- Addressed eighteenth-pass test-shaper follow-ups: flattened nested `let` in `checkout-is-shallow-succeeds`; added `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM` isolation to production `run-git` helper. All 58 tests pass under clj and bb; clj-kondo and cljfmt clean.

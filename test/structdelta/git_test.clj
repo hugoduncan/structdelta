@@ -116,10 +116,8 @@
                                  repo sha1 checkout-dir)]
 
         (assert-success result)
-        (let [count-str
-              (run-git! checkout-dir "rev-list" "--count" "HEAD")
-              count (Integer/parseInt count-str)]
-          (is (= 1 count)))))))
+        (is (= 1 (Integer/parseInt
+                  (run-git! checkout-dir "rev-list" "--count" "HEAD"))))))))
 
 (deftest return-map-path-equals-input-directory-succeeds
   (testing ":path in return map equals the input directory"
