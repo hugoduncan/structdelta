@@ -72,3 +72,10 @@
 - [x] Use `assert-error-matching` helper in `validation-errors-produce-no-side-effects` instead of bare `(is (find result :error))`: all other error tests use the helper
 - [x] Add `testing` blocks to multi-scenario tests (`checkout-inside-or-equal-to-repo-gives-error`, `head-and-relative-specifier-rejected`, `source-repo-unchanged`) to match pattern in `core_test.clj` and `cli_test.clj`
 - [x] Add test for checkout-dir with trailing separator (e.g., `/tmp/checkout/`) to verify canonical-path normalization handles this boundary
+
+## Implementation review follow-ups
+
+- [ ] Isolate fixture from host git config: set `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM` environment variables in `run-git!` helper to prevent host machine's global/system git config from affecting test behavior (determinism issue)
+- [ ] Simplify nested let bindings in `create-fixture-repo!`: restructure three-level nesting to use flatter structure with intermediate bindings for better local comprehensibility
+- [ ] Resolve two unchecked test-shaper items: either mark as complete with deferral rationale or remove from steps.md and document decision in implementation.md (structured error types, integration metadata)
+- [ ] Complete task-decisions.md "Plan decisions" section: fill in key planning choices (slice strategy, test organization, runtime verification approach) or remove empty section if no distinct planning decisions were made
