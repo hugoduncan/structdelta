@@ -90,3 +90,6 @@
 ## Implementation review follow-ups (third pass)
 
 - [x] Merge duplicate validation cases in `validate-checkout-dir`: combine the equality check and the `starts-with?` check into a single `(or ...)` condition, eliminating one `cond` clause and one copy of the identical error message string. The two conditions produce the same error map; the semantic boundary between "equals" and "inside" is an implementation detail that doesn't need to appear in the control structure
+## Implementation review follow-ups (final pass)
+
+- [ ] Remove inline comment `;; Initialize repo` in `create-fixture-repo!` test helper. The function name, variable names (`repo-dir`, `sha1`, `sha2`), and docstring make the purpose clear. Other test files in the project use no similar inline comments (consistency with established convention)

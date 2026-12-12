@@ -63,3 +63,4 @@
 - Review: added 3 follow-up steps (AC3 HEAD-equals-SHA test gap, helper error shape inconsistency, D6 remote-free invariant untested)
 - Addressed 3 second-pass implementation review items: aligned `validate-checkout-dir` and `create-checkout-dir` to return `{:error msg}` / nil matching codebase convention; added `head-equals-returned-sha` test (AC3 loop closure); added `checkout-has-no-remotes` test (D6 verification). All 53 tests pass under clj and bb; clj-kondo and cljfmt clean.
 - Review: added 1 step to be addressed
+- Review (final pass): added 1 step to be addressed
