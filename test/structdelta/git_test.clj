@@ -95,7 +95,7 @@
           sha2 (run-git! repo-dir "rev-parse" "HEAD")]
       {:repo repo-dir :sha1 sha1 :sha2 sha2})))
 
-(deftest checkout-older-commit-matches-content-succeeds
+(deftest checkout-first-commit-matches-content-succeeds
   (testing "file content matches the checked-out commit"
     (with-temp-dir
       (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
@@ -292,8 +292,8 @@
 
         (assert-error-matching result #"revision not found")))))
 
-(deftest relative-specifier-gives-error
-  (testing "relative specifier like main~1 is rejected"
+(deftest unresolvable-specifier-gives-error
+  (testing "unresolvable specifier like main~1 gives revision not found"
     (with-temp-dir
       (let [{:keys [repo]}       (create-fixture-repo! temp-dir)
             checkout-dir         (str temp-dir "/checkout")
@@ -307,8 +307,8 @@
     (with-temp-dir
       (let [{:keys [repo sha1 sha2]} (create-fixture-repo! temp-dir)
             checkout-dir              (str temp-dir "/checkout")
-            _                   (run-git! repo "tag" "-a" "shared-name"
-                                          sha1 "-m" "tag at first commit")
+            _                         (run-git! repo "tag" "-a" "shared-name"
+                                                sha1 "-m" "tag at first commit")
             _                         (run-git! repo "branch"
                                                 "shared-name" sha2)
             result                    (structdelta.git/checkout-revision
@@ -378,8 +378,8 @@
         (is (not= 0
                   (git-exit-code checkout-dir "symbolic-ref" "HEAD")))))))
 
-(deftest validation-errors-produce-no-side-effects
-  (testing "validation errors produce no side effects"
+(deftest checkout-dir-inside-repo-gives-error-no-side-effects
+  (testing "validation error produces no filesystem side effects"
     (with-temp-dir
       (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
             checkout-dir        (str repo "/checkout-inside")

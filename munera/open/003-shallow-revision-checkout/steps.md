@@ -137,7 +137,7 @@
 
 ## Test-shaper review follow-ups (sixteenth pass)
 
-- [ ] Rename `checkout-older-commit-matches-content-succeeds` to `checkout-first-commit-matches-content-succeeds`: "older" implies a comparison only visible when reading two tests together; "first" is self-contained
-- [ ] Rename `relative-specifier-gives-error` and update its testing description: the name promises relative-specifier handling that doesn't exist in production code (no special parsing of `~` or `^`). Either rename to reflect what's actually tested (unresolvable specifier) or add a comment explaining the intent is to document that relative syntax falls through to generic ref-lookup failure
-- [ ] Rename `validation-errors-produce-no-side-effects` to conform to naming convention: sole deftest lacking `-gives-error` or `-succeeds` suffix. Also rename to reflect single scenario tested (checkout-dir inside repo) rather than implying broader coverage of all validation error paths
-- [ ] Fix let-binding value misalignment in `tag-and-branch-same-name-resolves-to-tag-succeeds`: first `_` binding starts value at column 32 instead of column 38, breaking alignment with other bindings in the same let block
+- [x] Rename `checkout-older-commit-matches-content-succeeds` to `checkout-first-commit-matches-content-succeeds`: "older" implies a comparison only visible when reading two tests together; "first" is self-contained
+- [x] Rename `relative-specifier-gives-error` and update its testing description: the name promises relative-specifier handling that doesn't exist in production code (no special parsing of `~` or `^`). Either rename to reflect what's actually tested (unresolvable specifier) or add a comment explaining the intent is to document that relative syntax falls through to generic ref-lookup failure
+- [x] Rename `validation-errors-produce-no-side-effects` to conform to naming convention: sole deftest lacking `-gives-error` or `-succeeds` suffix. Also rename to reflect single scenario tested (checkout-dir inside repo) rather than implying broader coverage of all validation error paths
+- [x] Fix let-binding value misalignment in `tag-and-branch-same-name-resolves-to-tag-succeeds`: first `_` binding starts value at column 32 instead of column 38, breaking alignment with other bindings in the same let block
