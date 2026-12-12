@@ -75,7 +75,7 @@
 
 ## Implementation review follow-ups
 
-- [ ] Isolate fixture from host git config: set `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM` environment variables in `run-git!` helper to prevent host machine's global/system git config from affecting test behavior (determinism issue)
-- [ ] Simplify nested let bindings in `create-fixture-repo!`: restructure three-level nesting to use flatter structure with intermediate bindings for better local comprehensibility
-- [ ] Resolve two unchecked test-shaper items: either mark as complete with deferral rationale or remove from steps.md and document decision in implementation.md (structured error types, integration metadata)
-- [ ] Complete task-decisions.md "Plan decisions" section: fill in key planning choices (slice strategy, test organization, runtime verification approach) or remove empty section if no distinct planning decisions were made
+- [x] Isolate fixture from host git config: set `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM` environment variables in `run-git!` helper to prevent host machine's global/system git config from affecting test behavior (determinism issue)
+- [x] Simplify nested let bindings in `create-fixture-repo!`: restructure three-level nesting to use flatter structure with intermediate bindings for better local comprehensibility
+- [x] Resolve two unchecked test-shaper items: either mark as complete with deferral rationale or remove from steps.md and document decision in implementation.md (structured error types, integration metadata)
+- [x] Complete task-decisions.md "Plan decisions" section: fill in key planning choices (slice strategy, test organization, runtime verification approach) or remove empty section if no distinct planning decisions were made

@@ -12,7 +12,8 @@
   [dir & args]
   (let [{:keys [exit out err]}
         (apply process/shell
-               {:dir dir :out :string :err :string}
+               {:dir dir :out :string :err :string
+                :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
                "git" args)]
     (when-not (zero? exit)
       (throw (ex-info (str "git failed: " (str/join " " args))
@@ -23,7 +24,8 @@
   "Run git command in dir. Returns exit code without throwing."
   [dir & args]
   (:exit (apply process/shell
-                {:dir dir :out :string :err :string :continue true}
+                {:dir dir :out :string :err :string :continue true
+                 :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
                 "git" args)))
 
 (defn- assert-error-matching
@@ -75,13 +77,13 @@
     (spit (str repo-dir "/file.txt") "version 1\n")
     (run-git! repo-dir "add" ".")
     (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      ;; Second commit
-      (spit (str repo-dir "/file.txt") "version 2\n")
-      (run-git! repo-dir "add" ".")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")
+          ;; Second commit
+          _ (spit (str repo-dir "/file.txt") "version 2\n")
+          _ (run-git! repo-dir "add" ".")
+          _ (run-git! repo-dir "commit" "-q" "-m" "second commit")
+          sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+      {:repo repo-dir :sha1 sha1 :sha2 sha2})))
 
 (deftest checkout-older-commit-matches-content
   ;; AC1: two-commit fixture; older commit checked out; file content matches that commit

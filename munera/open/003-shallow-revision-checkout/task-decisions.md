@@ -46,4 +46,6 @@ revised during execution if needed.
 
 ## Plan decisions
 
-(to be filled during planning)
+- Two-slice strategy: slice 1 builds implementation and unit tests against real fixture repos; slice 2 verifies both runtimes end-to-end (AC6) and updates task artifacts. This separates functional correctness from runtime compatibility verification.
+- Test organization: single test namespace `structdelta.git-test` registered in existing `structdelta.test-runner`. Tests use `with-temp-dir` macro for lexical binding and cleanup, avoiding dynamic vars and `use-fixtures` per coding standards.
+- Runtime verification approach: run full test suite under both `clj -M:test` and `bb test` to verify AC6 (R8 dual-runtime constraint). No separate integration tier; all 51 tests run quickly with real git CLI calls on small temp repos.

@@ -55,3 +55,4 @@
 - Test-shaper review (simplicity, consistency, robustness facets): added 5 follow-up steps
 - Addressed 6 test-shaper follow-ups: isolated fixture from host git config (commit.gpgsign false, core.autocrlf input); removed incidental return-map assertions from single-concern tests; renamed -rejected suffix to -gives-error for consistency; used assert-error-matching helper in validation-errors test; added testing blocks to multi-scenario tests; added test for checkout-dir with trailing separator. All 51 tests pass under clj and bb; cljfmt and clj-kondo clean.
 - Review: added 4 steps to be addressed
+- Addressed final 4 follow-ups: isolated fixture from host git config via GIT_CONFIG_GLOBAL/GIT_CONFIG_SYSTEM env vars; simplified nested let bindings in create-fixture-repo!; documented deferral rationale for structured error types and integration metadata (see implementation.md); completed task-decisions.md Plan decisions section. All 51 tests pass under clj and bb.
