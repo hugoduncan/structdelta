@@ -66,3 +66,4 @@
 - Review (final pass): added 1 step to be addressed
 - Addressed final review follow-up: removed inline comment `;; Initialize repo` from `create-fixture-repo!` test helper. Comment restated self-explanatory code (function name, variable names, and docstring already make purpose clear). All 53 tests pass under clj and bb; clj-kondo and cljfmt clean.
 - Implementation review (coverage, consistency, simplification, patterns, performance, future-optimisation): no new actionable issues found. All 5 facets clean.
+- Task-test-review skill review (final pass): added 2 steps to be addressed

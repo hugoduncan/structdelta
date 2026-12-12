@@ -93,3 +93,8 @@
 ## Implementation review follow-ups (final pass)
 
 - [x] Remove inline comment `;; Initialize repo` in `create-fixture-repo!` test helper. The function name, variable names (`repo-dir`, `sha1`, `sha2`), and docstring make the purpose clear. Other test files in the project use no similar inline comments (consistency with established convention)
+
+## Task-test-review skill review follow-ups (final pass)
+
+- [ ] Add trailing newline at end of `test/structdelta/git_test.clj`. The file currently ends without a final `\n` (`tail -c 1` shows `)`). `core_test.clj`, `cli.clj`, and `core.clj` all end with a newline; matching that convention avoids noisy diffs and tool warnings
+- [ ] Add an `assert-success` helper symmetric to the existing `assert-error-matching` and replace the 15 bare `(is (nil? (:error result)))` calls in `git_test.clj`. The current failure message is uninformative ("Expected: nil, Actual: {:error ...}"); a helper that includes the error value (e.g. `(is (nil? e) "expected success but got error: " e)` after destructure-let of `(:error result)`) improves meaningful failures while compressing ceremony per test-shaper
