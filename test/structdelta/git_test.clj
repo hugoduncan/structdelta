@@ -68,7 +68,6 @@
   [dir]
   (let [repo-dir (str dir "/repo")]
     (.mkdirs (File. repo-dir))
-    ;; Initialize repo
     (run-git! repo-dir "init" "-q")
     (run-git! repo-dir "config" "user.email" "test@example.com")
     (run-git! repo-dir "config" "user.name" "Test User")

@@ -64,3 +64,4 @@
 - Addressed 3 second-pass implementation review items: aligned `validate-checkout-dir` and `create-checkout-dir` to return `{:error msg}` / nil matching codebase convention; added `head-equals-returned-sha` test (AC3 loop closure); added `checkout-has-no-remotes` test (D6 verification). All 53 tests pass under clj and bb; clj-kondo and cljfmt clean.
 - Review: added 1 step to be addressed
 - Review (final pass): added 1 step to be addressed
+- Addressed final review follow-up: removed inline comment `;; Initialize repo` from `create-fixture-repo!` test helper. Comment restated self-explanatory code (function name, variable names, and docstring already make purpose clear). All 53 tests pass under clj and bb; clj-kondo and cljfmt clean.
