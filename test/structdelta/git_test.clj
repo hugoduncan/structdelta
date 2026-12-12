@@ -37,8 +37,10 @@
 (defn- assert-error-matching
   "Assert result contains :error and error message matches pattern."
   [result pattern]
-  (is (find result :error))
-  (is (re-find pattern (:error result))))
+  (let [e (:error result)]
+    (is e (str "expected error but got success: " result))
+    (is (re-find pattern e)
+        (str "expected error matching " pattern " but got: " e))))
 
 (defn- temp-dir!
   "Create a temporary directory. Returns its path."
@@ -119,13 +121,16 @@
         (is (= 1 count))))))
 
 (deftest return-map-path-is-valid-repo
-  ;; AC3: path is a valid git repo (unique assertion; other assertions covered elsewhere)
+  ;; AC3: path is a valid git repo and equals input directory
   (with-temp-dir
     (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
           checkout-dir        (str temp-dir "/checkout")
           result              (structdelta.git/checkout-revision repo sha1 checkout-dir)]
 
       (assert-success result)
+
+      ;; Verify path equals input directory
+      (is (= checkout-dir (:path result)))
 
       ;; Verify path is a git repo
       (let [git-dir (run-git! checkout-dir "rev-parse" "--git-dir")]
@@ -267,13 +272,13 @@
           checkout-dir   (str temp-dir "/checkout")]
 
       (testing "HEAD is rejected"
-        (let [result-head (structdelta.git/checkout-revision repo "HEAD" checkout-dir)]
-          (assert-error-matching result-head #"revision not found")))
+        (let [result (structdelta.git/checkout-revision repo "HEAD" checkout-dir)]
+          (assert-error-matching result #"revision not found")))
 
       (testing "relative specifier is rejected"
-        (let [result-relative
+        (let [result
               (structdelta.git/checkout-revision repo "main~1" checkout-dir)]
-          (assert-error-matching result-relative #"revision not found"))))))
+          (assert-error-matching result #"revision not found"))))))
 
 (deftest tag-and-branch-same-name-resolves-to-tag
   ;; Tag and branch with same name: fully qualified ref resolves to tag (not ambiguous)
@@ -395,7 +400,7 @@
       (assert-success result)
 
       (let [head-sha (run-git! checkout-dir "rev-parse" "HEAD")]
-        (is (= (:sha result) head-sha))))))
+        (is (= head-sha (:sha result)))))))
 
 (deftest checkout-has-no-remotes
   ;; D6: init+fetch approach leaves no remote configuration in checkout

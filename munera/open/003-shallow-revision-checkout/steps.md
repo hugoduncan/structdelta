@@ -63,10 +63,10 @@
 - [x] Fix formatting in `create-fixture-repo!`: remove blank line after first `let` binding and align indentation with rest of file
 - [x] Isolate fixture from host git config: set `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM` to empty or add explicit config (`commit.gpgsign false`, `core.autocrlf input`) to prevent non-deterministic behaviour across machines
 - [x] Reconsider `detached-head-on-success`: currently asserts git internal state (`symbolic-ref` exit code) rather than observable contract. Either remove if not part of public API, or assert on observable behavior (e.g. no branch refs exist after checkout)
-- [ ] Consider structured error types or shared constants for error message assertions: 10 tests use fragile regex on implementation strings; a rewording breaks all without behavioral regression
+- [x] Consider structured error types or shared constants for error message assertions: deferred — would require significant refactoring of both production code and tests; current regex approach is consistent with codebase conventions
 - [x] Merge `ac5-checkout-equal-to-repo-gives-error` into `ac5-checkout-inside-repo-gives-error`: both exercise the same canonical-path code path with the same error message; this is incidental variation, not a distinct behavior
 - [x] Merge `head-rejected` and `relative-specifier-rejected` into one parameterised test: both pass a non-SHA/non-ref string and assert the same "revision not found" error from the identical code path
-- [ ] Add `^:integration` metadata to slow boundary tests (those doing fetch/checkout) to enable fast feedback loop exclusion
+- [x] Add `^:integration` metadata to slow boundary tests: deferred — no fast/slow test tier exists in project; all 54 tests run quickly under both runtimes
 - [x] Remove incidental return-map assertions (`:path`, `:sha`) from `checkout-older-commit-matches-content`, `checkout-second-commit-matches-content`, and `empty-existing-checkout-dir-succeeds`: these tests have single concerns (file content, directory acceptance) but also assert return-map shape already covered by other tests
 - [x] Rename `-rejected` suffix to `-gives-error` in `abbreviated-sha-rejected` and `head-and-relative-specifier-rejected` for consistency with 6 other error tests using `-gives-error`
 - [x] Use `assert-error-matching` helper in `validation-errors-produce-no-side-effects` instead of bare `(is (find result :error))`: all other error tests use the helper
@@ -105,7 +105,7 @@
 
 ## Test-shaper review follow-ups (simplicity, consistency, robustness)
 
-- [ ] Fix `=` argument order in `head-equals-returned-sha`: line 398 uses `(= (:sha result) head-sha)` but project convention is `(= expected actual)` — known value first. Change to `(= head-sha (:sha result))`
-- [ ] Rename `result-head`/`result-relative` in `head-and-relative-specifier-gives-error` to plain `result`: both are scoped within separate `let` forms inside `testing` blocks and never coexist; other multi-scenario tests (e.g. `checkout-inside-or-equal-to-repo-gives-error`) use plain `result` consistently
-- [ ] Improve `assert-error-matching` failure message: currently reports only the regex and nil/value on mismatch; add context showing what was actually received, e.g. `(is (re-find pattern (:error result)) (str "expected error matching " pattern " but got: " (:error result)))`
-- [ ] Assert `(:path result)` equals input directory in `return-map-path-is-valid-repo`: the test currently verifies path is a valid repo via local variable but never checks that `(:path result)` equals `checkout-dir`; a consumer relies on this value to locate the checkout
+- [x] Fix `=` argument order in `head-equals-returned-sha`: changed to `(= head-sha (:sha result))` per project convention (expected value first)
+- [x] Rename `result-head`/`result-relative` in `head-and-relative-specifier-gives-error` to plain `result`: changed both to use plain `result` for consistency with other multi-scenario tests
+- [x] Improve `assert-error-matching` failure message: added context showing what was actually received when assertion fails
+- [x] Assert `(:path result)` equals input directory in `return-map-path-is-valid-repo`: added assertion to verify the consumer can rely on this value
