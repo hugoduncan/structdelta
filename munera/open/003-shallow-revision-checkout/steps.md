@@ -134,3 +134,10 @@
 - [x] Add `-succeeds` suffix to success tests that lack it (16 tests, e.g. `checkout-is-shallow`, `tag-resolves-to-same-sha`, `directory-creation-with-missing-parents`). Error tests consistently use `-gives-error`; only 3 success tests use `-succeeds`. Apply the convention uniformly
 - [x] Guard nil case in `assert-error-matching`: when function succeeds unexpectedly, `(re-find pattern nil)` produces NPE noise alongside the meaningful assertion failure. Wrap second `is` in `(when e ...)` or combine into a single guard
 - [x] Expand `sibling-directory-with-shared-prefix-succeeds` comment to describe concrete failure mode instead of referencing internal design ID D5 and abstract "false matches". Current: "D5: canonical-path check prevents false matches on sibling directories with shared prefixes". Suggested: "A naive starts-with? path check would mistake .../repo-other as inside .../repo because they share a prefix"
+
+## Test-shaper review follow-ups (sixteenth pass)
+
+- [ ] Rename `checkout-older-commit-matches-content-succeeds` to `checkout-first-commit-matches-content-succeeds`: "older" implies a comparison only visible when reading two tests together; "first" is self-contained
+- [ ] Rename `relative-specifier-gives-error` and update its testing description: the name promises relative-specifier handling that doesn't exist in production code (no special parsing of `~` or `^`). Either rename to reflect what's actually tested (unresolvable specifier) or add a comment explaining the intent is to document that relative syntax falls through to generic ref-lookup failure
+- [ ] Rename `validation-errors-produce-no-side-effects` to conform to naming convention: sole deftest lacking `-gives-error` or `-succeeds` suffix. Also rename to reflect single scenario tested (checkout-dir inside repo) rather than implying broader coverage of all validation error paths
+- [ ] Fix let-binding value misalignment in `tag-and-branch-same-name-resolves-to-tag-succeeds`: first `_` binding starts value at column 32 instead of column 38, breaking alignment with other bindings in the same let block
