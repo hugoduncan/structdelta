@@ -7,6 +7,7 @@
 - Review: added 3 follow-up items to steps.md
 - Addressed 3 review follow-ups: fixed non-existent repo path to return error value (guard in run-git); added tests for HEAD rejection and relative specifier rejection (D3 coverage). All 44 tests pass under clj and bb.
 - Review: added 1 step to be addressed
+- Addressed third-pass implementation review follow-up: merged duplicate validation cases in `validate-checkout-dir` into a single `(or ...)` condition, eliminating one `cond` clause and duplicate error string. All 53 tests pass under clj and bb; clj-kondo and cljfmt clean. Two remaining unchecked items (structured error types, integration metadata) previously deferred — no infrastructure or scope justification for action.
 - Addressed final review follow-up: use fully qualified ref path (`refs/tags/<name>` or `refs/heads/<name>`) in `rev-parse` after tag/branch resolution to avoid ambiguity when both a tag and branch share the same name. Added test for tag/branch name collision. All 45 tests pass under clj and bb.
 - Review: added 1 step (formatting regression in test_runner.clj)
 - Fixed formatting regression in test_runner.clj: restored 2-space indent to `-main` body via `cljfmt fix`. All 45 tests pass under clj and bb; cljfmt check clean.

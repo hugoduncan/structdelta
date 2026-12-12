@@ -60,11 +60,9 @@
   (let [repo-canonical (.getCanonicalPath (File. repo-path))
         checkout-canonical (.getCanonicalPath (File. checkout-dir))]
     (cond
-      (= checkout-canonical repo-canonical)
-      {:error "checkout directory must not be inside the source repository"}
-
-      (str/starts-with? checkout-canonical
-                        (str repo-canonical File/separator))
+      (or (= checkout-canonical repo-canonical)
+          (str/starts-with? checkout-canonical
+                            (str repo-canonical File/separator)))
       {:error "checkout directory must not be inside the source repository"}
 
       (let [f (File. checkout-dir)]

@@ -89,4 +89,4 @@
 
 ## Implementation review follow-ups (third pass)
 
-- [ ] Merge duplicate validation cases in `validate-checkout-dir`: combine the equality check and the `starts-with?` check into a single `(or ...)` condition, eliminating one `cond` clause and one copy of the identical error message string. The two conditions produce the same error map; the semantic boundary between "equals" and "inside" is an implementation detail that doesn't need to appear in the control structure
+- [x] Merge duplicate validation cases in `validate-checkout-dir`: combine the equality check and the `starts-with?` check into a single `(or ...)` condition, eliminating one `cond` clause and one copy of the identical error message string. The two conditions produce the same error map; the semantic boundary between "equals" and "inside" is an implementation detail that doesn't need to appear in the control structure
