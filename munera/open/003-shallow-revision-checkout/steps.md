@@ -98,3 +98,7 @@
 
 - [x] Add trailing newline at end of `test/structdelta/git_test.clj`. The file currently ends without a final `\n` (`tail -c 1` shows `)`). `core_test.clj`, `cli.clj`, and `core.clj` all end with a newline; matching that convention avoids noisy diffs and tool warnings
 - [x] Add an `assert-success` helper symmetric to the existing `assert-error-matching` and replace the 15 bare `(is (nil? (:error result)))` calls in `git_test.clj`. The current failure message is uninformative ("Expected: nil, Actual: {:error ...}"); a helper that includes the error value (e.g. `(is (nil? e) "expected success but got error: " e)` after destructure-let of `(:error result)`) improves meaningful failures while compressing ceremony per test-shaper
+
+## Task-test-review skill review follow-ups (tenth pass)
+
+- [ ] Add test for sibling directory boundary (D5): verify that a checkout directory with a shared prefix but different path (e.g., `/tmp/xyz/repo` vs `/tmp/xyz/repo-other`) does not trigger the "inside repository" error. Design D5 explicitly states the canonical-path check "prevents false matches on sibling directories with shared prefixes" but no test covers this boundary
