@@ -163,3 +163,18 @@
   tests clean. Added 4 follow-up steps to steps.md (2 code: `:files`
   is a seq not the documented vector; non-string `repo-path` throws;
   2 task artifacts: TD-06 regex quote and TD-03 round attribution).
+
+## Round-12 follow-ups (2026-12-13)
+
+- `parse-name-status` now returns `(vec (sort-by entry-key acc))`, so
+  `:files` is a vector in all cases (empty case included). Added an
+  `is (vector? ...)` assertion to the identical-revisions test.
+- `repo-or-error` gained a `(not (string? repo-path))` guard returning
+  `{:error "repo-path must be a string…"}`, covering both public
+  entry points; pinned by a new `changed-files-non-string-repo-path-gives-error-succeeds`.
+- TD-06 in task-decisions.md now quotes the delivered pattern
+  `[0-9]{1,3}$` (no leading caret; `re-matches` anchors fully).
+- TD-03 round attribution corrected: shared assertion helpers moved in
+  round 3, not "round-2".
+- Both runtimes green: `bb test` and `clj -M:test`, 87 tests / 219
+  assertions; `bb fmt check` and `bb lint` clean.

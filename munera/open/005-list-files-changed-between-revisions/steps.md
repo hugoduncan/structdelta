@@ -340,21 +340,24 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
 
 ## Review follow-ups (task-test-review, 2026-12-13, round 12)
 
-- [ ] Code: `parse-name-status` returns `(sort-by entry-key acc)`, a
+- [x] Done: wrapped in `(vec (sort-by entry-key acc))`; added an
+      `is (vector? (:files result))` assertion to the empty-revisions
+      test. Original item:
+      `parse-name-status` returns `(sort-by entry-key acc)`, a
       seq/list (empty case is a `PersistentList`), but the docstring
       and design.md "Data structure" section promise a sorted vector.
       Wrap in `(vec ...)` so `pr-str` prints brackets and consumers
       can use vector operations.
-- [ ] Code: `changed-files`/`repo-or-error` throw on a non-string
-      `repo-path` (`fs/directory?` fails), while the analogous
-      non-string case for revisions is deliberately guarded in
-      `resolve-revision`. Add a `(string? repo-path)` guard returning
-      `{:error ...}` so "never throws" holds symmetrically, or record
-      the asymmetry as an accepted limitation.
-- [ ] Task artifacts: TD-06 quotes the score pattern as
-      `^[0-9]{1,3}$`; the delivered pattern is `#"[0-9]{1,3}$"` (no
-      leading caret). Correct TD-06 so Systura extraction copies the
-      regex the code actually contains.
-- [ ] Task artifacts: TD-03 says `assert-error-matching` moved to
-      `git_fixtures` "in a later round-2 follow-up"; per steps.md it
-      moved in round 3. Correct the round attribution.
+- [x] Done: added a `(not (string? repo-path))` guard to
+      `repo-or-error` returning `{:error "repo-path must be a string…"}`,
+      covering both `checkout-revision` and `changed-files`; pinned by
+      `changed-files-non-string-repo-path-gives-error-succeeds`.
+      Original item:
+      `changed-files`/`repo-or-error` throw on a non-string
+      `repo-path`, while the analogous case for revisions is guarded
+      in `resolve-revision`; add the guard so "never throws" holds
+      symmetrically.
+- [x] Done: TD-06 now quotes the delivered pattern `[0-9]{1,3}$`
+      (no leading caret) with a note that `re-matches` anchors fully.
+- [x] Done: TD-03 round attribution corrected to round 3 with an
+      amendment note.

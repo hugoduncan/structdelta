@@ -19,8 +19,9 @@ not yet project-wide).
   the copies drifted (git copy sets `core.autocrlf input`, core copy
   did not), so the fixture and `run-git!` moved to a shared test
   namespace `structdelta.git-fixtures`; the shared assertion helpers
-  (`assert-success`, `assert-error-matching`) moved there too in a
-  later round-2 follow-up. (Amended in place, round 8: the original
+  (`assert-success`, `assert-error-matching`) moved there too, in
+  round-3 follow-ups. (Amended in place, round 12: attribution was
+  wrong; per steps.md the helpers moved in round 3.) (Amended in place, round 8: the original
   "per-file assertion helpers stay local" wording became stale when
   those helpers moved.)
 - TD-04. Status dispatch uses a string-key map (`{"A" :added ...}`)
@@ -33,7 +34,9 @@ not yet project-wide).
   approach was dropped when plain regex forms proved portable enough.
 - TD-06. Rename-record bounds check uses `(<= (+ i 2) (dec
   token-count))` with a named local (`two-after?`) to make the intent
-  readable; score is validated against `^[0-9]{1,3}$` before
+  readable; score is validated against `[0-9]{1,3}$` (delivered
+  pattern `#"[0-9]{1,3}$"`, no leading caret; `re-matches` anchors
+  fully) before
   `parse-long`, so a bare `R` status errors instead of yielding
   `{:similarity nil}`. Changed from `^\d+$` in round-5 follow-up:
   unbounded digits could overflow `parse-long`, so the pattern was

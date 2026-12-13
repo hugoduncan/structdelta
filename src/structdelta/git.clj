@@ -93,8 +93,15 @@
   "Return nil when repo-path is a git repository, else an
   {:error msg} map."
   [repo-path]
-  (when-not (git-ok? (run-git repo-path "rev-parse" "--git-dir"))
-    {:error (str repo-path ": not a git repository")}))
+  (cond
+    ;; Guard so the public entry points never throw on non-string
+    ;; input (mirrors the string? guard in resolve-revision).
+    (not (string? repo-path))
+    {:error (str "repo-path must be a string, got: " (pr-str repo-path))}
+
+    :else
+    (when-not (git-ok? (run-git repo-path "rev-parse" "--git-dir"))
+      {:error (str repo-path ": not a git repository")})))
 
 (defn- prepare-checkout-dir
   "Validate and create checkout-dir.
@@ -192,7 +199,7 @@
     (loop [i   0
            acc []]
       (cond
-        (== i token-count) {:files (sort-by entry-key acc)}
+        (== i token-count) {:files (vec (sort-by entry-key acc))}
 
         :else
         (let [status (nth tokens i)]

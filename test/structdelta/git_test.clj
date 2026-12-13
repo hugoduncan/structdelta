@@ -421,7 +421,15 @@
                                   repo sha1 sha1)]
 
         (fx/assert-success result)
-        (is (= {:files []} result))))))
+        (is (= {:files []} result))
+        (is (vector? (:files result))
+            "empty :files is still a vector")))))
+
+(deftest changed-files-non-string-repo-path-gives-error-succeeds
+  (testing "a non-string repo-path returns {:error ...}, never throws"
+    (fx/assert-error-matching
+     (structdelta.git/changed-files nil "abc" "def")
+     #"repo-path must be a string")))
 
 (deftest parse-name-status-unknown-status-returns-error-succeeds
   (testing "fabricated unknown status token returns {:error ...}, never throws"
