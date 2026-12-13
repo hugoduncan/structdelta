@@ -242,3 +242,11 @@ non-string repo-path precondition in the `resolve-revision` docstring.
 - Renamed three `core_test.clj` success facade tests with `-succeeds`.
 - Delegated test review: clean, no must-fix; one cosmetic blank-line fix.
 - Suite green on both runtimes: bb and clj (89 tests / 232 assertions).
+
+- Task-test review round 20 (facets: simple, consistent, robust): one
+  must-fix — `checkout-revision` throws on a non-string `checkout-dir`
+  (`fs/canonicalize`), uncovered by tests. Added 8 follow-up steps to
+  steps.md; the rest are low priority. Blob-tag rejection judged
+  covered by the shared peel test (tree-tag case); not added as a step.
+  Range 8c0104a..ff8d22c. Non-compliance: none — three sub-agents ran,
+  worktree untouched during review, one concurrent batch of two.
