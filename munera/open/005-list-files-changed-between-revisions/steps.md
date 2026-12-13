@@ -438,3 +438,20 @@ Code and docs facets clean; no must-fix. Tests facet nice-to-haves:
       conventions (`non-repo-path-gives-error` vs
       `…-gives-error-succeeds`); the `-succeeds` suffix on error paths
       reads oddly. Pick one convention for guard/error tests.
+
+## Review follow-ups (task-test-review, 2026-12-13, round 18)
+
+Range reviewed: 9705bb4..95536e7; facets: simple, consistent, robust.
+Consistent and robust clean. Simple facet: one finding.
+
+- [ ] Tests (low priority): `checkout-revision-non-string-repo-path-gives-error`
+      creates a full git fixture (`fx/create-simple-fixture!`) solely to
+      obtain `sha1`, but the test's invariant is that `repo-path` is
+      rejected before any revision or directory check runs. A dummy
+      revision string (e.g. `"abc"`) and no fixture would match the
+      style of its siblings (`changed-files-non-string-repo-path-gives-error`,
+      `resolve-revision-non-string-repo-path-gives-error`) which pass
+      dummy args with no fixture at all, and remove ~6 unnecessary
+      subprocess calls. If the real SHA is kept deliberately (to prove
+      rejection even when every other arg is valid), add a one-line
+      comment saying so.

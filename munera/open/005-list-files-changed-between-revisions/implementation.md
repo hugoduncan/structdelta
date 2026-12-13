@@ -215,3 +215,9 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   code and docs clean. Added 4 follow-up steps to steps.md (tests
   facet: pin `checkout-revision` guard path, second non-string type,
   `got:` suffix assertion, error-test naming). Range e7c0e3c..HEAD.
+
+- Task-test review round 18 (facets: simple, consistent, robust): no
+  must-fix; consistent and robust clean. Added 1 low-priority follow-up
+  step to steps.md (incidental fixture setup in
+  `checkout-revision-non-string-repo-path-gives-error`). Range
+  9705bb4..95536e7.
