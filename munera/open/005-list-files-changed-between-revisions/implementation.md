@@ -274,3 +274,14 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   tests keep descriptive names (core_test convention).
 - Task-test review round 21 (facets: simple, consistent, robust): no
   must-fix; added 7 follow-up steps.
+- Round-21 follow-ups done: TD-07 exemption scoped to the success-path
+  suffix; added `fx/nul-tokens` shared by both oracle consumers;
+  `single-rename-score-from-oracle` asserts a digit-pattern match on
+  the status token before `parse-long`; junk-suffix test tightened to
+  `#"malformed status record"`; checkout-dir guard test now uses the
+  `(is (not (fs/exists? …)))` form with a bound path; divergent-branch
+  comment realigned. Deferred: modified-rename fixture extraction (no
+  second consumer). Post-review polish: sibling guard-test binding
+  renamed to `checkout-dir`; the oracle helper's two overlapping
+  asserts merged into one pattern assert (`R[0-9]{1,3}`). Suite green
+  on both runtimes (90 tests / 237 assertions); fmt and lint clean.

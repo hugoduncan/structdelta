@@ -543,32 +543,47 @@ green on both runtimes (90 tests / 237 assertions); fmt and lint clean.
 Range reviewed: ff8d22c..c83d92c; facets: simple, consistent, robust.
 No must-fix; round 20 net-improved all three facets. Nice-to-haves only.
 
-- [ ] Task artifacts: TD-07 contradicts the code in the same commit —
+- [x] Done: TD-07 exemption scoped to the success-path suffix; error
+      paths still carry outcome suffixes, with a round-21 amendment
+      note. Original item:
+      Task artifacts: TD-07 contradicts the code in the same commit —
       it exempts `compare-*` tests from outcome suffixes, but round 20
       renamed to `compare-invalid-source-gives-error`, which carries
       one. Scope TD-07 to success-path naming (or drop the exemption)
       so record and code agree.
-- [ ] Tests: extract a shared NUL-tokenize-and-strip-trailing-empty
+- [x] Done: added `fx/nul-tokens` (split on NUL, strip only the
+      trailing empty token); both oracle consumers now use it.
+      Original item:
+      Tests: extract a shared NUL-tokenize-and-strip-trailing-empty
       helper in `git_fixtures`, used by both `name-status-records`
       (git_test.clj) and `single-rename-score-from-oracle`; the two
       copies currently have drifting rationale comments and are two
       sources of truth for oracle-record parsing.
-- [ ] Tests: in `single-rename-score-from-oracle`, `(parse-long (subs
+- [x] Done: status token is matched against
+      `[A-Z][0-9]{1,3}` and asserted before `parse-long`, so a
+      non-digit suffix surfaces as an assertion. Original item:
+      Tests: in `single-rename-score-from-oracle`, `(parse-long (subs
       (first tokens) 1))` can still throw on a non-digit suffix after
       `"R"`; match the token against a digit pattern and assert before
       parsing, so an oracle-format change surfaces as an assertion.
-- [ ] Tests: `parse-name-status-non-rename-junk-suffix-returns-error`
+- [x] Done: tightened to `#"malformed status record"`. Original item:
+      Tests: `parse-name-status-non-rename-junk-suffix-returns-error`
       matches only the shared prefix `#"unparsable diff-tree output"`,
       so rejection via the wrong branch would pass; tighten to
       `#"malformed status record"` like siblings pin specific messages.
-- [ ] Tests: make the no-side-effect assertion shape consistent between
+- [x] Done: both guard tests bind the intended path and use
+      `(is (not (fs/exists? …)))`. Original item:
+      Tests: make the no-side-effect assertion shape consistent between
       sibling guard tests — repo-path guard uses
       `(is (not (fs/exists? …)))`, checkout-dir guard enumerates the
       temp dir; bind the intended path and use one form in both.
-- [ ] Tests (formatting): realign the three explanatory comment lines
+- [x] Done: comment realigned to body indentation. Original item:
+      Tests (formatting): realign the three explanatory comment lines
       in `changed-files-divergent-branches-tree-to-tree-succeeds`
       (kept old indentation after the nested `testing` merge).
-- [ ] Tests (deferred): inline modified-rename fixture setup in
+- [ ] Tests (deferred, not done): no second consumer yet; extraction
+      would add indirection without reducing duplication. Original item:
+      inline modified-rename fixture setup in
       `changed-files-modified-rename-similarity-matches-oracle-succeeds`
       is the only such inline history; extract a
       `create-modified-rename-fixture!` only if another test needs it.

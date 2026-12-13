@@ -333,10 +333,7 @@
   [dir sha-a sha-b]
   (let [out    (fx/run-git! dir "diff-tree" "-r" "--name-status" "-M" "-z"
                             sha-a sha-b)
-        tokens (str/split out (re-pattern (str (char 0))))
-        ;; -z output ends with a NUL; strip only the trailing empty
-        ;; token so whitespace-only filenames survive.
-        tokens (if (= "" (peek tokens)) (pop tokens) tokens)]
+        tokens (fx/nul-tokens out)]
     (loop [ts   (vec tokens)
            acc  #{}]
       (if (empty? ts)
@@ -465,15 +462,16 @@
 (deftest checkout-revision-non-string-checkout-dir-gives-error
   (testing "a non-string checkout-dir returns {:error ...}, never throws, and creates no directory"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
+            checkout-dir   (str temp-dir "/checkout")]
         (fx/assert-error-matching
          (structdelta.git/checkout-revision repo sha1 :foo)
          #"checkout-dir must be a string, got: :foo")
 
         ;; The guard runs before prepare-checkout-dir can create
-        ;; anything; only the fixture's own repo directory exists.
-        (is (= ["repo"] (mapv #(fs/file-name %) (fs/list-dir temp-dir)))
-            "only the fixture repo exists; no checkout directory was created")))))
+        ;; anything.
+        (is (not (fs/exists? checkout-dir))
+            "the checkout directory was not created")))))
 
 (deftest parse-name-status-unknown-status-returns-error
   (testing "fabricated unknown status token returns {:error ...}, never throws"
@@ -599,9 +597,9 @@
           result (structdelta.git/changed-files repo sha-main sha-side)]
 
       (fx/assert-success result)
-        ;; Tree-to-tree: main.txt exists only on the main tree, so it
-        ;; counts as deleted relative to side, and side.txt as added.
-        ;; A merge-base comparison would report both as unchanged.
+      ;; Tree-to-tree: main.txt exists only on the main tree, so it
+      ;; counts as deleted relative to side, and side.txt as added.
+      ;; A merge-base comparison would report both as unchanged.
       (is (= 2 (count (:files result)))
           "expected exactly one added and one deleted entry")
       (is (= #{[:added "side.txt"] [:deleted "main.txt"]}
@@ -659,7 +657,7 @@
     (let [nul (str (char 0))]
       (fx/assert-error-matching
        (#'structdelta.git/parse-name-status (str "A9x" nul "some/path.txt" nul))
-       #"unparsable diff-tree output"))))
+       #"malformed status record"))))
 
 (deftest changed-files-modified-rename-similarity-matches-oracle-succeeds
   (testing "a rename with content change transports git's score, not a hardcoded 100"
