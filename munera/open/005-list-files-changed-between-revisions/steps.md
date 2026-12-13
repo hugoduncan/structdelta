@@ -448,3 +448,31 @@ Consistent and robust clean. Simple facet: one finding.
       every other argument (a real `sha1`) is valid. Added a
       one-line comment in `git_test.clj` saying so, per the step's
       stated alternative.
+
+## Review follow-ups (task-test-review, 2026-12-13, round 19)
+
+Range reviewed: 9705bb4..8c0104a; facets: simple, consistent, robust.
+Simple and robust clean. Consistent facet: three low-priority findings.
+
+- [ ] Tests: `resolve-revision-non-string-revision-gives-error` in
+      `git_test.clj` is now the loosest guard test — it matches only
+      `#"revision must be a string"` and passes only `nil`, while its
+      sibling repo-path guard tests assert the full `"...must be a
+      string, got: ..."` message with two input types. Align it: assert
+      `#"revision must be a string, got: nil"` and add a `(resolve-revision
+      repo :foo)` case pinning `...got: :foo`, folded into the existing
+      deftest.
+- [ ] Tests: the five `parse-name-status-*-returns-error` deftests in
+      `git_test.clj` still use the inline `(is (find result :error))` +
+      `(is (re-find pattern ...))` pair; every other error test uses
+      `fx/assert-error-matching`, whose failure message shows the actual
+      value. Replace the inline pairs with the shared helper (these tests
+      were renamed in this range without picking up the standard
+      abstraction).
+- [ ] Tests: round 17's outcome-suffix convention (`-succeeds` on success
+      paths) was applied only in `git_test.clj`; three success facade
+      tests in `core_test.clj` carry no suffix
+      (`changed-files-between-delegates-to-git-query`,
+      `...-round-trips-edn`, `...-tag-resolves`). Rename them with the
+      `-succeeds` suffix, or record in task-decisions that the convention
+      is scoped to `git_test.clj`.

@@ -227,3 +227,7 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   it proves guard rejection even when all other args are valid; added a
   justifying comment. Suite green on babashka (89 tests / 229
   assertions).
+
+- Task-test review round 19 (facets: simple, consistent, robust): no
+  must-fix; simple and robust clean. Added 3 low-priority follow-up
+  steps to steps.md (consistent facet). Range 9705bb4..8c0104a.
