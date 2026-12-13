@@ -537,3 +537,38 @@ use the shared helper. Plain-"A" parse coverage confirmed intact by test
 review (whitespace-padded test). Reviews clean after one fix: the oracle
 helper now fails with an assertion, not a downstream exception. Suite
 green on both runtimes (90 tests / 237 assertions); fmt and lint clean.
+
+## Review follow-ups (task-test-review, 2026-12-13, round 21)
+
+Range reviewed: ff8d22c..c83d92c; facets: simple, consistent, robust.
+No must-fix; round 20 net-improved all three facets. Nice-to-haves only.
+
+- [ ] Task artifacts: TD-07 contradicts the code in the same commit —
+      it exempts `compare-*` tests from outcome suffixes, but round 20
+      renamed to `compare-invalid-source-gives-error`, which carries
+      one. Scope TD-07 to success-path naming (or drop the exemption)
+      so record and code agree.
+- [ ] Tests: extract a shared NUL-tokenize-and-strip-trailing-empty
+      helper in `git_fixtures`, used by both `name-status-records`
+      (git_test.clj) and `single-rename-score-from-oracle`; the two
+      copies currently have drifting rationale comments and are two
+      sources of truth for oracle-record parsing.
+- [ ] Tests: in `single-rename-score-from-oracle`, `(parse-long (subs
+      (first tokens) 1))` can still throw on a non-digit suffix after
+      `"R"`; match the token against a digit pattern and assert before
+      parsing, so an oracle-format change surfaces as an assertion.
+- [ ] Tests: `parse-name-status-non-rename-junk-suffix-returns-error`
+      matches only the shared prefix `#"unparsable diff-tree output"`,
+      so rejection via the wrong branch would pass; tighten to
+      `#"malformed status record"` like siblings pin specific messages.
+- [ ] Tests: make the no-side-effect assertion shape consistent between
+      sibling guard tests — repo-path guard uses
+      `(is (not (fs/exists? …)))`, checkout-dir guard enumerates the
+      temp dir; bind the intended path and use one form in both.
+- [ ] Tests (formatting): realign the three explanatory comment lines
+      in `changed-files-divergent-branches-tree-to-tree-succeeds`
+      (kept old indentation after the nested `testing` merge).
+- [ ] Tests (deferred): inline modified-rename fixture setup in
+      `changed-files-modified-rename-similarity-matches-oracle-succeeds`
+      is the only such inline history; extract a
+      `create-modified-rename-fixture!` only if another test needs it.

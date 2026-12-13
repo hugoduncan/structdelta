@@ -272,3 +272,5 @@ non-string repo-path precondition in the `resolve-revision` docstring.
 - Decision: `compare-*` pure-function tests are exempt from outcome
   suffixes; only error paths get `-gives-error`, success-path compare
   tests keep descriptive names (core_test convention).
+- Task-test review round 21 (facets: simple, consistent, robust): no
+  must-fix; added 7 follow-up steps.
