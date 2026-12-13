@@ -272,9 +272,8 @@
             result                    (structdelta.core/changed-files-between
                                        repo (subs sha1 0 7) sha2)]
 
-        (is (find result :error))
-        (is (re-find #"abbreviated commit SHAs are not accepted"
-                     (:error result)))))))
+        (fx/assert-error-matching result
+                                  #"abbreviated commit SHAs are not accepted")))))
 
 (deftest changed-files-between-non-repo-dir-gives-error
   (testing "AC3: non-repository directory returns {:error ...}, no throw"
@@ -284,15 +283,16 @@
             result   (structdelta.core/changed-files-between
                       non-repo "abc" "def")]
 
-        (is (find result :error))
-        (is (re-find #"not a git repository" (:error result)))))))
+        (fx/assert-error-matching result #"not a git repository")))))
 
 (deftest changed-files-between-unknown-revision-gives-error
   (testing "AC3: unknown revision in either argument returns {:error ...}"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)]
 
-        (is (find (structdelta.core/changed-files-between
-                   repo sha1 "no-such-ref") :error))
-        (is (find (structdelta.core/changed-files-between
-                   repo "no-such-ref" sha1) :error))))))
+        (fx/assert-error-matching
+         (structdelta.core/changed-files-between repo sha1 "no-such-ref")
+         #"revision not found")
+        (fx/assert-error-matching
+         (structdelta.core/changed-files-between repo "no-such-ref" sha1)
+         #"revision not found")))))

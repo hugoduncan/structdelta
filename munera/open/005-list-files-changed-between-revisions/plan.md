@@ -4,7 +4,9 @@
 
 Note (post-review): TD-01/TD-02 in `task-decisions.md` supersede the
 visibility and parser-name details below — `changed-files` is public
-and the parser is named `parse-name-status` (no bang).
+and the parser is named `parse-name-status` (no bang). A later review
+follow-up also updated the README Maturity section, contradicting the
+"No README change" statement below and in the self-review note.
 
 No new namespaces. The design maps onto three code changes, all in
 existing files:

@@ -79,9 +79,10 @@
       promoted to public (TD-01).
 - [x] `resolve-revision` docstring cites "design D3", a task-artifact
       reference not resolvable from the source; state the rule directly.
-- [ ] Low priority: consider memoizing/read-only shared fixtures in
+- [x] Low priority: consider memoizing/read-only shared fixtures in
       tests (~12 tests each rebuild the same repo); only if suite
-      runtime becomes noticeable.
+      runtime becomes noticeable. Not done: suite runs fast on both
+      runtimes, so no change; revisit only if runtime grows.
 
 ## Review follow-ups (implementation review, 2026-12-12, round 2)
 
@@ -121,31 +122,31 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
 
 ## Review follow-ups (implementation review, 2026-12-12, round 3)
 
-- [ ] Task artifacts (must-fix): TD-05 in `task-decisions.md` says
+- [x] Task artifacts (must-fix): TD-05 in `task-decisions.md` says
       NUL splitting uses an indexOf loop and avoids `str/split`, but
       round-2 replaced it with `(str/split out nul)` + trailing-token
       strip; revise TD-05 to match the delivered code (or mark it
       superseded) before any Systura extraction.
-- [ ] Task artifacts: `plan.md` Approach still says "No README change
+- [x] Task artifacts: `plan.md` Approach still says "No README change
       (no CLI surface, R exclusions)" and the self-review note repeats
       it; the README Maturity section was changed during follow-ups —
       extend the post-review note to cover this.
-- [ ] Task artifacts: design.md Concepts item 2 calls `changed-files`
+- [x] Task artifacts: design.md Concepts item 2 calls `changed-files`
       "New private function" with no local marker; add "(superseded by
       TD-01)" so each artifact is self-explanatory for later extraction.
-- [ ] Docs hygiene: `README.md` lacks a trailing newline; add one for
+- [x] Docs hygiene: `README.md` lacks a trailing newline; add one for
       consistency with the `docs/requirements.md` fix.
-- [ ] Tests: `git-exit-code!` in `git_test.clj` duplicates the
+- [x] Tests: `git-exit-code!` in `git_test.clj` duplicates the
       process/shell + env-isolation logic of `run-git!` in
       `git_fixtures`; add a `run-git-exit` (or `:continue` option) so
       git invocation isolation lives in one place.
-- [ ] Tests: move the second fixture builder `create-fixture-repo!`
+- [x] Tests: move the second fixture builder `create-fixture-repo!`
       into `git_fixtures` (or derive both fixtures from one base-repo
       helper) so git-config hygiene changes apply everywhere; and move
       an `assert-error-matching`-style helper into `git_fixtures`,
       replacing the four inlined `(find result :error)` + regex blocks
       in `core_test.clj`.
-- [ ] Tests (low priority): fixture writes a non-ASCII filename via
+- [x] Tests (low priority): fixture writes a non-ASCII filename via
       `spit`, whose encoding depends on host default charset; consider
       writing with explicit UTF-8 or documenting UTF-8 as a suite
       precondition.

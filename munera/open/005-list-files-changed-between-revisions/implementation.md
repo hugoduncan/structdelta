@@ -51,3 +51,13 @@
   tests clean (no must-fix); docs found one must-fix (stale TD-05
   contradicts delivered NUL-splitting code). Added 7 follow-up steps
   to steps.md.
+- Addressed all 7 round-3 follow-ups: TD-05 marked superseded;
+  plan.md post-review note covers the README change; design.md item 2
+  notes "superseded by TD-01"; README trailing newline added. Tests:
+  `git-exit-code!`/`create-fixture-repo!`/`assert-error-matching`
+  removed from `git_test.clj` in favour of shared `structdelta.git-fixtures`
+  helpers (`run-git-exit`, `create-simple-fixture!`,
+  `assert-error-matching`); core_test inlined error checks replaced;
+  fixture file writes use explicit UTF-8 via `write-file!`. Memoization
+  follow-up declined: suite runtime is not noticeable. Gates green on
+  both runtimes (78 tests, 193 assertions); fmt and lint clean.

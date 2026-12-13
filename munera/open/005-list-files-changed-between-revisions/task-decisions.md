@@ -23,9 +23,10 @@ not yet project-wide).
   over `case` on characters: character literals interacted badly with
   the runtime's case dispatch during development, and the map keeps
   the closed vocabulary explicit in one place.
-- TD-05. NUL splitting avoids `str/split` regex forms (portability of
-  NUL escapes across runtimes proved fragile); a small `indexOf` loop
-  splits on `(str (char 0))` instead.
+- TD-05. Superseded during round-2 review follow-ups: NUL splitting
+  now uses `(str/split out nul)` with the single trailing empty token
+  stripped (compared with `=` against `""`). The original indexOf-loop
+  approach was dropped when plain regex forms proved portable enough.
 - TD-06. Rename-record bounds check uses `(<= (+ i 2) (dec
   token-count))` with a named local (`two-after?`) to make the intent
   readable; score is validated against `^\d+$` before `parse-long`, so

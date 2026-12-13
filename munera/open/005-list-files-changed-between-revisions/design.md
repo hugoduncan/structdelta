@@ -25,7 +25,8 @@ Fewest concepts that cover the scope (three, all small):
    result-map convention). No other resolution logic is written.
 
 2. **Changed-file query** — owns R1, R2, R3, R4, R7. New private
-   function in `structdelta.git`, e.g. `changed-files`: validates the
+   function in `structdelta.git`, e.g. `changed-files` (superseded by
+   TD-01: shipped public): validates the
    repository (same check as `checkout-revision`), resolves both
    revisions, runs `git diff-tree -r --name-status -M -z sha1 sha2`
    through `babashka.process/shell` with the same environment
