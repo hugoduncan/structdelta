@@ -608,3 +608,34 @@
       (is (re-find #"unparsable diff-tree output" (:error junk)))
       (is (= [{:status :added :path "some/path.txt"}]
              (:files plain))))))
+
+(deftest changed-files-modified-rename-similarity-matches-oracle-succeeds
+  (testing "a rename with content change transports git's score, not a hardcoded 100"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [repo   (fx/init-repo! (str temp-dir "/repo"))
+            _      (fx/write-file! repo "orig.txt"
+                                   "one\ntwo\nthree\nfour\nfive\n")
+            _      (fx/run-git! repo "add" ".")
+            _      (fx/run-git! repo "commit" "-q" "-m" "first commit")
+            sha1   (fx/run-git! repo "rev-parse" "HEAD")
+            _      (fx/run-git! repo "mv" "orig.txt" "moved.txt")
+            _      (fx/write-file! repo "moved.txt" "one\ntwo-CHANGED\nthree\nfour\nfive\n")
+            _      (fx/run-git! repo "add" ".")
+            _      (fx/run-git! repo "commit" "-q" "-m" "second commit")
+            sha2   (fx/run-git! repo "rev-parse" "HEAD")
+            result (structdelta.git/changed-files repo sha1 sha2)
+            ;; Derive the expected score from the -z diff-tree oracle;
+            ;; no magic number.
+            oracle-record (first (name-status-records repo sha1 sha2))
+            ;; Oracle records are "R<score><TAB>old<TAB>new".
+            expected-score (parse-long (subs oracle-record
+                                             1
+                                             (.indexOf oracle-record (str (char 9)))))]
+
+        (fx/assert-success result)
+        (is (= [{:status     :renamed
+                 :from       "orig.txt"
+                 :to         "moved.txt"
+                 :similarity expected-score}]
+               (:files result))
+            (str "expected similarity from oracle, got: " result))))))

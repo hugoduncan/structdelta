@@ -108,3 +108,29 @@
   nil neutralization, round-7 item) and `test/structdelta/git_fixtures.clj`
   have uncommitted changes that were not part of this review's commit
   range; the WIP fixture helpers contain the must-fix bugs above.
+
+## Round 7/8 follow-up (2026-12-13)
+
+- GIT_DIR neutralization not implemented: babashka.process turns a nil
+  `:env` value into an empty string rather than removing the variable;
+  git then fails with `fatal: not a git repository: ''`. Verified on
+  both runtimes (JVM clj and bb). A comment in `run-git` records this;
+  the round-7/8 items are marked not-done for this reason. GIT_WORK_TREE,
+  GIT_OBJECT_DIRECTORY, GIT_INDEX_FILE likewise left as inherited.
+- Non-string revision guard uses `if-not`, not `when-not`: `when-not`
+  does not halt a following multi-branch body (caught by tests). Test
+  sits at the `resolve-revision` level because `changed-files` calls
+  `repo-or-error` (which spawns git) before resolving.
+- Non-rename suffix check: any non-empty suffix after the status letter
+  on A/M/D is an unparsable-record error; reuses existing error style.
+- Binary test kept as a separate deftest instead of folding into the AC1
+  entry set, so the AC1 count assertion (6) stays valid.
+- Modified-rename score test derives the expected value from the `-z`
+  diff-tree oracle (no magic number); the oracle record format is
+  `R<score>TABoldTABnew`, so the score is extracted with `subs`/`indexOf`
+  rather than a tab-split regex.
+- Fixture `tag-tree!` peelspec fixed to `<sha>^{tree}`; verified against
+  real git on both runtimes (tree object tagged, tag rejected by
+  `resolve-revision`).
+- `write-binary-file!` converts bytes > 127 to signed before
+  `byte-array`; fixture runs on both runtimes.

@@ -241,28 +241,28 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
 
 ## Review follow-ups (implementation review, 2026-12-12, round 7)
 
-- [ ] Code (low priority): `run-git` does not neutralize inherited
+- [x] Not done as specified: babashka.process turns a nil `:env` value into an empty string (not removal), and git rejects `GIT_DIR=""`; a comment in `run-git` records this. Original item:
       `GIT_DIR`/`GIT_WORK_TREE`/`GIT_OBJECT_DIRECTORY`/`GIT_INDEX_FILE`;
       `babashka.process/shell` `:env` is merged over the host env, so a
       caller with these set runs every query against an unrelated
       repository (silently wrong results). Add nil values for these keys
       to the `:env` map (verify bb.process nil-removal semantics first),
       mirroring the existing `GIT_CONFIG_*` hermiticity handling.
-- [ ] Tests: no test covers a valid revision that names a non-commit
+- [x] Tests: covered by `changed-files-tree-named-tag-gives-error-succeeds` (tag via `tag-tree!`). Original item:
       object (e.g. a tag on a tree or blob); the `^{commit}` peel in
       `resolve-revision` enforcing "both revisions must be commits" has
       zero coverage, so dropping the peel would pass the suite. Add a
       fixture tag on a tree/blob and assert `{:error ...}`, no throw.
-- [ ] Tests (low priority): R4 lists binary inputs but the fixture has
+- [x] Done as a separate deftest (`changed-files-binary-file-modified-succeeds`) rather than folding into the AC1 set, keeping the AC1 count at 6. Original item:
       only non-Clojure text; add one binary file (NUL/invalid-UTF-8
       bytes) changed between fixture commits and pin its entry name, so
       later trimming/encoding "help" is caught. Fold into the AC1
       expected-entry set (bump the count assertion).
-- [ ] Tests (very low priority): all end-to-end renames are content
+- [x] Done: `changed-files-modified-rename-similarity-matches-oracle-succeeds` derives the expected score from the `-z` diff-tree oracle. Original item:
       preserving (`:similarity` 100); nothing pins a non-100 score
       transported unmodified. Optionally add a modified rename and derive
       the expected score from the `-z` diff-tree oracle, no magic number.
-- [ ] Task artifacts: design.md "Spike findings" bullet shows the `-M`
+- [x] Annotated "(spike without `-z`; delivered form is NUL-delimited)". Original item:
       record as TAB-separated (`R100<TAB>old<TAB>new`) while the Parsing
       section and delivered code use NUL-delimited records; amend to
       `R100\0old\0new` or annotate "(spike without `-z`; delivered form
@@ -270,40 +270,40 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
 
 ## Review follow-ups (implementation review, 2026-12-13, round 8)
 
-- [ ] Tests (must-fix): `tag-tree!` in `git_fixtures.clj` builds the
+- [x] Fixed: the stray-brace peelspec was corrected and verified against real git on both runtimes. Original item:
       invalid revspec `<sha>^tree}` (stray `}`); git exits 128 and
       `run-git!` throws, so every caller fails with an exception. Change
       to `(str commit-sha "^tree}")`.
-- [ ] Tests (must-fix): `write-binary-file!` in `git_fixtures.clj` uses
+- [x] Fixed: values > 127 mapped to signed equivalents before `byte-array`; fixture verified on both runtimes. Original item:
       `(byte-array (map byte bytes-vec))`; values > 127 (e.g. `0xFF`)
       throw `IllegalArgumentException` on both runtimes, so
       `create-binary-fixture!` can never run. Map values > 127 to signed
       equivalents (e.g. `(if (> % 127) (- % 256) %)`) before `byte`.
-- [ ] Tests (should-fix): fixture `run-git!`/`run-git-result` do not
+- [x] Not done: the nil-removal mechanism does not work with babashka.process (nil becomes an empty string, which git rejects); see the round-7 `run-git` entry. Original item:
       neutralize an inherited `GIT_DIR` (and optionally `GIT_WORK_TREE`);
       a runner with it set redirects every fixture init/config/commit to
       an unrelated repository. Add `"GIT_DIR" nil` to both env maps, as
       production `run-git` now does.
-- [ ] Tests (low priority): `create-binary-fixture!` docstring claims the
+- [x] Docstring corrected to say the filename is plain ASCII and the interesting bytes are in the content. Original item:
       filename "contains a NUL-adjacent byte pattern", but the file is
       plain ASCII `bin.dat`. Fix the docstring or use such a filename.
-- [ ] Code (low priority): `resolve-revision` throws on a non-string
+- [x] Done: an `if-not (string? revision)` guard returns `{:error ...}` (`when-not` does not halt a multi-branch body); tested at the `resolve-revision` level. Original item:
       revision (e.g. `nil`) inside `re-find`, contradicting the "never
       throws" promise. Add a `(when-not (string? revision) {:error ...})`
       guard or soften the docstring wording.
-- [ ] Code (low priority): only rename statuses validate their suffix;
+- [x] Done: non-empty suffix on a non-rename status is now an unparsable-record error; pinned by `parse-name-status-non-rename-junk-suffix-returns-error-succeeds`. Original item:
       a malformed non-rename status with junk suffix (e.g. `A9x`) parses
       as `:added`. Optionally reject non-empty suffix on non-rename kinds
       for symmetry, if it adds no noise.
-- [ ] Task artifacts: plan.md "Risks and fallbacks" still cites the AC1
+- [x] Superseded marker added in place. Original item:
       cross-check as plain `git diff --name-status -M` with no superseded
       marker (round 4 marked design.md coverage and plan.md step 5 but
       missed this occurrence); add "(superseded: oracle is the `-z`
       plumbing `git diff-tree -r --name-status -M -z` call)".
-- [ ] Task artifacts: TD-03 in task-decisions.md says "per-file assertion
+- [x] TD-03 amended in place with an amendment note. Original item:
       helpers stay local", but `assert-success` now lives in
       `structdelta.git-fixtures`; reword so a later Systura extraction is
       not misled.
-- [ ] Task artifacts (very low priority): design.md, plan.md, and
+- [x] Trailing newlines added to design.md, plan.md, requirements.md. Original item:
       requirements.md in the task directory lack trailing newlines, while
       README.md/docs were given one for consistency; add or accept as-is.

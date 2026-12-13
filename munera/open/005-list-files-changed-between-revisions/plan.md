@@ -158,7 +158,9 @@ Steps:
 
 - Rename detection depends on git's default similarity; if a system
   git behaves differently the AC1 cross-check against
-  `git diff --name-status -M` uses the same local git, so the tests
+  `git diff --name-status -M` (superseded: oracle is the `-z`
+  plumbing `git diff-tree -r --name-status -M -z` call) uses the same
+  local git, so the tests
   stay honest. If rename records prove flaky in fixtures (content
   drift in `git mv`), fall back to recording the actual behaviour and
   adjusting the fixture, not the requirements — renames with changed

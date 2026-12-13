@@ -61,7 +61,8 @@ git diff-tree -r --name-status -M -z <sha1> <sha2>
 Spike findings (verified on this machine, 2026-12-12):
 
 - `-M` enables rename detection; renames are reported as one record
-  `R100<TAB>old<TAB>new` with the similarity score in the status.
+  `R100<TAB>old<TAB>new` (spike without `-z`; delivered form is
+  NUL-delimited) with the similarity score in the status.
   Content-preserving moves report `R100`. Default similarity is
   git's default (50%); acceptable and matches plain `git diff -M`.
 - `-z` makes output NUL-delimited with raw paths: spaces survive
