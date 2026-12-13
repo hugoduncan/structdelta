@@ -206,3 +206,7 @@ Extracted the non-string repo-path guard into private `repo-path-error`,
 shared by `resolve-revision` and `repo-or-error`; documented the
 non-string repo-path precondition in the `resolve-revision` docstring.
 `bb fmt check`, `bb lint`, `bb test` (88 tests / 222 assertions) green.
+
+- Task-test review round 16 (facets: code, tests, docs): all facets
+  clean; range 6476254..e7c0e3c verified green on both runtimes. No
+  new steps added to steps.md.
