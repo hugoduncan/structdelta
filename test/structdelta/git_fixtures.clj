@@ -194,6 +194,27 @@
       (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
         {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
 
+(defn single-rename-score-from-oracle
+  "Run the -z diff-tree oracle in repo between sha1 and sha2. Assert
+  it contains exactly one rename record, and return its similarity
+  score. Keeps string surgery out of test bodies."
+  [repo sha1 sha2]
+  (let [out    (run-git! repo "diff-tree" "-r" "--name-status" "-M" "-z"
+                         sha1 sha2)
+        tokens (str/split out (re-pattern (str (char 0))))
+        ;; -z output ends with a NUL; strip only the trailing empty
+        ;; token so whitespace-padded filenames survive.
+        tokens (if (= "" (peek tokens)) (pop tokens) tokens)]
+    ;; A rename record is three NUL-delimited tokens: status-score,
+    ;; old path, new path.
+    (is (= 3 (count tokens))
+        "oracle should contain exactly one rename record")
+    ;; Bail out when the shape check failed so an oracle format change
+    ;; surfaces as that assertion, not a downstream parse exception.
+    (when (= 3 (count tokens))
+      (is (str/starts-with? (first tokens) "R"))
+      (parse-long (subs (first tokens) 1)))))
+
 (defn tag-tree!
   "Create a lightweight tag named on the tree object of commit-sha in
   dir. Returns the tag name."

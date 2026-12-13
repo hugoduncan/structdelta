@@ -485,7 +485,7 @@ Simple and robust clean. Consistent facet: three low-priority findings.
 Range reviewed: 8c0104a..ff8d22c; facets: simple, consistent, robust.
 One must-fix, otherwise nice-to-haves.
 
-- [ ] Code (must-fix): `checkout-revision` throws
+- [x] Code (must-fix): `checkout-revision` throws
       `IllegalArgumentException` (from `fs/canonicalize`) when
       `checkout-dir` is non-string, violating the "never throws for
       expected errors" contract that guards `repo-path` and `revision`.
@@ -493,35 +493,47 @@ One must-fix, otherwise nice-to-haves.
       (reuse the `"… must be a string, got: …"` wording) and a deftest
       `checkout-revision-non-string-checkout-dir-gives-error` asserting
       `{:error ...}` and that no directory is created.
-- [ ] Tests (low priority): simplify
+- [x] Tests (low priority): simplify
       `resolve-revision-non-string-revision-gives-error`: the revision
       guard fires before any filesystem or git IO, so drop
       `create-changed-files-fixture!` and pass a plain temp-dir path
       string; this removes incidental setup and pins "guard precedes
       all IO".
-- [ ] Tests (low priority): extract the inline oracle-record parsing in
+- [x] Tests (low priority): extract the inline oracle-record parsing in
       `changed-files-modified-rename-similarity-matches-oracle-succeeds`
       (`subs`/`indexOf`/`parse-long` inside a defensive `when`) into a
       `git_fixtures` helper that asserts the single-rename-record shape
       and returns the score, so the test body is arrange → act → assert
       with no string surgery.
-- [ ] Tests (low priority): rename
+- [x] Tests (low priority): rename
       `compare-invalid-source-reports-error` to follow the round-17
       outcome-suffix convention (`…-gives-error`), completing the sweep;
       optionally note in task-decisions that pure `compare-*` tests are
       exempt from outcome suffixes.
-- [ ] Tests (low priority): replace the three inline
+- [x] Tests (low priority): replace the three inline
       `(is (find r :error))` + `(is (re-find …))` pairs in
       `compare-invalid-source-reports-error` with
       `fx/assert-error-matching`.
-- [ ] Tests (low priority): merge the split nested `testing` blocks in
+- [x] Tests (low priority): merge the split nested `testing` blocks in
       `changed-files-divergent-branches-tree-to-tree-succeeds` into one
       description string; the outer block reads as a truncated sentence.
-- [ ] Tests (low priority): `parse-name-status-non-rename-junk-suffix-returns-error`
+- [x] Tests (low priority): `parse-name-status-non-rename-junk-suffix-returns-error`
       is the only error-suffixed deftest that also asserts a success
       path; either split the plain-parse assertion into an existing
       `-succeeds` test or rename to reflect both outcomes.
-- [ ] Tests (low priority): two assertions in
+- [x] Tests (low priority): two assertions in
       `parse-name-status-rename-score-boundary-returns-correct-result-succeeds`
       still use raw `(is (re-find … (:error huge)))`; replace with
       `fx/assert-error-matching` for consistent failure messages.
+
+Outcome (round 20): must-fix done — `prepare-checkout-dir` guards a
+non-string `checkout-dir` with the standard message wording, pinned by
+`checkout-revision-non-string-checkout-dir-gives-error`. Low-priority
+items done: guard test simplified (no fixture); oracle parsing extracted
+into `fx/single-rename-score-from-oracle`; `compare-invalid-source-…`
+renamed and migrated to `fx/assert-error-matching`; split nested
+`testing` merged; mixed-outcome deftest split; boundary-test assertions
+use the shared helper. Plain-"A" parse coverage confirmed intact by test
+review (whitespace-padded test). Reviews clean after one fix: the oracle
+helper now fails with an assertion, not a downstream exception. Suite
+green on both runtimes (90 tests / 237 assertions); fmt and lint clean.

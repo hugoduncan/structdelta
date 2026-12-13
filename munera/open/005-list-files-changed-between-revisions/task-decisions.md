@@ -42,3 +42,9 @@ not yet project-wide).
   `{:similarity nil}`. Changed from `^\d+$` in round-5 follow-up:
   unbounded digits could overflow `parse-long`, so the pattern was
   narrowed to git's real score domain, 0–100.
+- TD-07. Outcome-suffix test naming convention (round 17) is scoped:
+  error paths end in `-gives-error`/`-returns-error`; success-path
+  tests end in `-succeeds`. Pure `compare-*` tests in core_test.clj
+  keep descriptive names without an outcome suffix, since they are
+  the pre-existing facade's own suite and every case is named for
+  its behaviour.

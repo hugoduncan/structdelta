@@ -77,19 +77,19 @@
     (is (= {:added [] :removed ['(def x 1)]}
            (structdelta.core/compare-top-level-forms "(def x 1)" "")))))
 
-(deftest compare-invalid-source-reports-error
+(deftest compare-invalid-source-gives-error
   (testing "invalid before names before"
-    (let [r (structdelta.core/compare-top-level-forms "(def x" "(def y 1)")]
-      (is (find r :error))
-      (is (re-find #"before" (:error r)))))
+    (fx/assert-error-matching
+     (structdelta.core/compare-top-level-forms "(def x" "(def y 1)")
+     #"before"))
   (testing "invalid after names after"
-    (let [r (structdelta.core/compare-top-level-forms "(def x 1)" "(def y")]
-      (is (find r :error))
-      (is (re-find #"after" (:error r)))))
+    (fx/assert-error-matching
+     (structdelta.core/compare-top-level-forms "(def x 1)" "(def y")
+     #"after"))
   (testing "both invalid reports before only"
-    (let [r (structdelta.core/compare-top-level-forms "(bad (" "(also bad)")]
-      (is (find r :error))
-      (is (re-find #"before" (:error r))))))
+    (fx/assert-error-matching
+     (structdelta.core/compare-top-level-forms "(bad (" "(also bad)")
+     #"before")))
 
 (deftest compare-no-evaluation-of-reader-constructs
   (testing "tagged literal and reader conditional parse without evaluation"

@@ -462,6 +462,19 @@
         (is (not (fs/exists? checkout-dir))
             "the guard runs before prepare-checkout-dir creates the directory")))))
 
+(deftest checkout-revision-non-string-checkout-dir-gives-error
+  (testing "a non-string checkout-dir returns {:error ...}, never throws, and creates no directory"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)]
+        (fx/assert-error-matching
+         (structdelta.git/checkout-revision repo sha1 :foo)
+         #"checkout-dir must be a string, got: :foo")
+
+        ;; The guard runs before prepare-checkout-dir can create
+        ;; anything; only the fixture's own repo directory exists.
+        (is (= ["repo"] (mapv #(fs/file-name %) (fs/list-dir temp-dir)))
+            "only the fixture repo exists; no checkout directory was created")))))
+
 (deftest parse-name-status-unknown-status-returns-error
   (testing "fabricated unknown status token returns {:error ...}, never throws"
     (let [nul (str (char 0))]
@@ -492,9 +505,9 @@
                     (str "R100" nul "a.txt" nul "b.txt" nul))
           over    (#'structdelta.git/parse-name-status
                    (str "R1000" nul "a.txt" nul "b.txt" nul))]
-      (is (re-find #"malformed rename record" (:error huge)))
+      (fx/assert-error-matching huge #"malformed rename record")
       (is (= 100 (-> boundary :files first :similarity)))
-      (is (re-find #"malformed rename record" (:error over))))))
+      (fx/assert-error-matching over #"malformed rename record"))))
 
 (deftest changed-files-resolves-tag-and-branch-succeeds
   (testing "AC2: tag and branch inputs resolve like full SHAs"
@@ -579,22 +592,21 @@
                (:files result)))))))
 
 (deftest changed-files-divergent-branches-tree-to-tree-succeeds
-  (testing "R2: comparison across a fork is tree-to-tree, not"
-    (testing "merge-base or HEAD comparison")
-    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha-main sha-side]}
-            (fx/create-divergent-fixture! temp-dir)
-            result (structdelta.git/changed-files repo sha-main sha-side)]
+  (testing "R2: comparison across a fork is tree-to-tree, not merge-base or HEAD comparison")
+  (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+    (let [{:keys [repo sha-main sha-side]}
+          (fx/create-divergent-fixture! temp-dir)
+          result (structdelta.git/changed-files repo sha-main sha-side)]
 
-        (fx/assert-success result)
+      (fx/assert-success result)
         ;; Tree-to-tree: main.txt exists only on the main tree, so it
         ;; counts as deleted relative to side, and side.txt as added.
         ;; A merge-base comparison would report both as unchanged.
-        (is (= 2 (count (:files result)))
-            "expected exactly one added and one deleted entry")
-        (is (= #{[:added "side.txt"] [:deleted "main.txt"]}
-               (set (map (fn [e] [(:status e) (:path e)])
-                         (:files result)))))))))
+      (is (= 2 (count (:files result)))
+          "expected exactly one added and one deleted entry")
+      (is (= #{[:added "side.txt"] [:deleted "main.txt"]}
+             (set (map (fn [e] [(:status e) (:path e)])
+                       (:files result))))))))
 
 (deftest parse-name-status-empty-status-token-returns-error
   (testing "two consecutive NULs give an error, never a throw"
@@ -617,15 +629,17 @@
 
 (deftest resolve-revision-non-string-revision-gives-error
   (testing "a non-string revision returns {:error ...}, never throws"
+    ;; A plain temp-dir path suffices: the guard fires before any
+    ;; filesystem or git IO, so no fixture is needed. This also pins
+    ;; "guard precedes all IO".
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo]} (fx/create-changed-files-fixture! temp-dir)]
-        ;; Second case pins the printed value for non-nil input.
-        (fx/assert-error-matching
-         (structdelta.git/resolve-revision repo nil)
-         #"revision must be a string, got: nil")
-        (fx/assert-error-matching
-         (structdelta.git/resolve-revision repo :foo)
-         #"revision must be a string, got: :foo")))))
+      ;; Second case pins the printed value for non-nil input.
+      (fx/assert-error-matching
+       (structdelta.git/resolve-revision (str temp-dir) nil)
+       #"revision must be a string, got: nil")
+      (fx/assert-error-matching
+       (structdelta.git/resolve-revision (str temp-dir) :foo)
+       #"revision must be a string, got: :foo"))))
 
 (deftest changed-files-binary-file-modified-succeeds
   (testing "a modified binary file appears as :modified, no throw"
@@ -641,15 +655,11 @@
                (:files result)))))))
 
 (deftest parse-name-status-non-rename-junk-suffix-returns-error
-  (testing "junk after a non-rename status letter errors, plain statuses parse"
-    (let [nul     (str (char 0))
-          junk    (#'structdelta.git/parse-name-status
-                   (str "A9x" nul "some/path.txt" nul))
-          plain   (#'structdelta.git/parse-name-status
-                   (str "A" nul "some/path.txt" nul))]
-      (fx/assert-error-matching junk #"unparsable diff-tree output")
-      (is (= [{:status :added :path "some/path.txt"}]
-             (:files plain))))))
+  (testing "junk after a non-rename status letter errors, never throws"
+    (let [nul (str (char 0))]
+      (fx/assert-error-matching
+       (#'structdelta.git/parse-name-status (str "A9x" nul "some/path.txt" nul))
+       #"unparsable diff-tree output"))))
 
 (deftest changed-files-modified-rename-similarity-matches-oracle-succeeds
   (testing "a rename with content change transports git's score, not a hardcoded 100"
@@ -667,19 +677,11 @@
             sha2   (fx/run-git! repo "rev-parse" "HEAD")
             result (structdelta.git/changed-files repo sha1 sha2)
             ;; Derive the expected score from the -z diff-tree oracle;
-            ;; no magic number.
-            oracle-records (vec (name-status-records repo sha1 sha2))
-            oracle-record  (first oracle-records)
-            ;; Oracle records are "R<score><TAB>old<TAB>new".
-            expected-score (when oracle-record
-                             (parse-long (subs oracle-record
-                                               1
-                                               (.indexOf oracle-record
-                                                         (str (char 9))))))]
+            ;; no magic number. The helper asserts the single-rename
+            ;; record shape.
+            expected-score (fx/single-rename-score-from-oracle repo sha1 sha2)]
 
         (fx/assert-success result)
-        (is (= 1 (count oracle-records))
-            "expected exactly one rename record from the oracle")
         ;; A 100 score would make the equality below vacuous as a
         ;; guard against hardcoded scores.
         (is (not= expected-score 100)

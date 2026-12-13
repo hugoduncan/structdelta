@@ -113,27 +113,31 @@
 
 (defn- prepare-checkout-dir
   "Validate and create checkout-dir.
-  Returns nil on success, or {:error msg}."
+  Returns nil on success, or {:error msg}. Guards non-string
+  checkout-dir so the public entry points never throw."
   [repo-path checkout-dir]
-  (let [repo-canonical     (str (fs/canonicalize repo-path))
-        checkout-canonical (str (fs/canonicalize checkout-dir))]
-    (cond
-      (or (= checkout-canonical repo-canonical)
-          (str/starts-with? checkout-canonical
-                            (str repo-canonical fs/file-separator)))
-      {:error "checkout directory must not be inside the source repository"}
+  (if-not (string? checkout-dir)
+    {:error (str "checkout-dir must be a string, got: "
+                 (pr-str checkout-dir))}
+    (let [repo-canonical     (str (fs/canonicalize repo-path))
+          checkout-canonical (str (fs/canonicalize checkout-dir))]
+      (cond
+        (or (= checkout-canonical repo-canonical)
+            (str/starts-with? checkout-canonical
+                              (str repo-canonical fs/file-separator)))
+        {:error "checkout directory must not be inside the source repository"}
 
-      (and (fs/directory? checkout-dir)
-           (seq (fs/list-dir checkout-dir)))
-      {:error "checkout directory already exists and is not empty"}
+        (and (fs/directory? checkout-dir)
+             (seq (fs/list-dir checkout-dir)))
+        {:error "checkout directory already exists and is not empty"}
 
-      :else
-      (try
-        (fs/create-dirs checkout-dir)
-        nil
-        (catch Exception _e
-          {:error (str "could not create checkout directory: "
-                       checkout-dir)})))))
+        :else
+        (try
+          (fs/create-dirs checkout-dir)
+          nil
+          (catch Exception _e
+            {:error (str "could not create checkout directory: "
+                         checkout-dir)}))))))
 
 (defn- perform-checkout
   "Initialize repo, fetch revision, and checkout FETCH_HEAD in

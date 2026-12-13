@@ -250,3 +250,25 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   covered by the shared peel test (tree-tag case); not added as a step.
   Range 8c0104a..ff8d22c. Non-compliance: none — three sub-agents ran,
   worktree untouched during review, one concurrent batch of two.
+
+## Round 20 follow-ups (2026-12-13)
+
+- Must-fix: `prepare-checkout-dir` now guards a non-string
+  `checkout-dir` with the standard `"… must be a string, got: …"`
+  wording; pinned by
+  `checkout-revision-non-string-checkout-dir-gives-error`.
+- Simplified `resolve-revision-non-string-revision-gives-error`: no
+  fixture, plain temp-dir path (guard precedes all IO).
+- Extracted `fx/single-rename-score-from-oracle` into git_fixtures;
+  the modified-rename similarity test now has a clean assert body.
+- Renamed `compare-invalid-source-reports-error` to
+  `…-gives-error`; its three inline error pairs now use
+  `fx/assert-error-matching`.
+- Merged the split nested `testing` blocks in the divergent-branches
+  test; moved the plain-parse assertion out of
+  `parse-name-status-non-rename-junk-suffix-returns-error` (plain
+  parse is covered by whitespace-padded and AC1 tests); boundary test
+  uses `fx/assert-error-matching`.
+- Decision: `compare-*` pure-function tests are exempt from outcome
+  suffixes; only error paths get `-gives-error`, success-path compare
+  tests keep descriptive names (core_test convention).
