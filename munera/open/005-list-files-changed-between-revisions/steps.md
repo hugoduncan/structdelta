@@ -665,3 +665,15 @@ No must-fix; nice-to-haves only. Consistent and robust verified the
       created"` assertion message loses which invariant was broken;
       consider restoring per-test diagnostic context (e.g. "type guard
       ran before checkout-dir creation") if it stays cheap.
+
+## Review follow-ups (task-test-review, 2026-12-13, round 24)
+
+Range reviewed: 010bd76..fcec45b; facets: simple, consistent, robust.
+No must-fix or nice-to-have; one low-priority item.
+
+- [ ] Tests (low priority): delete the comment "The guard runs before
+      prepare-checkout-dir can create anything" above the assertion in
+      `checkout-revision-non-string-checkout-dir-gives-error`
+      (`git_test.clj`); its two siblings convey the same ordering
+      invariant only via the assertion message, so that one test now
+      states it twice. Cosmetic; optional.

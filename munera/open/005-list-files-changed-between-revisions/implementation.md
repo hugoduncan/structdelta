@@ -312,3 +312,6 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   assertion messages now name their specific invariant again. Suite
   green on both runtimes (90 tests / 237 assertions); fmt and lint
   clean.
+- Test-shaper review round 24 (facets: simple, consistent, robust;
+  range 010bd76..fcec45b): no must-fix; added 1 follow-up step to
+  steps.md.
