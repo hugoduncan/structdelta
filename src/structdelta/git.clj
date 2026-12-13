@@ -6,6 +6,7 @@
 
 (def ^:private full-sha-re #"^[0-9a-f]{40}$")
 (def ^:private abbreviated-sha-re #"^[0-9a-f]{7,39}$")
+(def ^:private score-digits-re #"^\d+$")
 
 (defn- run-git
   "Run git with args in dir. Returns {:exit n :out s :err s}.
@@ -183,8 +184,9 @@
                            " after " status)})
 
             (= kind :renamed)
-            (let [score (subs status 1)]
-              (if (and (<= (+ i 2) (dec token-count)) score)
+            (let [score     (subs status 1)
+                  two-after? (<= (+ i 2) (dec token-count))]
+              (if (and two-after? (re-find score-digits-re score))
                 (recur (+ i 3)
                        (conj acc {:status     :renamed
                                   :from       (nth tokens (inc i))
@@ -218,14 +220,14 @@
   [repo-path revision-a revision-b]
   (if-not (git-ok? (run-git repo-path "rev-parse" "--git-dir"))
     {:error (str repo-path ": not a git repository")}
-    (let [ra (resolve-revision repo-path revision-a)]
-      (if-let [err (:error ra)]
-        {:error err}
-        (let [rb (resolve-revision repo-path revision-b)]
-          (if-let [err (:error rb)]
-            {:error err}
-            (let [r (run-git repo-path "diff-tree" "-r" "--name-status"
-                             "-M" "-z" (:sha ra) (:sha rb))]
-              (if-not (git-ok? r)
-                {:error (str "git diff-tree failed: " (:err r))}
-                (parse-name-status (:out r))))))))))
+    (let [ra       (resolve-revision repo-path revision-a)
+          rb       (when-not (:error ra)
+                     (resolve-revision repo-path revision-b))
+          resolved (or (:error ra) (:error rb))]
+      (if resolved
+        {:error resolved}
+        (let [r (run-git repo-path "diff-tree" "-r" "--name-status"
+                         "-M" "-z" (:sha ra) (:sha rb))]
+          (if-not (git-ok? r)
+            {:error (str "git diff-tree failed: " (:err r))}
+            (parse-name-status (:out r))))))))

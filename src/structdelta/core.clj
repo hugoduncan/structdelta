@@ -1,7 +1,8 @@
 (ns structdelta.core
   "The library entry point for structdelta."
   (:require [rewrite-clj.node :as node]
-            [rewrite-clj.parser :as p]))
+            [rewrite-clj.parser :as p]
+            [structdelta.git :as git]))
 
 (defn- parse-root
   "Parse a Clojure source string.
@@ -160,3 +161,14 @@
                 af (top-level-forms ar)]
             {:added   (excess af (frequencies bf))
              :removed (excess bf (frequencies af))}))))))
+
+(defn changed-files-between
+  "List files changed between two revisions of a local git repository.
+
+  Delegates to structdelta.git/changed-files: tree-to-tree comparison
+  with rename detection, revision resolution by full SHA, tag name, or
+  branch name. Returns {:files [...]} on success (entries carry
+  :status and :path, or :from/:to/:similarity for renames), or
+  {:error msg} on expected failure. Never throws."
+  [repo-path revision-a revision-b]
+  (git/changed-files repo-path revision-a revision-b))

@@ -309,17 +309,17 @@
                (set (map (fn [e] [(:status e) (:from e) (:to e)
                                   (:similarity e)])
                          (filter #(= :renamed (:status %))
-                                 (:files result)))))))))
+                                 (:files result))))))))))
 
-  (deftest changed-files-between-round-trips-edn
-    (testing "AC4: success value survives pr-str/read-string unchanged"
-      (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-        (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
-              result                    (structdelta.core/changed-files-between
-                                         repo sha1 sha2)]
+(deftest changed-files-between-round-trips-edn
+  (testing "AC4: success value survives pr-str/read-string unchanged"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+            result                    (structdelta.core/changed-files-between
+                                       repo sha1 sha2)]
 
-          (assert-success result)
-          (is (= result (edn/read-string (pr-str result)))))))))
+        (assert-success result)
+        (is (= result (edn/read-string (pr-str result))))))))
 
 (deftest changed-files-between-tag-resolves
   (testing "AC2: tag input resolves like the full SHA"

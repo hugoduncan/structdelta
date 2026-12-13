@@ -1,0 +1,28 @@
+# Task decisions: 005 list files changed between revisions
+
+Execution-level decisions for this task (candidates for later review,
+not yet project-wide).
+
+- TD-01. `structdelta.git/changed-files` is public (`defn`), not the
+  private query the plan sketched. Tests call it directly and the
+  facade is one line; keeping it public avoids `#'` indirection in
+  every test. Only `resolve-revision` promotion was pre-agreed (design
+  D2); this widens the surface deliberately.
+- TD-02. Parser name is `parse-name-status` (no bang): pure function,
+  no effects, so the design's `parse-name-status!` sketch was renamed.
+- TD-03. Fixture builder placement: duplicated minimal helpers in
+  `git_test.clj` and `core_test.clj` rather than a shared namespace;
+  the duplication is small and keeps each test file self-contained.
+  Recorded as a conscious trade-off; revisit if a third consumer needs
+  the fixture.
+- TD-04. Status dispatch uses a string-key map (`{"A" :added ...}`)
+  over `case` on characters: character literals interacted badly with
+  the runtime's case dispatch during development, and the map keeps
+  the closed vocabulary explicit in one place.
+- TD-05. NUL splitting avoids `str/split` regex forms (portability of
+  NUL escapes across runtimes proved fragile); a small `indexOf` loop
+  splits on `(str (char 0))` instead.
+- TD-06. Rename-record bounds check uses `(<= (+ i 2) (dec
+  token-count))` with a named local (`two-after?`) to make the intent
+  readable; score is validated against `^\d+$` before `parse-long`, so
+  a bare `R` status errors instead of yielding `{:similarity nil}`.
