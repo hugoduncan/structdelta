@@ -36,3 +36,5 @@
   scope-note docstrings; removed "design D3" citation from `resolve-revision`.
 - Quality gates green after follow-up work: `bb test`, `clj -M:test` (77 tests,
   0 failures), `bb fmt check`, `bb lint` all clean.
+- Implementation review round 2 (facets: code, tests, docs): no
+  must-fix issues; added 11 nice-to-have follow-up steps to steps.md.

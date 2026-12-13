@@ -4,7 +4,7 @@
 
 - [x] Expose `resolve-revision` in `structdelta.git` (public defn with
       docstring; promoted per TD-01)
-- [x] Implement private `structdelta.git/changed-files`: repo check;
+- [x] Implement `structdelta.git/changed-files` (public per TD-01): repo check;
       resolve both revisions; `git diff-tree -r --name-status -M -z`;
       NUL parser to sorted `{:files [...]}`; unknown status is error;
       never throws (implemented as public `changed-files` + private
@@ -82,3 +82,39 @@
 - [ ] Low priority: consider memoizing/read-only shared fixtures in
       tests (~12 tests each rebuild the same repo); only if suite
       runtime becomes noticeable.
+
+## Review follow-ups (implementation review, 2026-12-12, round 2)
+
+All facets reviewed clean (no must-fix). Nice-to-haves only:
+
+- [ ] Code: status `T` (type change, e.g. file→symlink) turns the whole
+      query into an error; either add `T` to `status-kinds` or document
+      the failure mode in the `changed-files` docstring/error message.
+- [ ] Code: replace the hand-rolled quadratic NUL-splitting loop with
+      `(str/split out nul)` plus a single trailing-empty-token strip
+      (check `=` against `""`, not blank?).
+- [ ] Code: `(contains? #{:added :modified :deleted} kind)` re-states
+      part of the closed vocabulary; prefer `(not= kind :renamed)` to
+      keep `status-kinds` as the single source.
+- [ ] Tests: cross-check helper `name-status-records` in `git_test.clj`
+      still uses `(remove str/blank? tokens)` — same over-removal
+      pattern removed from production; strip only the trailing empty
+      token.
+- [ ] Tests: `assert-success` is still duplicated verbatim in
+      `git_test.clj` and `core_test.clj`; move into
+      `structdelta.git-fixtures`.
+- [ ] Tests: `changed-files-between-success-shape` restates the full
+      expected entry set already asserted at the git layer; assert
+      delegation/shape instead of duplicating fixture expectations.
+- [ ] Tests: add a two-letter unknown status (e.g. `"X99"`) case to
+      pin the defensive-mapping rule stated in the design.
+- [ ] Steps.md hygiene: Slice 1 bullet "Implement **private**
+      `structdelta.git/changed-files`" still reads as if it stayed
+      private; reword to note it is public per TD-01.
+- [ ] Task artifacts: TD-01 cites "(design D2)" but design.md has no
+      D2 label; point to the Concepts section item instead.
+- [ ] Task artifacts: plan.md still sketches private `changed-files`
+      and `parse-name-status!`; add a note that TD-01/TD-02 supersede
+      them (convention: revise plan.md when approach changes).
+- [ ] Docs hygiene: `docs/requirements.md` lacks a trailing newline;
+      add one.
