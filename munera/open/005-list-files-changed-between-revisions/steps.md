@@ -318,3 +318,17 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
 - [x] Done: AC1 now says "(superseded: oracle is the `-z` plumbing
       call, since porcelain quotes non-ASCII paths)", consistent with
       design.md/plan.md markers.
+
+## Review follow-ups (implementation review, 2026-12-13, round 10)
+
+- [ ] Fixture hermeticity: `init-repo!` in
+      `test/structdelta/git_fixtures.clj` does not neutralise a host
+      `GIT_TEMPLATE_DIR`; templates copy into every fixture `.git`
+      (same class of env leakage as the closed `GIT_CONFIG_GLOBAL`).
+      Pass `--template=` to `git init`, or set `GIT_TEMPLATE_DIR` to an
+      empty string in both env maps.
+- [ ] Consistency: add an exact count assertion to
+      `changed-files-divergent-branches-tree-to-tree-succeeds` in
+      `test/structdelta/git_test.clj`; it compares a set with no entry
+      count, unlike the AC1 test (round 5) which pins the count so
+      duplicate records cannot pass.

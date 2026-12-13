@@ -143,3 +143,7 @@
   in `git_fixtures.clj` at the non-ASCII `git mv`; requirements.md AC1
   oracle wording marked superseded by the `-z` plumbing call. Suite
   green on both runtimes (86 tests). No code/test behavior changed.
+- Implementation review round 10 (facets: code, tests, docs): code and
+  docs clean; added 2 low-priority follow-up steps to steps.md (fixture
+  `GIT_TEMPLATE_DIR` hermeticity; entry-count assertion on the
+  divergent-branch test).
