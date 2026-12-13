@@ -634,3 +634,25 @@ an empty vector for a string input; peek on [] is nil-safe).
       directory", and `checkout-dir-inside-repo-gives-error-no-side-effects`
       asserts with no message; also pad the new `checkout-dir` let
       binding to the file's value-alignment convention (8 spaces).
+
+## Review follow-ups (task-test-review, 2026-12-13, round 23)
+
+Range reviewed: a9a2bd1..010bd76; facets: simple, consistent, robust.
+No must-fix; nice-to-haves only. Consistent and robust verified the
+`(when (integer? ...))` guard still fails meaningfully on regression
+(nil is returned only after an assertion failure has fired).
+
+- [ ] Tests: document `single-rename-score-from-oracle`'s nil-on-failure
+      contract in its docstring ("Returns nil only after recording an
+      assertion failure; callers guard with `(integer? score)`"), so the
+      convention is not implicit and a future edit returning nil without
+      asserting cannot turn the caller's guard into a vacuous pass.
+- [ ] Tests (low priority): flatten `single-rename-score-from-oracle`'s
+      nested `is`/`when` predicate duplication and the caller's
+      comment-blocked `when` wrapper, e.g. throw with explanatory messages
+      embedding the offending token instead of assert-and-return-nil, so
+      the test body is flat arrange → act → assert.
+- [ ] Tests (low priority, optional): the unified `"no side effect:
+      directory not created"` assertion message loses which invariant was
+      broken; consider restoring per-test diagnostic context (e.g. "type
+      guard ran before checkout-dir creation") if it stays cheap.

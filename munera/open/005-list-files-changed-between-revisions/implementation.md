@@ -299,3 +299,7 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   two distinct failure messages distinguish shape vs content violations
   and are valued more than removing one nesting level. Suite green on
   both runtimes (90 tests / 237 assertions); fmt and lint clean.
+- Test-shaper review round 23 (facets: simple, consistent, robust;
+  range a9a2bd1..010bd76): no must-fix; added 3 follow-up steps to
+  steps.md. Note: the robust facet sub-agent's first run produced no
+  reportable output and was re-run successfully.
