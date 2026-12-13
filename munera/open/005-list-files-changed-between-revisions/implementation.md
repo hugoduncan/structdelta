@@ -47,3 +47,7 @@
   (`X99`) parser test added; TD-01 citation and plan.md note fixed;
   `docs/requirements.md` trailing newline added. Gates green on both runtimes
   (78 tests, 0 failures); fmt and lint clean.
+- Implementation review round 3 (facets: code, tests, docs): code and
+  tests clean (no must-fix); docs found one must-fix (stale TD-05
+  contradicts delivered NUL-splitting code). Added 7 follow-up steps
+  to steps.md.
