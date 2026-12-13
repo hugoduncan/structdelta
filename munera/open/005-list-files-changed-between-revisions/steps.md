@@ -444,14 +444,7 @@ Code and docs facets clean; no must-fix. Tests facet nice-to-haves:
 Range reviewed: 9705bb4..95536e7; facets: simple, consistent, robust.
 Consistent and robust clean. Simple facet: one finding.
 
-- [ ] Tests (low priority): `checkout-revision-non-string-repo-path-gives-error`
-      creates a full git fixture (`fx/create-simple-fixture!`) solely to
-      obtain `sha1`, but the test's invariant is that `repo-path` is
-      rejected before any revision or directory check runs. A dummy
-      revision string (e.g. `"abc"`) and no fixture would match the
-      style of its siblings (`changed-files-non-string-repo-path-gives-error`,
-      `resolve-revision-non-string-repo-path-gives-error`) which pass
-      dummy args with no fixture at all, and remove ~6 unnecessary
-      subprocess calls. If the real SHA is kept deliberately (to prove
-      rejection even when every other arg is valid), add a one-line
-      comment saying so.
+- [x] Kept the fixture deliberately: the test proves rejection even when
+      every other argument (a real `sha1`) is valid. Added a
+      one-line comment in `git_test.clj` saying so, per the step's
+      stated alternative.

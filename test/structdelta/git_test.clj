@@ -449,6 +449,8 @@
   (testing "a non-string repo-path returns {:error ...}, never throws, and creates no directory"
     ;; Pins guard ordering: the repo-path check runs before
     ;; prepare-checkout-dir, so the checkout dir is never created.
+    ;; The fixture is deliberate: it supplies a real sha1 so the test
+    ;; proves rejection even when every other argument is valid.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [sha1]} (fx/create-simple-fixture! temp-dir)
             checkout-dir   (str temp-dir "/checkout")

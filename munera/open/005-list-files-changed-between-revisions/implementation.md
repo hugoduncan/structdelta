@@ -221,3 +221,9 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   step to steps.md (incidental fixture setup in
   `checkout-revision-non-string-repo-path-gives-error`). Range
   9705bb4..95536e7.
+
+- 2026-12-13 (round 18 follow-up): kept the real fixture in
+  `checkout-revision-non-string-repo-path-gives-error` deliberately —
+  it proves guard rejection even when all other args are valid; added a
+  justifying comment. Suite green on babashka (89 tests / 229
+  assertions).
