@@ -153,7 +153,9 @@ All errors are `{:error msg}` maps, matching existing conventions:
 
 - R1 → public `changed-files-between` in core, delegates to git query. AC1.
 - R2 → `diff-tree sha1 sha2` is tree-to-tree by construction. AC1
-  (fixture comparison against `git diff --name-status -M`).
+  (fixture comparison; superseded: oracle is the `-z` plumbing
+  `git diff-tree -r --name-status -M -z` call, not plain
+  `git diff --name-status -M`).
 - R3 → record shape with closed keyword statuses; renames carry
   `:from`/`:to`. AC1.
 - R4 → no filtering of any kind in the query or parse. AC1 (fixture

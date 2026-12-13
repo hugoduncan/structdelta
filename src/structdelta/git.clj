@@ -182,31 +182,38 @@
         (== i token-count) {:files (sort-by entry-key acc)}
 
         :else
-        (let [status   (nth tokens i)
-              kind     (status-kinds (subs status 0 1))]
+        (let [status (nth tokens i)]
           (cond
-            (nil? kind)
-            {:error (str "unknown diff-tree status: " status)}
-
-            (= kind :renamed)
-            (let [score     (subs status 1)
-                  two-after? (<= (+ i 2) (dec token-count))]
-              (if (and two-after? (re-find score-digits-re score))
-                (recur (+ i 3)
-                       (conj acc {:status     :renamed
-                                  :from       (nth tokens (inc i))
-                                  :to         (nth tokens (+ i 2))
-                                  :similarity (parse-long score)}))
-                {:error (str "unparsable diff-tree output: malformed"
-                             " rename record " status)}))
+            ;; Defensive: real git never emits an empty status token
+            ;; (two consecutive NULs); the guard keeps "never throws".
+            (str/blank? status)
+            {:error "unparsable diff-tree output: empty status token"}
 
             :else
-            (if (< (inc i) token-count)
-              (recur (+ i 2)
-                     (conj acc {:status kind
-                                :path   (nth tokens (inc i))}))
-              {:error (str "unparsable diff-tree output: missing path"
-                           " after " status)})))))))
+            (let [kind (status-kinds (subs status 0 1))]
+              (cond
+                (nil? kind)
+                {:error (str "unknown diff-tree status: " status)}
+
+                (= kind :renamed)
+                (let [score      (subs status 1)
+                      two-after? (<= (+ i 2) (dec token-count))]
+                  (if (and two-after? (re-find score-digits-re score))
+                    (recur (+ i 3)
+                           (conj acc {:status     :renamed
+                                      :from       (nth tokens (inc i))
+                                      :to         (nth tokens (+ i 2))
+                                      :similarity (parse-long score)}))
+                    {:error (str "unparsable diff-tree output: malformed"
+                                 " rename record " status)}))
+
+                :else
+                (if (< (inc i) token-count)
+                  (recur (+ i 2)
+                         (conj acc {:status kind
+                                    :path   (nth tokens (inc i))}))
+                  {:error (str "unparsable diff-tree output: missing path"
+                               " after " status)})))))))))
 
 (defn changed-files
   "List files whose trees differ between revision-a and revision-b in

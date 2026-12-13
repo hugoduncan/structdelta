@@ -272,9 +272,14 @@
   (testing "checkout has detached HEAD on success"
     (with-checkout-fixture
       (fx/assert-success result)
-      ;; symbolic-ref fails when HEAD is detached
-      (is (not= 0
-                (fx/run-git-exit checkout-dir "symbolic-ref" "HEAD"))))))
+      ;; symbolic-ref succeeds only when HEAD is attached; a failing
+      ;; run with the "not a symbolic ref" error proves detachment.
+      ;; Asserting on the error text (not just a non-zero exit) means
+      ;; an invalid git invocation cannot satisfy the test.
+      (fx/assert-error-matching
+       {:error (:err (fx/run-git-result checkout-dir "symbolic-ref"
+                                        "HEAD"))}
+       #"not a symbolic ref"))))
 
 (deftest checkout-dir-inside-repo-gives-error-no-side-effects
   (testing "validation error produces no filesystem side effects"
@@ -520,3 +525,27 @@
         ;; Entry key is :from for renames, :path otherwise.
         (is (= (sort-by #(or (:from %) (:path %)) (:files result))
                (:files result)))))))
+
+(deftest changed-files-divergent-branches-tree-to-tree-succeeds
+  (testing "R2: comparison across a fork is tree-to-tree, not"
+    (testing "merge-base or HEAD comparison")
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha-main sha-side]}
+            (fx/create-divergent-fixture! temp-dir)
+            result (structdelta.git/changed-files repo sha-main sha-side)]
+
+        (fx/assert-success result)
+        ;; Tree-to-tree: main.txt exists only on the main tree, so it
+        ;; counts as deleted relative to side, and side.txt as added.
+        ;; A merge-base comparison would report both as unchanged.
+        (is (= #{[:added "side.txt"] [:deleted "main.txt"]}
+               (set (map (fn [e] [(:status e) (:path e)])
+                         (:files result)))))))))
+
+(deftest parse-name-status-empty-status-token-returns-error-succeeds
+  (testing "two consecutive NULs give an error, never a throw"
+    (let [nul    (str (char 0))
+          result (#'structdelta.git/parse-name-status
+                  (str nul "some/path.txt" nul))]
+      (is (find result :error))
+      (is (re-find #"empty status token" (:error result))))))

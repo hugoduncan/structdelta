@@ -100,9 +100,11 @@ Steps (in order):
    - AC1: fixture two-commit pair; facade result contains exactly the
      added/modified/deleted files with correct statuses, and each
      rename as one entry with `:from`/`:to`; unchanged files absent;
-     non-Clojure files present. Cross-check: compare against
-     `git diff --name-status -M` output for the same pair in-test
-     (R1–R4). Edge cases exercised here: rename under a path with a
+     non-Clojure files present. Cross-check: compare against the
+     in-test git oracle for the same pair (R1–R4). (Superseded: the
+     oracle is the `-z` plumbing call `git diff-tree -r --name-status
+     -M -z`, not plain `git diff --name-status -M`, because porcelain
+     quotes non-ASCII paths.) Edge cases exercised here: rename under a path with a
      space; non-ASCII filename — both survive raw thanks to `-z`.
    - AC2: tag and branch inputs resolve like `checkout-revision`;
      abbreviated 7–39 hex SHA input returns the dedicated rejection

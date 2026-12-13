@@ -10,7 +10,8 @@ not yet project-wide).
   "Concepts and ownership" item 1); this widens the surface
   deliberately.
 - TD-02. Parser name is `parse-name-status` (no bang): pure function,
-  no effects, so the design's `parse-name-status!` sketch was renamed.
+  no effects, so plan.md Approach's `parse-name-status!` sketch was
+  renamed.
 - TD-03. Fixture builder placement: duplicated minimal helpers in
   `git_test.clj` and `core_test.clj` rather than a shared namespace;
   the duplication is small and keeps each test file self-contained.

@@ -64,3 +64,17 @@
 - Implementation review round 4 (facets: code, tests, docs): one
   must-fix test bug (`run-git-exit` missing `apply` makes the
   detached-head assertion dead); added 10 follow-up steps to steps.md.
+- Addressed all 10 round-4 follow-ups. Must-fix: `run-git-exit` dropped
+  (its `apply` bug made the detached-head test pass for the wrong
+  reason — a vector argv reaches `process/shell` as one string, so any
+  non-zero git error satisfied `not= 0`; the test now asserts the
+  "not a symbolic ref" error text via `run-git-result`). Tests: shared
+  `init-repo!` in fixtures (both builders use it); divergent-branch
+  fixture + tree-to-tree regression test pinning R2. Code:
+  `parse-name-status` guards an empty status token so "never throws"
+  holds, with a unit test for two consecutive NULs. Artifacts: TD-02
+  points at plan.md; design.md/plan.md oracle mentions marked
+  superseded (`-z` diff-tree). Declined (noted in review, no action):
+  collapsing facade error tests, the `X99` test, and memoizing fixtures —
+  each keeps a distinct signal or the suite is fast. Gates green on both
+  runtimes (80 tests, 198 assertions); fmt and lint clean.

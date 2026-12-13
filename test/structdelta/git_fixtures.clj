@@ -46,11 +46,6 @@
                       {:exit exit :out out :err err})))
     (str/trim out)))
 
-(defn run-git-exit
-  "Run git command in dir. Returns the exit code; never throws."
-  [dir & args]
-  (:exit (run-git-result dir args)))
-
 (defn write-file!
   "Write name under dir with explicit UTF-8 encoding, so non-ASCII
   file content and names do not depend on the host default charset.
@@ -62,20 +57,28 @@
                    (java.io.FileOutputStream. f) "UTF-8")]
       (.write w content))))
 
+(defn init-repo!
+  "Create and initialise a hermetic git repo in dir: empty env, no
+  global config, deterministic commit signing/line endings/rename
+  detection. Hermiticity-critical settings live here so future fixes
+  apply to every fixture."
+  [dir]
+  (fs/create-dirs dir)
+  (run-git! dir "init" "-q")
+  (run-git! dir "config" "user.email" "test@example.com")
+  (run-git! dir "config" "user.name" "Test User")
+  (run-git! dir "config" "commit.gpgsign" "false")
+  (run-git! dir "config" "core.autocrlf" "input")
+  ;; Keep rename detection independent of host git config.
+  (run-git! dir "config" "diff.renames" "true")
+  dir)
+
 (defn create-simple-fixture!
   "Create a git repo in dir with two commits touching one file.
   Returns {:repo path :sha1 s :sha2 sha2}. Commit 1 has file.txt with
   'version 1'; commit 2 has file.txt with 'version 2'."
   [dir]
-  (let [repo-dir (str dir "/repo")]
-    (fs/create-dirs repo-dir)
-    (run-git! repo-dir "init" "-q")
-    (run-git! repo-dir "config" "user.email" "test@example.com")
-    (run-git! repo-dir "config" "user.name" "Test User")
-    (run-git! repo-dir "config" "commit.gpgsign" "false")
-    (run-git! repo-dir "config" "core.autocrlf" "input")
-    ;; Keep rename detection independent of host git config.
-    (run-git! repo-dir "config" "diff.renames" "true")
+  (let [repo-dir (init-repo! (str dir "/repo"))]
     (write-file! repo-dir "file.txt" "version 1\n")
     (run-git! repo-dir "add" ".")
     (run-git! repo-dir "commit" "-q" "-m" "first commit")
@@ -99,15 +102,7 @@
 
   A tag v1.0 is placed on commit 1."
   [dir]
-  (let [repo-dir (str dir "/repo")]
-    (fs/create-dirs repo-dir)
-    (run-git! repo-dir "init" "-q")
-    (run-git! repo-dir "config" "user.email" "test@example.com")
-    (run-git! repo-dir "config" "user.name" "Test User")
-    (run-git! repo-dir "config" "commit.gpgsign" "false")
-    (run-git! repo-dir "config" "core.autocrlf" "input")
-    ;; Keep rename detection independent of host git config.
-    (run-git! repo-dir "config" "diff.renames" "true")
+  (let [repo-dir (init-repo! (str dir "/repo"))]
     ;; First commit
     (write-file! repo-dir "keep.txt" "keep me\n")
     (write-file! repo-dir "change.txt" "version 1\n")
@@ -130,3 +125,34 @@
       (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
         (run-git! repo-dir "tag" "v1.0" sha1)
         {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
+(defn create-divergent-fixture!
+  "Create a git repo whose history forks: the base commit is the common
+  ancestor, then branch `side` and the original branch each add one
+  file. Returns {:repo path :base s :sha-main s :sha-side s}. Comparing
+  across the fork (tree-to-tree) reports files present in only one
+  tree; a merge-base or HEAD-comparison regression would give
+  different results."
+  [dir]
+  (let [repo-dir (init-repo! (str dir "/repo"))]
+    (write-file! repo-dir "base.txt" "common\n")
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "base commit")
+    (let [base (run-git! repo-dir "rev-parse" "HEAD")]
+      (run-git! repo-dir "checkout" "-q" "-b" "side" base)
+      (write-file! repo-dir "side.txt" "side\n")
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "commit" "-q" "-m" "side commit")
+      (let [sha-side (run-git! repo-dir "rev-parse" "HEAD")]
+        ;; Return to the original branch; `git switch -` uses the
+        ;; previous HEAD, so it does not depend on the default-branch
+        ;; name.
+        (run-git! repo-dir "switch" "-")
+        (write-file! repo-dir "main.txt" "main\n")
+        (run-git! repo-dir "add" ".")
+        (run-git! repo-dir "commit" "-q" "-m" "main commit")
+        (let [sha-main (run-git! repo-dir "rev-parse" "HEAD")]
+          {:repo      repo-dir
+           :base      base
+           :sha-main  sha-main
+           :sha-side  sha-side})))))
