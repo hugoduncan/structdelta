@@ -15,3 +15,13 @@
   - Git invocation settled as direct `babashka.process/shell`
     (`run-git` is private; duplication risk noted, per D4). Design does
     not adopt a hunk-header helper in `structdelta.git`.
+
+- 2026-12-13: second design review added 1 new design step (invalid API
+  reference `babashka.fs/slurp` → use `clojure.core/slurp`; see
+  design-steps.md). R1-R8 / AC1-AC7 otherwise covered; no scope issues.
+
+## Implementation notes
+
+- Clojure file reads: use `clojure.core/slurp`, not a `babashka.fs`
+  function (none exists); decide explicitly whether UTF-8 needs an
+  explicit charset or default encoding is accepted.
