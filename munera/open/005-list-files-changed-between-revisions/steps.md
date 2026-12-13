@@ -230,10 +230,10 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
       place.
 - [x] Steps.md hygiene: round-5 item quoted the score pattern with a
       missing brace; fixed to the correct 3-digit regex in place.
-- [ ] Tests (low priority): add a near-boundary score-width pair
+- [x] Tests (low priority): add a near-boundary score-width pair
       (`R100` valid vs `R1000` invalid) to pin the 3-digit bound from
-      the success side. Not done: current failure-mode coverage is
-      adequate; optional if further parser tests are added.
+      the success side; folded into
+      `parse-name-status-rename-score-boundary-returns-correct-result-succeeds`.
 - [x] Code (observation): the comment "The pattern is anchored with
       `$`" misattributes anchoring — `re-matches` anchors fully; the
       `$` is redundant. Comment placement also sits above the whole
