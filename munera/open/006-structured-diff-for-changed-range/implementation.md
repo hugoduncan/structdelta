@@ -20,6 +20,10 @@
   reference `babashka.fs/slurp` → use `clojure.core/slurp`; see
   design-steps.md). R1-R8 / AC1-AC7 otherwise covered; no scope issues.
 
+- 2026-12-13: third design review (full R1-R8 / AC1-AC7 pass against
+  current code) — no new actionable feedback; all prior design steps
+  resolved, no scope issues.
+
 ## Implementation notes
 
 - Clojure file reads: use `clojure.core/slurp`, not a `babashka.fs`
