@@ -553,6 +553,8 @@
         ;; Tree-to-tree: main.txt exists only on the main tree, so it
         ;; counts as deleted relative to side, and side.txt as added.
         ;; A merge-base comparison would report both as unchanged.
+        (is (= 2 (count (:files result)))
+            "expected exactly one added and one deleted entry")
         (is (= #{[:added "side.txt"] [:deleted "main.txt"]}
                (set (map (fn [e] [(:status e) (:path e)])
                          (:files result)))))))))

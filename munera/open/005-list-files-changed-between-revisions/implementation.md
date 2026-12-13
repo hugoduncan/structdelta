@@ -147,3 +147,12 @@
   docs clean; added 2 low-priority follow-up steps to steps.md (fixture
   `GIT_TEMPLATE_DIR` hermeticity; entry-count assertion on the
   divergent-branch test).
+
+## Round-10 follow-ups (2026-12-13)
+
+- `init-repo!` now runs `git init -q --template=`: the empty-template
+  flag overrides any host `GIT_TEMPLATE_DIR`, closing the last template
+  leakage path into fixture `.git`. Verified with a populated
+  `GIT_TEMPLATE_DIR` containing a hook — no hook appears in the fixture.
+- Divergent-branches test now asserts exact entry count (2) before set
+  comparison, matching the AC1 count-pinning pattern from round 5.

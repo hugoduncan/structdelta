@@ -64,7 +64,9 @@
   apply to every fixture."
   [dir]
   (fs/create-dirs dir)
-  (run-git! dir "init" "-q")
+  ;; --template= overrides a host GIT_TEMPLATE_DIR so template files
+  ;; cannot leak into the fixture .git directory.
+  (run-git! dir "init" "-q" "--template=")
   (run-git! dir "config" "user.email" "test@example.com")
   (run-git! dir "config" "user.name" "Test User")
   (run-git! dir "config" "commit.gpgsign" "false")

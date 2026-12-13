@@ -321,13 +321,18 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
 
 ## Review follow-ups (implementation review, 2026-12-13, round 10)
 
-- [ ] Fixture hermeticity: `init-repo!` in
+- [x] Done: `init-repo!` passes `--template=` to `git init`, so a host
+      `GIT_TEMPLATE_DIR` cannot leak template files (e.g. hooks) into
+      fixture `.git` directories. Verified: with `GIT_TEMPLATE_DIR` set,
+      no hook is copied; suite green with the variable pointing at a
+      populated template on both runtimes. Original item:
+      Fixture hermeticity: `init-repo!` in
       `test/structdelta/git_fixtures.clj` does not neutralise a host
       `GIT_TEMPLATE_DIR`; templates copy into every fixture `.git`
       (same class of env leakage as the closed `GIT_CONFIG_GLOBAL`).
-      Pass `--template=` to `git init`, or set `GIT_TEMPLATE_DIR` to an
-      empty string in both env maps.
-- [ ] Consistency: add an exact count assertion to
+- [x] Done: added `(is (= 2 (count (:files result))))` before the set
+      comparison, matching the AC1 test's count-pinning pattern.
+      Original item: Consistency: add an exact count assertion to
       `changed-files-divergent-branches-tree-to-tree-succeeds` in
       `test/structdelta/git_test.clj`; it compares a set with no entry
       count, unlike the AC1 test (round 5) which pins the count so
