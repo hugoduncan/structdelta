@@ -53,59 +53,63 @@
 
       :else nil)))
 
+(defn- repo-path-error
+  "Return the standard {:error msg} for a non-string repo-path, or
+  nil when repo-path is a string. Single source for this boundary
+  guard so wording cannot diverge between callers."
+  [repo-path]
+  (when-not (string? repo-path)
+    {:error (str "repo-path must be a string, got: " (pr-str repo-path))}))
+
 (defn resolve-revision
   "Resolve revision to a full commit SHA in repo-path.
   Returns {:sha s} or {:error msg}. A revision must be a string: a
   full 40-character hex SHA, a tag name, or a branch name. Non-string
   values, abbreviated SHAs, and expressions like HEAD or main~1 are
-  rejected with an error; never throws."
+  rejected with an error; never throws. repo-path must also be a
+  string; a non-string repo-path is rejected with an error."
   [repo-path revision]
   ;; The guards keep non-string inputs from reaching `re-find` or
   ;; `fs/directory?`, which would throw.
-  (cond
-    (not (string? repo-path))
-    {:error (str "repo-path must be a string, got: " (pr-str repo-path))}
+  (if-let [path-error (repo-path-error repo-path)]
+    path-error
+    (cond
+      (not (string? revision))
+      {:error (str "revision must be a string, got: " (pr-str revision))}
 
-    (not (string? revision))
-    {:error (str "revision must be a string, got: " (pr-str revision))}
+      ;; Full 40-hex SHA: verify it exists
+      (re-find full-sha-re revision)
+      (let [r (run-git repo-path "cat-file" "-e"
+                       (str revision "^{commit}"))]
+        (if (git-ok? r)
+          {:sha revision}
+          {:error (str "revision not found: " revision)}))
 
-    ;; Full 40-hex SHA: verify it exists
-    (re-find full-sha-re revision)
-    (let [r (run-git repo-path "cat-file" "-e"
-                     (str revision "^{commit}"))]
-      (if (git-ok? r)
-        {:sha revision}
-        {:error (str "revision not found: " revision)}))
-
-    ;; Named ref: try tag first, then branch
-    :else
-    (let [qualified-ref (resolve-tag-or-branch! repo-path revision)]
-      (if qualified-ref
-        (let [r (run-git repo-path "rev-parse"
-                         (str qualified-ref "^{commit}"))]
-          (if (git-ok? r)
-            {:sha (:out r)}
-            {:error (str "revision not found: " revision)}))
-        ;; Ref lookup failed - distinguish abbreviated SHA from unknown
-        (if (re-find abbreviated-sha-re revision)
-          {:error (str "abbreviated commit SHAs are not accepted;"
-                       " provide the full 40-character SHA, got: "
-                       revision)}
-          {:error (str "revision not found: " revision)})))))
+      ;; Named ref: try tag first, then branch
+      :else
+      (let [qualified-ref (resolve-tag-or-branch! repo-path revision)]
+        (if qualified-ref
+          (let [r (run-git repo-path "rev-parse"
+                           (str qualified-ref "^{commit}"))]
+            (if (git-ok? r)
+              {:sha (:out r)}
+              {:error (str "revision not found: " revision)}))
+          ;; Ref lookup failed - distinguish abbreviated SHA from unknown
+          (if (re-find abbreviated-sha-re revision)
+            {:error (str "abbreviated commit SHAs are not accepted;"
+                         " provide the full 40-character SHA, got: "
+                         revision)}
+            {:error (str "revision not found: " revision)}))))))
 
 (defn- repo-or-error
   "Return nil when repo-path is a git repository, else an
   {:error msg} map."
   [repo-path]
-  (cond
-    ;; Guard so the public entry points never throw on non-string
-    ;; input (mirrors the string? guard in resolve-revision).
-    (not (string? repo-path))
-    {:error (str "repo-path must be a string, got: " (pr-str repo-path))}
-
-    :else
-    (when-not (git-ok? (run-git repo-path "rev-parse" "--git-dir"))
-      {:error (str repo-path ": not a git repository")})))
+  ;; repo-path-error guards non-string input so the public entry
+  ;; points never throw.
+  (or (repo-path-error repo-path)
+      (when-not (git-ok? (run-git repo-path "rev-parse" "--git-dir"))
+        {:error (str repo-path ": not a git repository")})))
 
 (defn- prepare-checkout-dir
   "Validate and create checkout-dir.

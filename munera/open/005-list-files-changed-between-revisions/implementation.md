@@ -199,3 +199,10 @@
   `resolve-revision`/`repo-or-error`; missing precondition note in the
   `resolve-revision` docstring). Range c0b8f65..HEAD; suite green on
   both runtimes.
+
+## Round-15 follow-ups (2026-12-13)
+
+Extracted the non-string repo-path guard into private `repo-path-error`,
+shared by `resolve-revision` and `repo-or-error`; documented the
+non-string repo-path precondition in the `resolve-revision` docstring.
+`bb fmt check`, `bb lint`, `bb test` (88 tests / 222 assertions) green.

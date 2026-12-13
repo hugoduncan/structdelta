@@ -394,12 +394,12 @@ Range reviewed: c0b8f65..HEAD; suite green on both runtimes
 (88 tests / 222 assertions). No must-fix; nice-to-haves only. Tests
 and docs facets clean.
 
-- [ ] Code (low priority): extract the duplicated non-string
+- [x] Code (low priority): extract the duplicated non-string
       `repo-path` guard (identical `(not (string? repo-path)) →
       {:error "repo-path must be a string, got: …"}` shape) shared by
       `resolve-revision` and `repo-or-error` into one private helper,
       so a future wording change cannot silently diverge between the
       two boundary paths.
-- [ ] Code (low priority): mention the non-string `repo-path`
+- [x] Code (low priority): mention the non-string `repo-path`
       precondition in the `resolve-revision` docstring, which currently
       documents only revision input shapes.
