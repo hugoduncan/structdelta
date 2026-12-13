@@ -156,3 +156,6 @@
   `GIT_TEMPLATE_DIR` containing a hook — no hook appears in the fixture.
 - Divergent-branches test now asserts exact entry count (2) before set
   comparison, matching the AC1 count-pinning pattern from round 5.
+- Implementation review round 11 (facets: code, tests, docs): all
+  facets clean; no new issues or follow-up steps for range
+  b1fbb07..c331c7f.
