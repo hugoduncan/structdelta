@@ -545,6 +545,7 @@
                                        repo sha1 sha2)]
 
         (fx/assert-success result)
+        (is (vector? (:files result)))
         ;; Entry key is :from for renames, :path otherwise.
         (is (= (sort-by #(or (:from %) (:path %)) (:files result))
                (:files result)))))))
