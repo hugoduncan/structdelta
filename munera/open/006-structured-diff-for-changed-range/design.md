@@ -88,8 +88,12 @@ file.
      joined onto the checkout root; missing side reads as `""`) and
      call `compare-top-level-forms before after`. Missing-side-as-empty
      makes added files report all forms as `:added` and deleted files
-     all as `:removed`, per R4. Files are read as UTF-8 text via
-     `babashka.fs/slurp`; a non-UTF-8 Clojure source is out of scope.
+     all as `:removed`, per R4. Files are read with `clojure.core/slurp` (the same call
+     `structdelta.cli` uses), which decodes using the platform default
+     encoding; an explicitly UTF-8 charset requirement is not imposed. A
+     non-default-encoding Clojure source would surface as decode errors
+     and become a per-entry error, matching the accepted open question
+     below.
    - **Non-Clojure file**: see Line ranges below.
    - Wrap in `try` so an unexpected per-file exception (e.g. an I/O
      surprise) becomes `{:error msg}` under `:diff`/`:lines`, never
@@ -194,8 +198,9 @@ pattern) and exercise the acceptance criteria:
 - Exact wording of `{:error msg}` for unexpected per-file exceptions
   will settle during implementation; convention only requires the map
   shape.
-- Clojure sources are assumed UTF-8; non-UTF-8 `.clj` files would
-  surface as decode errors and become per-entry `:error`. Accepted.
+- Clojure sources are read via `clojure.core/slurp` (platform default
+  encoding); a non-default-encoding `.clj` file would surface as a decode
+  error and become per-entry `:error`. Accepted.
 - Performance on repositories with many changed non-Clojure files is
   linear-in-files git invocations; explicitly out of scope for this
   task (exploratory tool, not optimised).

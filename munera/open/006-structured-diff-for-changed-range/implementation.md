@@ -25,3 +25,8 @@
 - Clojure file reads: use `clojure.core/slurp`, not a `babashka.fs`
   function (none exists); decide explicitly whether UTF-8 needs an
   explicit charset or default encoding is accepted.
+- 2026-12-13: remaining design step resolved — design.md now specifies
+  `clojure.core/slurp` with platform default encoding (no forced UTF-8);
+  non-default-encoding files fall through to per-entry error, consistent
+  with the open question. All design-steps.md items are done; no
+  `SCOPE_QUESTION:` items were present.

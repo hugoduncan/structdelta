@@ -17,7 +17,7 @@ Follow-up items from the requirements/design review. Checked off as resolved.
 
 ## 2026-12-13 design review (second pass)
 
-- [ ] Fix the API reference "read as UTF-8 text via `babashka.fs/slurp`":
+- [x] Fix the API reference "read as UTF-8 text via `babashka.fs/slurp`":
   there is no `slurp` in `babashka/fs`. Use `clojure.core/slurp` (as
   `structdelta.cli` already does) and adjust the wording so the UTF-8
   claim reflects what `slurp` actually guarantees (platform default
