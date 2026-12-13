@@ -210,3 +210,8 @@ non-string repo-path precondition in the `resolve-revision` docstring.
 - Task-test review round 16 (facets: code, tests, docs): all facets
   clean; range 6476254..e7c0e3c verified green on both runtimes. No
   new steps added to steps.md.
+
+- Task-test review round 17 (facets: code, tests, docs): no must-fix;
+  code and docs clean. Added 4 follow-up steps to steps.md (tests
+  facet: pin `checkout-revision` guard path, second non-string type,
+  `got:` suffix assertion, error-test naming). Range e7c0e3c..HEAD.

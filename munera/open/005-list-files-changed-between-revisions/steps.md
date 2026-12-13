@@ -403,3 +403,26 @@ and docs facets clean.
 - [x] Code (low priority): mention the non-string `repo-path`
       precondition in the `resolve-revision` docstring, which currently
       documents only revision input shapes.
+
+## Review follow-ups (task-test-review, 2026-12-13, round 17)
+
+Range reviewed: e7c0e3c..HEAD; suite green (88 tests / 222 assertions).
+Code and docs facets clean; no must-fix. Tests facet nice-to-haves:
+
+- [ ] Tests: `checkout-revision` with a non-string repo-path is
+      untested, although the shared `repo-path-error` guard now backs
+      three public entry points (`resolve-revision`, `changed-files`,
+      `checkout-revision`). Add a test in `git_test.clj` asserting
+      `{:error ...}` and that the checkout directory is not created
+      (pins guard ordering).
+- [ ] Tests: both repo-path guard tests pass only `nil`; add a second
+      non-string type case (e.g. `:foo`) to pin the `pr-str` formatting
+      branch of the message for non-nil inputs. Fold into an existing
+      test to stay economical.
+- [ ] Tests: guard assertions match only `#"repo-path must be a
+      string"`; tighten one test to also assert the `got: …` suffix so
+      a format-string divergence between callers cannot pass.
+- [ ] Tests (low priority, pre-existing): error-test naming mixes
+      conventions (`non-repo-path-gives-error` vs
+      `…-gives-error-succeeds`); the `-succeeds` suffix on error paths
+      reads oddly. Pick one convention for guard/error tests.
