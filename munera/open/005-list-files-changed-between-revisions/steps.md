@@ -361,3 +361,13 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
       (no leading caret) with a note that `re-matches` anchors fully.
 - [x] Done: TD-03 round attribution corrected to round 3 with an
       amendment note.
+
+## Review follow-ups (task-test-review, 2026-12-13, round 13)
+
+- [ ] Tests (low priority): add `(is (vector? (:files result)))` to a
+      non-empty `:files` case (e.g. the sorted-entries test in
+      `git_test.clj`). Currently only the empty case pins vector-ness,
+      and `(= '(1 2) [1 2])` is true on both runtimes, so a regression
+      returning a non-empty list from `parse-name-status` would pass
+      every existing assertion; one extra line closes the design.md
+      "sorted vector" promise for all paths.

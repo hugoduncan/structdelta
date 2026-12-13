@@ -178,3 +178,6 @@
   round 3, not "round-2".
 - Both runtimes green: `bb test` and `clj -M:test`, 87 tests / 219
   assertions; `bb fmt check` and `bb lint` clean.
+- Task-test review round 13 (facets: code, tests, docs): no must-fix;
+  range dcaba32..dcb5006 verified green on both runtimes. Added 1
+  follow-up step to steps.md (pin `vector?` on a non-empty `:files`).
