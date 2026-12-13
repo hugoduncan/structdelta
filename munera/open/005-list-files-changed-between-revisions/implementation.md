@@ -139,3 +139,7 @@
   follow-up steps to steps.md (non-ASCII filename native-charset
   precondition in git_fixtures; unmarked plain `git diff --name-status`
   oracle wording in requirements.md AC1).
+- Round-9 follow-ups done: UTF-8 native-encoding precondition comment
+  in `git_fixtures.clj` at the non-ASCII `git mv`; requirements.md AC1
+  oracle wording marked superseded by the `-z` plumbing call. Suite
+  green on both runtimes (86 tests). No code/test behavior changed.

@@ -129,7 +129,9 @@ fixture git repository built by the tests themselves.
   deleted files with correct statuses, and the renamed file as one
   entry carrying both paths. The result matches what
   `git diff --name-status` (with rename detection) reports for the
-  same pair, and unchanged files do not appear. Verifies the core
+  same pair (superseded: oracle is the `-z` plumbing call, since
+  porcelain quotes non-ASCII paths), and unchanged files do not
+  appear. Verifies the core
   outcome, tree-to-tree comparison, all-files domain, and R3 status
   information.
 - AC2 (R5): Calling the function with a tag name or branch name as a

@@ -310,13 +310,11 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
 
 ## Review follow-ups (implementation review, 2026-12-13, round 9)
 
-- [ ] Tests (low priority): the fixture's non-ASCII *filename* (`git mv
-      "my file.txt" "wörld.txt"` in `create-changed-files-fixture!`) is
-      passed as a git argument, so its encoding follows the platform
-      native charset (JVM: `sun.jnu.encoding`), not the writer charset
-      fixed in round 3. Document UTF-8 native encoding as a suite
-      precondition (one-line comment in `git_fixtures.clj`).
-- [ ] Docs (low priority): AC1 in requirements.md still cites plain
-      `git diff --name-status`; add "(superseded: oracle is the `-z`
-      plumbing call)" like design.md/plan.md, or record here that it is
-      deliberately left unmarked.
+- [x] Done: comment added above the `git mv "my file.txt"
+      "wörld.txt"` call in `create-changed-files-fixture!` noting the
+      non-ASCII git argument follows the platform native charset
+      (JVM: `sun.jnu.encoding`) and UTF-8 native encoding is a suite
+      precondition.
+- [x] Done: AC1 now says "(superseded: oracle is the `-z` plumbing
+      call, since porcelain quotes non-ASCII paths)", consistent with
+      design.md/plan.md markers.

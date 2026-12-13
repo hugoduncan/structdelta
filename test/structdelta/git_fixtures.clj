@@ -115,6 +115,10 @@
       ;; Second commit: content-preserving renames
       (fs/create-dirs (str repo-dir "/kept"))
       (run-git! repo-dir "mv" "keep.txt" "kept/file.txt")
+      ;; The non-ASCII name is passed as a git argument, so its
+      ;; encoding follows the platform native charset (JVM:
+      ;; sun.jnu.encoding), not the UTF-8 writer charset above. This
+      ;; suite assumes a UTF-8 native encoding (precondition).
       (run-git! repo-dir "mv" "my file.txt" "wörld.txt")
       (run-git! repo-dir "rm" "-q" "added.txt" "gone.txt")
       (write-file! repo-dir "change.txt" "version 2\n")
