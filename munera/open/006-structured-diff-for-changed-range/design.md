@@ -148,7 +148,9 @@ repository already has both revisions.
 - Clojure-file detection is a simple extension check
   (`.clj`, `.cljc`, `.cljs`) on the entry's path (`:path` or `:to`).
 - Babashka/Clojure compatibility: only `babashka.fs`,
-  `babashka.process` (via `run-git`), `clojure.string`, and
+  `babashka.process` (direct invocation for line-range diffs;
+  `run-git` is private to `structdelta.git` — see Line ranges above,
+  and D4's acknowledged duplication risk), `clojure.string`, and
   rewrite-clj are used (R8).
 
 ## Testing approach
@@ -162,8 +164,12 @@ pattern) and exercise the acceptance criteria:
 - AC3: non-Clojure entry with `:lines`, no text/forms.
 - AC4: unparseable `.clj` alongside healthy files.
 - AC5: snapshot the parent temp area before/after a successful call
-  and after a forced failure (e.g. non-repository path) to assert no
-  stray directories.
+  and after a failure that occurs *after* at least one checkout has
+  been created — e.g. force the second `checkout-revision` to fail —
+  to assert no stray directories. A non-repository path is not an
+  adequate failure case for this: it fails during listing, before any
+  temp directory exists, so it cannot verify R3's cleanup-on-checkout-
+  failure requirement.
 - AC7: `pr-str` round-trip determinism across two calls; suite green
   under both `clj` and `bb`.
 

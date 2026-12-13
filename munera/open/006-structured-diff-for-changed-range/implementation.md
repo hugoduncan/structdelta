@@ -5,3 +5,13 @@
 - 2026-12-13: design review added 2 new design steps (AC5 failure-path
   cleanup test; run-git invocation wording contradiction). Requirements
   R1-R8 / AC1-AC7 otherwise all addressed; no scope issues.
+
+## Notes for implementation
+
+- 2026-12-13: both design-review follow-up items resolved in design.md:
+  - AC5 test now requires a failure *after* the first checkout (e.g.
+    force the second `checkout-revision` to fail); non-repository path
+    is explicitly inadequate since it fails pre-checkout.
+  - Git invocation settled as direct `babashka.process/shell`
+    (`run-git` is private; duplication risk noted, per D4). Design does
+    not adopt a hunk-header helper in `structdelta.git`.
