@@ -2,7 +2,7 @@
 
 ## Open
 
-(empty)
+- [ ] 006 - Structured diff for a revision range (`open/006-structured-diff-for-changed-range`)
 
 ## Closed
 
