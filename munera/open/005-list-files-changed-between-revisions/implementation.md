@@ -78,3 +78,5 @@
   collapsing facade error tests, the `X99` test, and memoizing fixtures —
   each keeps a distinct signal or the suite is fast. Gates green on both
   runtimes (80 tests, 198 assertions); fmt and lint clean.
+- Implementation review round 5 (facets: code, tests, docs): no
+  must-fix; added 4 follow-up steps to steps.md. Docs facet clean.

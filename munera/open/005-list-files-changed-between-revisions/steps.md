@@ -197,3 +197,27 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
       subprocesses per revision (tag, branch, rev-parse); negligible at
       current scale, but note it if a "compare many revisions" feature
       lands.
+
+## Review follow-ups (implementation review, 2026-12-12, round 5)
+
+- [ ] Code: `parse-name-status` rename-score validation uses
+      `^\d+$`, so an unbounded digit string (e.g. `R99999999999999999999`)
+      passes the regex but `(parse-long score)` throws on the JVM,
+      contradicting the "never throws" promise. Tighten the pattern to
+      git's real domain (e.g. `^\d1,3}$`, scores are 0–100) so overflow
+      becomes a normal unparsable-record error.
+- [ ] Code: `run-git`'s `(str/trim out)` undercuts the whitespace
+      preservation design for the last path — a changed file whose name
+      ends in a space is corrupted if it sorts last. Either run diff-tree
+      via an untrimmed variant of `run-git` for the `-z` path, or record
+      the limitation with a one-line comment in `changed-files` /
+      `parse-name-status`.
+- [ ] Tests: AC1 assertions compare sets, so duplicate records for one
+      file would pass all tests. Add an entry-count assertion (or assert
+      the result as an exact sorted vector) in
+      `changed-files-returns-expected-entries-succeeds`.
+- [ ] Tests (low priority): ~10 deftests repeat the same
+      `with-temp-dir` + `create-changed-files-fixture!` + call preamble;
+      consider a `with-changed-files-fixture` macro mirroring
+      `with-checkout-fixture`. Low value if no further changed-files
+      tests are expected.
