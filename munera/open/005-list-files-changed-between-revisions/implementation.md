@@ -193,3 +193,9 @@
   design.md R6 error list now includes the repo-path string guard.
   Suite green on both runtimes (88 tests / 222 assertions); fmt/lint
   clean.
+- Task-test review round 15 (facets: code, tests, docs): no must-fix;
+  tests and docs clean. Added 2 low-priority follow-up steps to
+  steps.md (duplicated non-string repo-path guard across
+  `resolve-revision`/`repo-or-error`; missing precondition note in the
+  `resolve-revision` docstring). Range c0b8f65..HEAD; suite green on
+  both runtimes.
