@@ -25,3 +25,6 @@
   task-decisions TD-01.
 - Quality gates green at slice close: `bb test`, `clj -M:test` (75
   tests, 0 failures), `bb fmt check`, `bb lint` all clean.
+- Implementation review (facets: code, tests, docs): no must-fix in
+  code; one must-fix test-hermeticity issue and 12 follow-up items added
+  to steps.md.
