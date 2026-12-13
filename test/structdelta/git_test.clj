@@ -626,13 +626,22 @@
             result (structdelta.git/changed-files repo sha1 sha2)
             ;; Derive the expected score from the -z diff-tree oracle;
             ;; no magic number.
-            oracle-record (first (name-status-records repo sha1 sha2))
+            oracle-records (vec (name-status-records repo sha1 sha2))
+            oracle-record  (first oracle-records)
             ;; Oracle records are "R<score><TAB>old<TAB>new".
-            expected-score (parse-long (subs oracle-record
-                                             1
-                                             (.indexOf oracle-record (str (char 9)))))]
+            expected-score (when oracle-record
+                             (parse-long (subs oracle-record
+                                               1
+                                               (.indexOf oracle-record
+                                                         (str (char 9))))))]
 
         (fx/assert-success result)
+        (is (= 1 (count oracle-records))
+            "expected exactly one rename record from the oracle")
+        ;; A 100 score would make the equality below vacuous as a
+        ;; guard against hardcoded scores.
+        (is (not= expected-score 100)
+            "fixture must produce a non-100 similarity score")
         (is (= [{:status     :renamed
                  :from       "orig.txt"
                  :to         "moved.txt"
