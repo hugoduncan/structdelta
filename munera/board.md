@@ -2,10 +2,11 @@
 
 ## Open
 
-- [ ] 005 - List files changed between two revisions (`open/005-list-files-changed-between-revisions`) — implemented (5f437c9); review pending
+(empty)
 
 ## Closed
 
+- [x] 005 - List files changed between two revisions (`closed/005-list-files-changed-between-revisions`)
 - [x] 004 - Migrate file and path usage to babashka.fs (`closed/004-migrate-file-usage-to-babashka-fs`)
 - [x] 003 - Shallow checkout of a repository revision (`closed/003-shallow-revision-checkout`)
 - [x] 002 - CLI end-to-end diff of two Clojure files (`closed/002-cli-end-to-end-diff`)
