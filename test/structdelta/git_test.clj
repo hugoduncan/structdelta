@@ -425,19 +425,42 @@
         (is (vector? (:files result))
             "empty :files is still a vector")))))
 
-(deftest changed-files-non-string-repo-path-gives-error-succeeds
+(deftest changed-files-non-string-repo-path-gives-error
   (testing "a non-string repo-path returns {:error ...}, never throws"
+    ;; Second non-string case pins the pr-str branch for non-nil input.
     (fx/assert-error-matching
      (structdelta.git/changed-files nil "abc" "def")
-     #"repo-path must be a string")))
+     #"repo-path must be a string, got: nil")
+    (fx/assert-error-matching
+     (structdelta.git/changed-files :foo "abc" "def")
+     #"repo-path must be a string, got: :foo")))
 
-(deftest resolve-revision-non-string-repo-path-gives-error-succeeds
+(deftest resolve-revision-non-string-repo-path-gives-error
   (testing "a non-string repo-path returns {:error ...}, never throws"
+    ;; Second non-string case pins the pr-str branch for non-nil input.
     (fx/assert-error-matching
      (structdelta.git/resolve-revision nil "abc")
-     #"repo-path must be a string")))
+     #"repo-path must be a string, got: nil")
+    (fx/assert-error-matching
+     (structdelta.git/resolve-revision :foo "abc")
+     #"repo-path must be a string, got: :foo")))
 
-(deftest parse-name-status-unknown-status-returns-error-succeeds
+(deftest checkout-revision-non-string-repo-path-gives-error
+  (testing "a non-string repo-path returns {:error ...}, never throws, and creates no directory"
+    ;; Pins guard ordering: the repo-path check runs before
+    ;; prepare-checkout-dir, so the checkout dir is never created.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [sha1]} (fx/create-simple-fixture! temp-dir)
+            checkout-dir   (str temp-dir "/checkout")
+            result         (structdelta.git/checkout-revision
+                            :foo sha1 checkout-dir)]
+
+        (fx/assert-error-matching
+         result #"repo-path must be a string, got: :foo")
+        (is (not (fs/exists? checkout-dir))
+            "the guard runs before prepare-checkout-dir creates the directory")))))
+
+(deftest parse-name-status-unknown-status-returns-error
   (testing "fabricated unknown status token returns {:error ...}, never throws"
     (let [nul (str (char 0))
           result (#'structdelta.git/parse-name-status
@@ -445,7 +468,7 @@
       (is (find result :error))
       (is (re-find #"unknown diff-tree status" (:error result))))))
 
-(deftest parse-name-status-two-letter-unknown-status-returns-error-succeeds
+(deftest parse-name-status-two-letter-unknown-status-returns-error
   (testing "a two-letter status with an unknown first letter still errors"
     (let [nul    (str (char 0))
           result (#'structdelta.git/parse-name-status
@@ -453,7 +476,7 @@
       (is (find result :error))
       (is (re-find #"unknown diff-tree status" (:error result))))))
 
-(deftest parse-name-status-malformed-rename-returns-error-succeeds
+(deftest parse-name-status-malformed-rename-returns-error
   (testing "fabricated malformed rename record returns {:error ...}, never throws"
     (let [nul    (str (char 0))
           result (#'structdelta.git/parse-name-status
@@ -504,7 +527,7 @@
         (is (= (:files by-sha) (:files by-branch))
             "branch inputs resolve to the same result as the SHAs")))))
 
-(deftest changed-files-abbreviated-sha-gives-error-succeeds
+(deftest changed-files-abbreviated-sha-gives-error
   (testing "AC2: abbreviated SHA gives the inherited rejection error"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
@@ -514,7 +537,7 @@
         (fx/assert-error-matching result
                                   #"abbreviated commit SHAs are not accepted")))))
 
-(deftest changed-files-non-repo-path-gives-error-succeeds
+(deftest changed-files-non-repo-path-gives-error
   (testing "AC3: non-repo directory path returns {:error ...}, not a throw"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [non-repo (str temp-dir "/not-a-repo")
@@ -523,7 +546,7 @@
 
         (fx/assert-error-matching result #"not a git repository")))))
 
-(deftest changed-files-unknown-revision-gives-error-succeeds
+(deftest changed-files-unknown-revision-gives-error
   (testing "AC3: unknown revision strings return {:error ...}, not a throw"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)]
@@ -574,7 +597,7 @@
                (set (map (fn [e] [(:status e) (:path e)])
                          (:files result)))))))))
 
-(deftest parse-name-status-empty-status-token-returns-error-succeeds
+(deftest parse-name-status-empty-status-token-returns-error
   (testing "two consecutive NULs give an error, never a throw"
     (let [nul    (str (char 0))
           result (#'structdelta.git/parse-name-status
@@ -582,7 +605,7 @@
       (is (find result :error))
       (is (re-find #"empty status token" (:error result))))))
 
-(deftest changed-files-tree-named-tag-gives-error-succeeds
+(deftest changed-files-tree-named-tag-gives-error
   (testing "a valid revision that names a tree object is rejected, not resolved"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)
@@ -594,7 +617,7 @@
         ;; non-commit object; without it, dropping the peel would pass.
         (fx/assert-error-matching result #"revision not found")))))
 
-(deftest resolve-revision-non-string-revision-gives-error-succeeds
+(deftest resolve-revision-non-string-revision-gives-error
   (testing "a non-string revision returns {:error ...}, never throws"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo]} (fx/create-changed-files-fixture! temp-dir)
@@ -615,7 +638,7 @@
         (is (= [{:status :modified :path "bin.dat"}]
                (:files result)))))))
 
-(deftest parse-name-status-non-rename-junk-suffix-returns-error-succeeds
+(deftest parse-name-status-non-rename-junk-suffix-returns-error
   (testing "junk after a non-rename status letter errors, plain statuses parse"
     (let [nul     (str (char 0))
           junk    (#'structdelta.git/parse-name-status
