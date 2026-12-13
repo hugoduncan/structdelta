@@ -28,13 +28,22 @@
   [dir & args]
   (let [{:keys [exit out err]}
         (apply process/shell
+               ;; Suite precondition: :env is merged over the full
+               ;; host environment before spawn, so an inherited
+               ;; GIT_DIR reaches git (verified on both runtimes,
+               ;; babashka.process 0.6.26); nil values are not a way
+               ;; to remove it (git rejects GIT_DIR=""). Empirically
+               ;; git's discovery still honours --dir on every case
+               ;; tried; a hostile inherited value is out of scope.
                {:dir dir :out :string :err :string :continue true
                 :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
                "git" args)]
     {:exit exit :out out :err err}))
 
 (defn run-git!
-  "Run git command in dir. Throws on non-zero exit."
+  "Run git command in dir. Throws on non-zero exit. Shares the
+  suite precondition documented in run-git-result: an inherited
+  GIT_DIR reaches git and cannot be removed via a nil :env value."
   [dir & args]
   (let [{:keys [exit out err]}
         (apply process/shell

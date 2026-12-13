@@ -23,8 +23,14 @@
                  ;; babashka.process turns a nil :env value into an empty
                  ;; string, and git rejects GIT_DIR="" ("not a git
                  ;; repository: ''"), so inherited GIT_DIR cannot be
-                 ;; neutralized this way. A hostile inherited value is
-                 ;; out of scope; queries run in the target repo's own
+                 ;; neutralized this way. Verified on both runtimes
+                 ;; (JVM clj and bb, babashka.process 0.6.26): a
+                 ;; :env map is merged over the full host environment
+                 ;; before spawn, so an inherited GIT_DIR reaches git;
+                 ;; empirically git's discovery still honours --dir in
+                 ;; practice on every case tried (rev-parse,
+                 ;; show-ref). A hostile inherited value is out of
+                 ;; scope; queries run in the target repo's own
                  ;; environment.
                  {:dir dir :out :string :err :string :continue true
                   :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}

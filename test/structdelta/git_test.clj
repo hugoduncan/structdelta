@@ -96,6 +96,25 @@
         (fx/assert-success result)
         (is (= refs-before (fx/run-git! repo "show-ref")))))))
 
+(deftest utf-8-native-encoding-precondition-succeeds
+  (testing "the native argument encoding can represent the wörld.txt fixture name"
+    ;; Precondition check for create-changed-files-fixture!, which
+    ;; passes the non-ASCII "wörld.txt" as a git command-line
+    ;; argument: its bytes are encoded with the platform native
+    ;; charset (JVM: sun.jnu.encoding), not the explicit UTF-8 writer
+    ;; charset in write-file!. Failing here names the environment
+    ;; cause distinctly from a fixture behaviour failure.
+    ;; Note: Charset.canEncode is not callable from babashka (sci
+    ;; cannot resolve the single-arg overload); String.getBytes with
+    ;; an explicit charset round-trips on both runtimes and yields
+    ;; '?' for unencodable characters, which the equality catches.
+    (let [charset (java.nio.charset.Charset/defaultCharset)
+          encoded (.getBytes "ö" charset)]
+      (is (= "ö" (String. encoded charset))
+          (str "precondition: default charset must encode the non-ASCII"
+               " fixture name 'wörld.txt'; Charset.defaultCharset()="
+               charset)))))
+
 (deftest non-repo-path-gives-error
   (testing "non-repo path gives clear error"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
@@ -116,7 +135,11 @@
             result         (structdelta.git/checkout-revision
                             repo sha-zero checkout-dir)]
 
-        (fx/assert-error-matching result #"revision not found")))))
+        (fx/assert-error-matching result #"revision not found")
+        ;; Pins guard ordering: resolution must fail before
+        ;; prepare-checkout-dir runs, so no directory is created.
+        (is (not (fs/exists? checkout-dir))
+            "no side effect: revision-resolution error ran before directory creation")))))
 
 (deftest non-empty-checkout-dir-gives-error
   (testing "non-empty checkout directory gives clear error"
@@ -424,7 +447,7 @@
             "empty :files is still a vector")))))
 
 (deftest changed-files-non-string-repo-path-gives-error
-  (testing "a non-string repo-path returns {:error ...}, never throws"
+  (testing "changed-files: a non-string repo-path returns {:error ...}, never throws"
     ;; Second non-string case pins the pr-str branch for non-nil input.
     (fx/assert-error-matching
      (structdelta.git/changed-files nil "abc" "def")
@@ -434,7 +457,7 @@
      #"repo-path must be a string, got: :foo")))
 
 (deftest resolve-revision-non-string-repo-path-gives-error
-  (testing "a non-string repo-path returns {:error ...}, never throws"
+  (testing "resolve-revision: a non-string repo-path returns {:error ...}, never throws"
     ;; Second non-string case pins the pr-str branch for non-nil input.
     (fx/assert-error-matching
      (structdelta.git/resolve-revision nil "abc")
@@ -444,7 +467,7 @@
      #"repo-path must be a string, got: :foo")))
 
 (deftest checkout-revision-non-string-repo-path-gives-error
-  (testing "a non-string repo-path returns {:error ...}, never throws, and creates no directory"
+  (testing "checkout-revision: a non-string repo-path returns {:error ...}, never throws, and creates no directory"
     ;; Pins guard ordering: the repo-path check runs before
     ;; prepare-checkout-dir, so the checkout dir is never created.
     ;; The fixture is deliberate: it supplies a real sha1 so the test
@@ -472,21 +495,21 @@
         (is (not (fs/exists? checkout-dir))
             "no side effect: checkout-dir type guard ran before directory creation")))))
 
-(deftest parse-name-status-unknown-status-returns-error
+(deftest parse-name-status-unknown-status-gives-error
   (testing "fabricated unknown status token returns {:error ...}, never throws"
     (let [nul (str (char 0))]
       (fx/assert-error-matching
        (#'structdelta.git/parse-name-status (str "U" nul "some/path.txt" nul))
        #"unknown diff-tree status"))))
 
-(deftest parse-name-status-two-letter-unknown-status-returns-error
+(deftest parse-name-status-two-letter-unknown-status-gives-error
   (testing "a two-letter status with an unknown first letter still errors"
     (let [nul (str (char 0))]
       (fx/assert-error-matching
        (#'structdelta.git/parse-name-status (str "X99" nul "some/path.txt" nul))
        #"unknown diff-tree status"))))
 
-(deftest parse-name-status-malformed-rename-returns-error
+(deftest parse-name-status-malformed-rename-gives-error
   (testing "fabricated malformed rename record returns {:error ...}, never throws"
     (let [nul (str (char 0))]
       (fx/assert-error-matching
@@ -605,7 +628,7 @@
              (set (map (fn [e] [(:status e) (:path e)])
                        (:files result))))))))
 
-(deftest parse-name-status-empty-status-token-returns-error
+(deftest parse-name-status-empty-status-token-gives-error
   (testing "two consecutive NULs give an error, never a throw"
     (let [nul (str (char 0))]
       (fx/assert-error-matching
@@ -626,16 +649,17 @@
 
 (deftest resolve-revision-non-string-revision-gives-error
   (testing "a non-string revision returns {:error ...}, never throws"
-    ;; A plain temp-dir path suffices: the guard fires before any
-    ;; filesystem or git IO, so no fixture is needed. This also pins
+    ;; No temp dir or fixture: the revision guard fires before any
+    ;; filesystem or git IO, so repo-path is never touched. A plain
+    ;; placeholder string stands in for it. This also pins
     ;; "guard precedes all IO".
-    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+    (let [repo-path "/no/such/path"]
       ;; Second case pins the printed value for non-nil input.
       (fx/assert-error-matching
-       (structdelta.git/resolve-revision (str temp-dir) nil)
+       (structdelta.git/resolve-revision repo-path nil)
        #"revision must be a string, got: nil")
       (fx/assert-error-matching
-       (structdelta.git/resolve-revision (str temp-dir) :foo)
+       (structdelta.git/resolve-revision repo-path :foo)
        #"revision must be a string, got: :foo"))))
 
 (deftest changed-files-binary-file-modified-succeeds
@@ -651,7 +675,7 @@
         (is (= [{:status :modified :path "bin.dat"}]
                (:files result)))))))
 
-(deftest parse-name-status-non-rename-junk-suffix-returns-error
+(deftest parse-name-status-non-rename-junk-suffix-gives-error
   (testing "junk after a non-rename status letter errors, never throws"
     (let [nul (str (char 0))]
       (fx/assert-error-matching
