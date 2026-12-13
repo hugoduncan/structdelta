@@ -57,8 +57,12 @@ task 001). This is the step that turns "which files changed" into
   removed; renamed Clojure files use their from/to paths.
 - R5. For each changed non-Clojure file, the entry reports line
   ranges for the changed regions only. No line text and no parsed
-  forms appear in such entries. The exact shape of a line-range
-  report (per-side ranges, or range pairs) is a design decision.
+  forms appear in such entries. The line ranges are provided by git
+  (e.g. hunk headers from `git diff -U0`, or counts via `--numstat`),
+  not computed by this implementation; so the implementation never
+  decodes file content for these files, and encoding/binary handling
+  stays git's concern. The exact shape of a line-range report
+  (per-side ranges, or range pairs) is a design decision.
 - R6. Expected errors never throw. On failure the function returns an
   `{:error msg}` map matching the existing convention. A parse error
   or per-file failure must not abort the whole range; it is recorded
@@ -123,10 +127,10 @@ Inherent:
 - Four change statuses meeting three input types (Clojure-with-two-
   sides, Clojure-one-side, non-Clojure) produce a per-entry shape
   matrix that must stay simple.
-- Line-range computation for arbitrary file content, including files
-  without trailing newlines and encodings git treats as text but
-  readers may not (encoding/binary detection is out of scope; state
-  the chosen behaviour).
+- Line ranges come from git's own diff machinery, so encoding and
+  binary-content handling are git's concern; the residual risk is
+  only parsing git's output reliably (e.g. paths with spaces, rename
+  pairings).
 - Checkout lifecycle: two temporary directories per call, cleanup on
   all return paths.
 
