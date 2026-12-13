@@ -204,7 +204,7 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
       `^\d+$`, so an unbounded digit string (e.g. `R99999999999999999999`)
       passes the regex but `(parse-long score)` throws on the JVM,
       contradicting the "never throws" promise. Tighten the pattern to
-      git's real domain (e.g. `^\d1,3}$`, scores are 0–100) so overflow
+      git's real domain (e.g. `^\d{1,3}$`, scores are 0–100) so overflow
       becomes a normal unparsable-record error.
 - [x] Code: `run-git`'s `(str/trim out)` undercuts the whitespace
       preservation design for the last path — a changed file whose name
@@ -218,3 +218,23 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
 - [x] Tests (low priority): ~10 deftests repeat the same preamble;
       not done: no further changed-files tests are expected, so the
       macro adds indirection without reducing future duplication.
+
+## Review follow-ups (implementation review, 2026-12-12, round 6)
+
+- [x] Task artifacts: TD-06 said the pattern was "widened" to
+      `^[0-9]{1,3}$`; it was actually narrowed. Reworded to "Changed
+      from … narrowed" so Systura extraction is not misled.
+- [x] Task artifacts: TD-06 ended with "Superseded in round-5
+      follow-up", implying the stated decision was superseded; nothing
+      is. Removed the misleading word; noted the entry was amended in
+      place.
+- [x] Steps.md hygiene: round-5 item quoted the score pattern with a
+      missing brace; fixed to the correct 3-digit regex in place.
+- [ ] Tests (low priority): add a near-boundary score-width pair
+      (`R100` valid vs `R1000` invalid) to pin the 3-digit bound from
+      the success side. Not done: current failure-mode coverage is
+      adequate; optional if further parser tests are added.
+- [x] Code (observation): the comment "The pattern is anchored with
+      `$`" misattributes anchoring — `re-matches` anchors fully; the
+      `$` is redundant. Comment placement also sits above the whole
+      `cond` rather than the rename branch. Cosmetic; not worth churn.

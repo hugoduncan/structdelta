@@ -86,3 +86,8 @@
   whitespace-ending last paths; added exact entry-count assertion and
   a huge-score parser test; skipped fixture macro (low value); synced
   TD-06 with the new pattern. bb/clojure tests, fmt, lint green.
+- Implementation review round 6 (facets: code, tests, docs): code and
+  tests clean; docs found 2 must-fix TD-06 wording issues ("widened"
+  vs narrowed; misleading "Superseded"), fixed in place. Added 5
+  follow-up steps to steps.md (4 closed during the round; one
+  optional score-width test left unchecked for future work).

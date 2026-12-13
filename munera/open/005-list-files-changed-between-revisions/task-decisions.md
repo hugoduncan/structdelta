@@ -32,6 +32,6 @@ not yet project-wide).
   token-count))` with a named local (`two-after?`) to make the intent
   readable; score is validated against `^[0-9]{1,3}$` before
   `parse-long`, so a bare `R` status errors instead of yielding
-  `{:similarity nil}`. Superseded in round-5 follow-up: the pattern
-  was widened from `^\d+$` (unbounded digits could overflow
-  `parse-long`) to git's real score domain, 0–100.
+  `{:similarity nil}`. Changed from `^\d+$` in round-5 follow-up:
+  unbounded digits could overflow `parse-long`, so the pattern was
+  narrowed to git's real score domain, 0–100.
