@@ -2,7 +2,14 @@
   "Shared git fixture helpers for tests in this project."
   (:require [babashka.fs :as fs]
             [babashka.process :as process]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [clojure.test :refer [is]]))
+
+(defn assert-success
+  "Assert result has no :error. Includes the error value on failure."
+  [result]
+  (let [e (:error result)]
+    (is (nil? e) (str "expected success but got error: " e))))
 
 (defn run-git!
   "Run git command in dir. Throws on non-zero exit."

@@ -15,12 +15,6 @@
                  :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
                 "git" args)))
 
-(defn- assert-success
-  "Assert result has no :error. Includes the error value on failure."
-  [result]
-  (let [e (:error result)]
-    (is (nil? e) (str "expected success but got error: " e))))
-
 (defn- assert-error-matching
   "Assert result contains :error and error message matches pattern."
   [result pattern]
@@ -77,27 +71,27 @@
 (deftest checkout-first-commit-matches-content-succeeds
   (testing "file content matches the checked-out commit"
     (with-checkout-fixture
-      (assert-success result)
+      (fx/assert-success result)
       (is (= "version 1\n"
              (slurp (str checkout-dir "/file.txt")))))))
 
 (deftest checkout-is-shallow-succeeds
   (testing "checkout has exactly one commit in history"
     (with-checkout-fixture
-      (assert-success result)
+      (fx/assert-success result)
       (is (= 1 (Integer/parseInt
                 (fx/run-git! checkout-dir "rev-list" "--count" "HEAD")))))))
 
 (deftest return-map-path-equals-input-directory-succeeds
   (testing ":path in return map equals the input directory"
     (with-checkout-fixture
-      (assert-success result)
+      (fx/assert-success result)
       (is (= checkout-dir (:path result))))))
 
 (deftest return-map-path-is-valid-git-repo-succeeds
   (testing ":path in return map is a valid git repository"
     (with-checkout-fixture
-      (assert-success result)
+      (fx/assert-success result)
       (let [git-dir
             (fx/run-git! checkout-dir "rev-parse" "--git-dir")]
         (is (not (str/blank? git-dir)))))))
@@ -112,7 +106,7 @@
             result              (structdelta.git/checkout-revision
                                  repo "v1.0" checkout-dir)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (is (= sha1 (:sha result)))))))
 
 (deftest branch-resolves-to-same-sha-succeeds
@@ -124,13 +118,13 @@
             result              (structdelta.git/checkout-revision
                                  repo "release-v1" checkout-dir)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (is (= sha1 (:sha result)))))))
 
 (deftest source-repo-working-tree-clean-after-checkout-succeeds
   (testing "source repo working tree is clean after call"
     (with-checkout-fixture
-      (assert-success result)
+      (fx/assert-success result)
       (is (= "" (fx/run-git! repo "status" "--porcelain"))))))
 
 (deftest source-repo-refs-unchanged-after-checkout-succeeds
@@ -142,7 +136,7 @@
             result              (structdelta.git/checkout-revision
                                  repo sha1 checkout-dir)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (is (= refs-before (fx/run-git! repo "show-ref")))))))
 
 (deftest non-repo-path-gives-error
@@ -222,7 +216,7 @@
             result              (structdelta.git/checkout-revision
                                  repo sha1 checkout-dir)]
 
-        (assert-success result)))))
+        (fx/assert-success result)))))
 
 (deftest non-existent-repo-path-gives-error
   (testing "non-existent repo path gives clear error, not exception"
@@ -266,7 +260,7 @@
             result                    (structdelta.git/checkout-revision
                                        repo "shared-name" checkout-dir)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (is (= sha1 (:sha result)))))))
 
 (deftest empty-existing-checkout-dir-succeeds
@@ -278,7 +272,7 @@
             result              (structdelta.git/checkout-revision
                                  repo sha1 checkout-dir)]
 
-        (assert-success result)))))
+        (fx/assert-success result)))))
 
 (deftest checkout-second-commit-matches-content-succeeds
   (testing "checkout works for arbitrary commits, not just the first"
@@ -288,7 +282,7 @@
             result              (structdelta.git/checkout-revision
                                  repo sha2 checkout-dir)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (is (= "version 2\n"
                (slurp (str checkout-dir "/file.txt"))))))))
 
@@ -301,7 +295,7 @@
             result              (structdelta.git/checkout-revision
                                  repo "abcdef1" checkout-dir)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (is (= sha1 (:sha result)))))))
 
 (deftest checkout-dir-exists-as-file-gives-error
@@ -320,7 +314,7 @@
 (deftest detached-head-on-success-succeeds
   (testing "checkout has detached HEAD on success"
     (with-checkout-fixture
-      (assert-success result)
+      (fx/assert-success result)
       ;; symbolic-ref fails when HEAD is detached
       (is (not= 0
                 (git-exit-code! checkout-dir "symbolic-ref" "HEAD"))))))
@@ -345,19 +339,19 @@
             result              (structdelta.git/checkout-revision
                                  repo sha1 checkout-dir)]
 
-        (assert-success result)))))
+        (fx/assert-success result)))))
 
 (deftest head-equals-returned-sha-succeeds
   (testing "checkout HEAD equals the returned :sha"
     (with-checkout-fixture
-      (assert-success result)
+      (fx/assert-success result)
       (is (= (:sha result)
              (fx/run-git! checkout-dir "rev-parse" "HEAD"))))))
 
 (deftest checkout-has-no-remotes-succeeds
   (testing "init+fetch approach leaves no remote configuration"
     (with-checkout-fixture
-      (assert-success result)
+      (fx/assert-success result)
       (is (str/blank? (fx/run-git! checkout-dir "remote"))))))
 
 (deftest sibling-directory-with-shared-prefix-succeeds
@@ -368,22 +362,19 @@
             result              (structdelta.git/checkout-revision
                                  repo sha1 checkout-dir)]
 
-        (assert-success result)))))
+        (fx/assert-success result)))))
 
 (defn- name-status-records
   "Run git diff-tree -r --name-status -M -z in dir and return a set of
   normalised records, for cross-checking changed-files output. Uses
   the same plumbing call as production, so non-ASCII paths are raw."
   [dir sha-a sha-b]
-  (let [out (fx/run-git! dir "diff-tree" "-r" "--name-status" "-M" "-z"
-                         sha-a sha-b)
-        nul (str (char 0))
-        tokens (remove str/blank? (loop [sq   out
-                                         acc  []]
-                                    (let [idx (.indexOf sq nul)]
-                                      (if (neg? idx)
-                                        (conj acc sq)
-                                        (recur (subs sq (inc idx)) (conj acc (subs sq 0 idx)))))))]
+  (let [out    (fx/run-git! dir "diff-tree" "-r" "--name-status" "-M" "-z"
+                            sha-a sha-b)
+        tokens (str/split out (re-pattern (str (char 0))))
+        ;; -z output ends with a NUL; strip only the trailing empty
+        ;; token so whitespace-only filenames survive.
+        tokens (if (= "" (peek tokens)) (pop tokens) tokens)]
     (loop [ts   (vec tokens)
            acc  #{}]
       (if (empty? ts)
@@ -403,7 +394,7 @@
             result                    (structdelta.git/changed-files
                                        repo sha1 sha2)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (is (= #{[:added "notes.md"]
                  [:deleted "added.txt"]
                  [:deleted "gone.txt"]
@@ -430,7 +421,7 @@
             result                    (structdelta.git/changed-files
                                        repo sha1 sha2)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (let [path-entries (set (map :path (:files result)))]
           (testing "non-Clojure files are present"
             (is (path-entries "notes.md")
@@ -447,7 +438,7 @@
             result                    (structdelta.git/changed-files
                                        repo sha1 sha2)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (is (= (name-status-records repo sha1 sha2)
                (set (map (fn [e]
                            (case (:status e)
@@ -465,7 +456,7 @@
             result               (structdelta.git/changed-files
                                   repo sha1 sha1)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (is (= {:files []} result))))))
 
 (deftest parse-name-status-unknown-status-returns-error-succeeds
@@ -473,6 +464,14 @@
     (let [nul (str (char 0))
           result (#'structdelta.git/parse-name-status
                   (str "U" nul "some/path.txt" nul))]
+      (is (find result :error))
+      (is (re-find #"unknown diff-tree status" (:error result))))))
+
+(deftest parse-name-status-two-letter-unknown-status-returns-error-succeeds
+  (testing "a two-letter status with an unknown first letter still errors"
+    (let [nul    (str (char 0))
+          result (#'structdelta.git/parse-name-status
+                  (str "X99" nul "some/path.txt" nul))]
       (is (find result :error))
       (is (re-find #"unknown diff-tree status" (:error result))))))
 
@@ -493,8 +492,8 @@
             by-tag                    (structdelta.git/changed-files
                                        repo "v1.0" sha2)]
 
-        (assert-success by-sha)
-        (assert-success by-tag)
+        (fx/assert-success by-sha)
+        (fx/assert-success by-tag)
         (is (= (:files by-sha) (:files by-tag))
             "tag input resolves to the same result as the SHA")))))
 
@@ -509,8 +508,8 @@
             by-branch                 (structdelta.git/changed-files
                                        repo "v1.0" "later-branch")]
 
-        (assert-success by-sha)
-        (assert-success by-branch)
+        (fx/assert-success by-sha)
+        (fx/assert-success by-branch)
         (is (= (:files by-sha) (:files by-branch))
             "branch inputs resolve to the same result as the SHAs")))))
 
@@ -560,7 +559,7 @@
             result                    (structdelta.git/changed-files
                                        repo sha1 sha2)]
 
-        (assert-success result)
+        (fx/assert-success result)
         ;; Entry key is :from for renames, :path otherwise.
         (is (= (sort-by #(or (:from %) (:path %)) (:files result))
                (:files result)))))))

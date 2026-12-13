@@ -169,16 +169,10 @@
   never throws."
   [out]
   (let [nul         (str (char 0))
-        tokens      (loop [s   out
-                           acc []]
-                      (let [idx (.indexOf s nul)]
-                        (if (neg? idx)
-                          (conj acc s)
-                          (recur (subs s (inc idx))
-                                 (conj acc (subs s 0 idx))))))
+        tokens      (str/split out (re-pattern nul))
         ;; -z output ends with a NUL, so the last token is empty;
         ;; strip only that one so whitespace-padded filenames survive.
-        tokens      (if (str/blank? (peek tokens))
+        tokens      (if (= "" (peek tokens))
                       (pop tokens)
                       tokens)
         token-count (count tokens)]
@@ -191,13 +185,8 @@
         (let [status   (nth tokens i)
               kind     (status-kinds (subs status 0 1))]
           (cond
-            (contains? #{:added :modified :deleted} kind)
-            (if (< (inc i) token-count)
-              (recur (+ i 2)
-                     (conj acc {:status kind
-                                :path   (nth tokens (inc i))}))
-              {:error (str "unparsable diff-tree output: missing path"
-                           " after " status)})
+            (nil? kind)
+            {:error (str "unknown diff-tree status: " status)}
 
             (= kind :renamed)
             (let [score     (subs status 1)
@@ -212,7 +201,12 @@
                              " rename record " status)}))
 
             :else
-            {:error (str "unknown diff-tree status: " status)}))))))
+            (if (< (inc i) token-count)
+              (recur (+ i 2)
+                     (conj acc {:status kind
+                                :path   (nth tokens (inc i))}))
+              {:error (str "unparsable diff-tree output: missing path"
+                           " after " status)})))))))
 
 (defn changed-files
   "List files whose trees differ between revision-a and revision-b in
@@ -232,7 +226,10 @@
 
   repo-path   - path to a local git repository directory
   revision-a  - base revision: full SHA, tag name, or branch name
-  revision-b  - target revision, same syntax as revision-a"
+  revision-b  - target revision, same syntax as revision-a
+
+  Status letters outside the closed vocabulary in `status-kinds` (e.g.
+  `T`, type change) are reported as an unknown-status error."
   [repo-path revision-a revision-b]
   (if-let [repo-error (repo-or-error repo-path)]
     repo-error

@@ -7,7 +7,8 @@ not yet project-wide).
   private query the plan sketched. Tests call it directly and the
   facade is one line; keeping it public avoids `#'` indirection in
   every test. Only `resolve-revision` promotion was pre-agreed (design
-  D2); this widens the surface deliberately.
+  "Concepts and ownership" item 1); this widens the surface
+  deliberately.
 - TD-02. Parser name is `parse-name-status` (no bang): pure function,
   no effects, so the design's `parse-name-status!` sketch was renamed.
 - TD-03. Fixture builder placement: duplicated minimal helpers in

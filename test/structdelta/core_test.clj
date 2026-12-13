@@ -4,13 +4,8 @@
    [clojure.edn :as edn]
    [clojure.test :refer [deftest is testing]]
    [structdelta.core]
+   [structdelta.git]
    [structdelta.git-fixtures :as fx]))
-
-(defn- assert-success
-  "Assert result has no :error. Includes the error value on failure."
-  [result]
-  (let [e (:error result)]
-    (is (nil? e) (str "expected success but got error: " e))))
 
 (deftest top-level-forms-extraction
   (testing "empty string yields no forms"
@@ -234,27 +229,18 @@
       (is (= 1 (count (:added r))))
       (is (= 1 (count (:removed r)))))))
 
-(deftest changed-files-between-success-shape
-  (testing "AC1: facade returns added/modified/deleted entries and renames"
+(deftest changed-files-between-delegates-to-git-query
+  (testing "facade result equals the git-level result and carries entries"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
-            result                    (structdelta.core/changed-files-between
+            via-facade                (structdelta.core/changed-files-between
+                                       repo sha1 sha2)
+            via-git                   (structdelta.git/changed-files
                                        repo sha1 sha2)]
 
-        (assert-success result)
-        (is (= #{[:added "notes.md"]
-                 [:deleted "added.txt"]
-                 [:deleted "gone.txt"]
-                 [:modified "change.txt"]}
-               (set (map (fn [e] [(:status e) (:path e)])
-                         (filter #(not= :renamed (:status %))
-                                 (:files result))))))
-        (is (= #{[:renamed "keep.txt" "kept/file.txt" 100]
-                 [:renamed "my file.txt" "wörld.txt" 100]}
-               (set (map (fn [e] [(:status e) (:from e) (:to e)
-                                  (:similarity e)])
-                         (filter #(= :renamed (:status %))
-                                 (:files result))))))))))
+        (fx/assert-success via-facade)
+        (is (= via-git via-facade))
+        (is (seq (:files via-facade)))))))
 
 (deftest changed-files-between-round-trips-edn
   (testing "AC4: success value survives pr-str/read-string unchanged"
@@ -263,7 +249,7 @@
             result                    (structdelta.core/changed-files-between
                                        repo sha1 sha2)]
 
-        (assert-success result)
+        (fx/assert-success result)
         (is (= result (edn/read-string (pr-str result))))))))
 
 (deftest changed-files-between-tag-resolves
@@ -275,8 +261,8 @@
             by-tag                    (structdelta.core/changed-files-between
                                        repo "v1.0" sha2)]
 
-        (assert-success by-sha)
-        (assert-success by-tag)
+        (fx/assert-success by-sha)
+        (fx/assert-success by-tag)
         (is (= (:files by-sha) (:files by-tag)))))))
 
 (deftest changed-files-between-abbreviated-sha-gives-error

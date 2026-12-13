@@ -2,7 +2,7 @@
 
 ## Open
 
-- [ ] 005 - List files changed between two revisions (`open/005-list-files-changed-between-revisions`) — requirements + design + plan done; implementation not started
+- [ ] 005 - List files changed between two revisions (`open/005-list-files-changed-between-revisions`) — implemented (5f437c9); review pending
 
 ## Closed
 

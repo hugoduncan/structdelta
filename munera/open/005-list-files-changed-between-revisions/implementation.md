@@ -38,3 +38,12 @@
   0 failures), `bb fmt check`, `bb lint` all clean.
 - Implementation review round 2 (facets: code, tests, docs): no
   must-fix issues; added 11 nice-to-have follow-up steps to steps.md.
+- Addressed all 11 round-2 follow-up steps: `T` failure mode documented in
+  `changed-files` docstring; NUL splitting via `str/split` + trailing-token
+  strip; unknown status handled by explicit `(nil? kind)` guard (the suggested
+  `(not= kind :renamed)` predicate silently swallowed unknowns);
+  `assert-success` moved to `structdelta.git-fixtures`; facade test now asserts
+  delegation equality with the git-level result; two-letter unknown-status
+  (`X99`) parser test added; TD-01 citation and plan.md note fixed;
+  `docs/requirements.md` trailing newline added. Gates green on both runtimes
+  (78 tests, 0 failures); fmt and lint clean.
