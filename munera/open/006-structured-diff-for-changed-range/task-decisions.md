@@ -168,3 +168,46 @@ justification. Suitable for later Systura promotion under "decision".
   R7's "EDN-serialisable" claim.
 - Decision: round-trip via `edn/read-string`, matching the existing
   convention in core_test.clj.
+
+## D15 — Literal pathspec for line ranges (review follow-up)
+
+- Context: review found `changed-lines-result` passes the entry path
+  as a raw pathspec, so git interprets glob metacharacters (`*`, `?`)
+  and `:`-prefixed magic syntax. A name like `star.txt` would pull
+  other files' hunks into one entry; `:weird.txt` would be parsed as
+  magic and match nothing (verified empirically both ways).
+- Decision: pass the pathspec as `":(literal)" + path`. Error messages
+  still quote the original path. Regression tests cover a wildcard-
+  containing name (`star.txt`) and a `:`-prefixed name (`colon.txt`).
+- Justification: `:(literal)` disables all magic for that pathspec;
+  it is plain text to git otherwise, so no behaviour changes for
+  ordinary names.
+
+## D16 — Mode-only changes report empty line ranges (review follow-up)
+
+- Context: review noted a pure mode change (chmod, no content change)
+  hit the no-hunk-header guard and reported `{:error ...}`, conflating
+  it with binary changes; either behaviour was acceptable but needed a
+  recorded decision.
+- Decision: report `{:lines []}` for a hunk-less diff whose output is
+  a mode-change record (`old mode <digits>` line). Binary and other
+  hunk-less outputs keep the D10 error. Mode change plus content
+  changes still parses hunks normally (mode lines simply carry no
+  hunks of their own). Pinned by `create-mode-change-fixture!` test.
+- Justification: a mode change alters no lines, so "no ranges" is the
+  truthful report; reserving `{:error ...}` for output that genuinely
+  cannot yield ranges keeps D10's contract unambiguous.
+
+## D17 — Temp-dir creation inside the try (review follow-up)
+
+- Context: review found both `fs/create-temp-dir` calls outside the
+  `try`, so a throw from the second leaked the first directory and
+  violated the R3 cleanup guarantee.
+- Decision: create both dirs inside the try, tracking each path in a
+  volatile that starts nil; `finally` deletes only paths that exist.
+  An IO failure during creation propagates (unexpected failures are
+  outside R6's expected-failure scope); the guarantee tested is that
+  no checkout directory leaks — pinned by a redef test that forces the
+  second creation to throw (same D13 isolation technique).
+- Justification: minimal change; cleanup now covers every path where
+  at least one directory exists.

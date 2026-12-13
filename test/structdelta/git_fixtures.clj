@@ -248,6 +248,43 @@
     (run-git! dir "update-ref" (str "refs/tags/" tag-name) tree-sha)
     tag-name))
 
+(defn create-tricky-names-fixture!
+  "Create a git repo in dir with two commits that modify non-Clojure
+  files whose names exercise git pathspec magic: star*.txt (contains
+  glob metacharacters) and :colon.txt (starts with ':'). Both change
+  on line 2. Returns {:repo path :sha1 s :sha2 sha2}."
+  [dir]
+  (let [repo-dir (init-repo! (str dir "/repo"))]
+    (write-file! repo-dir "star*.txt" "l1\nl2\n")
+    (write-file! repo-dir ":colon.txt" "l1\nl2\n")
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+      (write-file! repo-dir "star*.txt" "l1\nL2-changed\n")
+      (write-file! repo-dir ":colon.txt" "l1\nL2-changed\n")
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
+(defn create-mode-change-fixture!
+  "Create a git repo in dir with two commits that change only the file
+  mode of notes.md (0644 -> 0755, no content change). The mode is
+  staged via update-index --chmod=+x so the fixture does not depend on
+  working-tree permission support. Returns {:repo path :sha1 s
+  :sha2 sha2}."
+  [dir]
+  (let [repo-dir (init-repo! (str dir "/repo"))]
+    (write-file! repo-dir "notes.md" "l1\n")
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+      ;; Mode-only change: no content edit, only the executable bit.
+      (run-git! repo-dir "update-index" "--chmod=+x" "notes.md")
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
 (defn create-status-matrix-fixture!
   "Create a git repo in dir whose second commit contains one entry of
   every status matrix case used by the acceptance tests: an edited

@@ -199,22 +199,29 @@
   [entry]
   (contains? clojure-extensions (fs/extension (entry-new-path entry))))
 
+(def ^:private mode-only-re
+  #"(?m)^old mode \d+$")
+
 (defn- changed-lines-result
   "Run git diff -U0 in repo-path for one path and parse the hunk
   headers. Returns {:lines [...]} with
   {:old-start :old-count :new-start :new-count} records (omitted
   counts default to 1), or {:error msg} when git fails or a header
-  cannot be parsed. Never throws."
+  cannot be parsed. A pure mode change (chmod, no content change)
+  reports {:lines []}: it changes no lines. Never throws."
   [repo-path sha-a sha-b path]
   (try
-    ;; Same environment hygiene as structdelta.git's private run-git:
-    ;; trimmed output, GIT_CONFIG_* cleared, continue on non-zero exit
-    ;; (D4 accepts this duplication).
+    ;; The `:(literal)` magic prefix stops git from interpreting the
+    ;; path as a glob or magic pathspec: names containing `*`, `?` or
+    ;; starting with `:` would otherwise silently match other files or
+    ;; be mis-parsed (D15). Same environment hygiene as structdelta.git's
+    ;; private run-git: trimmed output, GIT_CONFIG_* cleared, continue on
+    ;; non-zero exit (D4 accepts this duplication).
     (let [{:keys [exit out err]}
           (process/shell
            {:dir repo-path :out :string :err :string :continue true
             :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
-           "git" "diff" "-U0" sha-a sha-b "--" path)]
+           "git" "diff" "-U0" sha-a sha-b "--" (str ":(literal)" path))]
       (if-not (zero? exit)
         {:error (str "git diff failed for " path ": " (str/trim err))}
         (let [hunk-re #"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@"
@@ -230,6 +237,14 @@
                             :new-count (parse-long (or nc "1"))}))
                        lines)]
           (cond
+            ;; A pure mode change prints "old mode"/"new mode" lines and
+            ;; no hunks: it changes no content, so report no ranges
+            ;; rather than an error (D16). Mode-only with content
+            ;; changes still falls through to hunk parsing.
+            (and (not-any? header? lines)
+                 (re-find mode-only-re (str out)))
+            {:lines []}
+
             ;; A non-empty diff with no parsable hunk header (e.g. a
             ;; binary change, which prints "Binary files ... differ"
             ;; with no @@ lines) cannot yield line ranges; surface it
@@ -304,13 +319,17 @@
     (if (:error listed)
       listed
       ;; create-temp-dir returns a java.nio Path; checkout-revision
-      ;; and the file reads below need strings.
-      (let [dir-a (str (fs/create-temp-dir))
-            dir-b (str (fs/create-temp-dir))]
+      ;; and the file reads below need strings. Both creations live
+      ;; inside the try so a failure of the second cannot leak the
+      ;; first (D17); delete-temp-tree! tolerates nil paths.
+      (let [dir-a (volatile! nil)
+            dir-b (volatile! nil)]
         (try
-          (let [ca (git/checkout-revision repo-path revision-a dir-a)
+          (vreset! dir-a (str (fs/create-temp-dir)))
+          (vreset! dir-b (str (fs/create-temp-dir)))
+          (let [ca (git/checkout-revision repo-path revision-a @dir-a)
                 cb (when-not (:error ca)
-                     (git/checkout-revision repo-path revision-b dir-b))]
+                     (git/checkout-revision repo-path revision-b @dir-b))]
             (if-let [err (or (:error ca) (:error cb))]
               {:error err}
               ;; The resolved SHAs are the line-range endpoints, so
@@ -323,5 +342,5 @@
                                                       (:sha ca) (:sha cb))))
                        (:files listed))}))
           (finally
-            (delete-temp-tree! dir-a)
-            (delete-temp-tree! dir-b)))))))
+            (when-let [d @dir-a] (delete-temp-tree! d))
+            (when-let [d @dir-b] (delete-temp-tree! d))))))))

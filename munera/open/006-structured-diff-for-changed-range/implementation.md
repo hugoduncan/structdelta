@@ -118,3 +118,15 @@
   robustness; commits 7df3655..57e848a). Coverage and simplification
   clean. Robustness found 1 major (pathspec glob/magic bug in line
   ranges) and 2 minor issues; added 3 follow-up steps to steps.md.
+
+- 2026-12-13: review follow-ups done. D15: `:(literal)` pathspec
+  prefix in `changed-lines-result`; regression tests for a
+  wildcard-containing (`star.txt`) and `:`-prefixed (`colon.txt`)
+  filename via new `fx/create-tricky-names-fixture!`. D16: mode-only
+  changes report `{:lines []}` instead of an error (mode-line regex in
+  `changed-lines-result`); pinned by `fx/create-mode-change-fixture!`
+  test. D17: both `create-temp-dir` calls moved inside the `try` with
+  volatile path tracking and nil-safe cleanup; leak test forces the
+  second creation to throw. Decisions D15–D17 in task-decisions.md.
+  Gates green: `bb fmt check`, `bb lint` (0/0), `clj -M:test` and
+  `bb test` both 110 tests / 300 assertions, 0 failures/errors.

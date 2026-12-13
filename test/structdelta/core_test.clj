@@ -681,3 +681,78 @@
         (is (= result-a result-b) "two identical calls produce equal results")
         (is (= result-a (-> result-a pr-str edn/read-string))
             "result round-trips through pr-str/edn-read-string unchanged")))))
+
+(deftest diff-revision-range-wildcard-and-colon-filenames-are-literal-succeeds
+  ;; Review follow-up (D15): the pathspec is passed as :(literal)<path>
+  ;; so names with glob metacharacters or a leading ':' are matched
+  ;; literally. Without it, git silently treats such paths as globs or
+  ;; magic syntax: another file's hunks can merge into one entry, or a
+  ;; changed file reports empty ranges.
+  (testing "each tricky filename reports exactly its own hunk"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-tricky-names-fixture! temp-dir)
+            result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        ;; Full-map equality: each entry carries only its own single
+        ;; changed-line record. A glob-interpreting pathspec would pull
+        ;; other files' hunks in here or drop them entirely; a ":..."
+        ;; pathspec is mis-parsed as magic syntax and matches nothing.
+        (is (= [{:status :modified :path ":colon.txt"
+                 :lines  [{:old-start 2 :old-count 1
+                           :new-start 2 :new-count 1}]}
+                {:status :modified :path "star*.txt"
+                 :lines  [{:old-start 2 :old-count 1
+                           :new-start 2 :new-count 1}]}]
+               (:files result))
+            "literal pathspec: exact hunks per file, no cross-talk")))))
+
+(deftest diff-revision-range-mode-only-change-reports-empty-lines-succeeds
+  ;; Review follow-up (D16): a pure mode change (chmod, no content
+  ;; change) changes no lines and reports {:lines []}, not an error.
+  ;; It was previously conflated with binary changes under the
+  ;; no-hunk-header guard.
+  (testing "chmod-only non-Clojure entry yields empty :lines, no error"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-mode-change-fixture! temp-dir)
+            result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        ;; Full-map equality: one entry, no extra or missing files.
+        (is (= [{:status :modified :path "notes.md" :lines []}]
+               (:files result))
+            "mode-only change: modified entry with no line ranges")))))
+
+(deftest diff-revision-range-second-temp-dir-creation-failure-does-not-leak-succeeds
+  ;; Review follow-up (D17): both create-temp-dir calls live inside the
+  ;; try. If the second creation throws, the first directory must still
+  ;; be cleaned up. The IO error is unexpected and outside R6's
+  ;; expected-failure scope, so propagation is acceptable; the
+  ;; guarantee under test is that no checkout directory leaks.
+  (testing "failed second temp-dir creation leaves the first cleaned up"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [:repo :sha1 :sha2]} (fx/create-simple-fixture! temp-dir)
+            tmp-parent (str temp-dir "/../structdelta-d17-tmp-"
+                            (java.util.UUID/randomUUID))
+            _          (fs/create-dirs tmp-parent)
+            dir-count  (volatile! 0)
+            entries    #(set (seq (.list (java.io.File. tmp-parent))))]
+        (with-redefs [babashka.fs/create-temp-dir
+                      (fn []
+                        (when (= 2 (vswap! dir-count inc))
+                          (throw (ex-info "forced temp-dir failure" {})))
+                        (let [dir (str tmp-parent "/checkout-" @dir-count)]
+                          (fs/create-dirs dir)
+                          dir))]
+          ;; Same isolation rationale as AC5 (D13): the temp area sits
+          ;; outside temp-dir, so leftovers here are unambiguous leaks.
+          ;; Match the forced ex-info specifically: an unrelated bug
+          ;; throwing would not satisfy thrown-with-msg?.
+          (is (thrown-with-msg? clojure.lang.ExceptionInfo
+                                #"forced temp-dir failure"
+                                (structdelta.core/diff-revision-range
+                                 repo sha1 sha2))
+              "unexpected IO failure propagates")
+          (is (= #{} (entries))
+              "no stray checkout directories when the second creation fails"))
+        (fs/delete-tree tmp-parent {:must-exist? false})))))
