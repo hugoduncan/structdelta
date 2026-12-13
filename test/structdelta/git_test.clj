@@ -564,3 +564,47 @@
                   (str nul "some/path.txt" nul))]
       (is (find result :error))
       (is (re-find #"empty status token" (:error result))))))
+
+(deftest changed-files-tree-named-tag-gives-error-succeeds
+  (testing "a valid revision that names a tree object is rejected, not resolved"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)
+            _                   (fx/tag-tree! repo "tree-tag" sha1)
+            result              (structdelta.git/changed-files
+                                 repo "tree-tag" sha1)]
+
+        ;; The ^commit} peel in resolve-revision rejects a tag on a
+        ;; non-commit object; without it, dropping the peel would pass.
+        (fx/assert-error-matching result #"revision not found")))))
+
+(deftest resolve-revision-non-string-revision-gives-error-succeeds
+  (testing "a non-string revision returns {:error ...}, never throws"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-changed-files-fixture! temp-dir)
+            result         (structdelta.git/resolve-revision repo nil)]
+
+        (fx/assert-error-matching result #"revision must be a string")))))
+
+(deftest changed-files-binary-file-modified-succeeds
+  (testing "a modified binary file appears as :modified, no throw"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-binary-fixture! temp-dir)
+            result                    (structdelta.git/changed-files
+                                       repo sha1 sha2)]
+
+        (fx/assert-success result)
+        (is (= 1 (count (:files result)))
+            "only the binary file changed")
+        (is (= [{:status :modified :path "bin.dat"}]
+               (:files result)))))))
+
+(deftest parse-name-status-non-rename-junk-suffix-returns-error-succeeds
+  (testing "junk after a non-rename status letter errors, plain statuses parse"
+    (let [nul     (str (char 0))
+          junk    (#'structdelta.git/parse-name-status
+                   (str "A9x" nul "some/path.txt" nul))
+          plain   (#'structdelta.git/parse-name-status
+                   (str "A" nul "some/path.txt" nul))]
+      (is (re-find #"unparsable diff-tree output" (:error junk)))
+      (is (= [{:status :added :path "some/path.txt"}]
+             (:files plain))))))

@@ -20,6 +20,12 @@
     {:exit 128 :out "" :err (str "not a directory: " dir)}
     (let [{:keys [exit out err]}
           (apply process/shell
+                 ;; babashka.process turns a nil :env value into an empty
+                 ;; string, and git rejects GIT_DIR="" ("not a git
+                 ;; repository: ''"), so inherited GIT_DIR cannot be
+                 ;; neutralized this way. A hostile inherited value is
+                 ;; out of scope; queries run in the target repo's own
+                 ;; environment.
                  {:dir dir :out :string :err :string :continue true
                   :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
                  "git" args)]
@@ -49,34 +55,39 @@
 
 (defn resolve-revision
   "Resolve revision to a full commit SHA in repo-path.
-  Returns {:sha s} or {:error msg}. A revision is accepted only as a
-  full 40-character hex SHA, a tag name, or a branch name. Abbreviated
-  SHAs and expressions like HEAD or main~1 are rejected."
+  Returns {:sha s} or {:error msg}. A revision must be a string: a
+  full 40-character hex SHA, a tag name, or a branch name. Non-string
+  values, abbreviated SHAs, and expressions like HEAD or main~1 are
+  rejected with an error; never throws."
   [repo-path revision]
-  (cond
+  ;; `when-not` does not halt the body; the `if` keeps a non-string
+  ;; from reaching `re-find`, which would throw.
+  (if-not (string? revision)
+    {:error (str "revision must be a string, got: " (pr-str revision))}
+    (cond
     ;; Full 40-hex SHA: verify it exists
-    (re-find full-sha-re revision)
-    (let [r (run-git repo-path "cat-file" "-e"
-                     (str revision "^{commit}"))]
-      (if (git-ok? r)
-        {:sha revision}
-        {:error (str "revision not found: " revision)}))
+      (re-find full-sha-re revision)
+      (let [r (run-git repo-path "cat-file" "-e"
+                       (str revision "^{commit}"))]
+        (if (git-ok? r)
+          {:sha revision}
+          {:error (str "revision not found: " revision)}))
 
     ;; Named ref: try tag first, then branch
-    :else
-    (let [qualified-ref (resolve-tag-or-branch! repo-path revision)]
-      (if qualified-ref
-        (let [r (run-git repo-path "rev-parse"
-                         (str qualified-ref "^{commit}"))]
-          (if (git-ok? r)
-            {:sha (:out r)}
-            {:error (str "revision not found: " revision)}))
+      :else
+      (let [qualified-ref (resolve-tag-or-branch! repo-path revision)]
+        (if qualified-ref
+          (let [r (run-git repo-path "rev-parse"
+                           (str qualified-ref "^{commit}"))]
+            (if (git-ok? r)
+              {:sha (:out r)}
+              {:error (str "revision not found: " revision)}))
         ;; Ref lookup failed - distinguish abbreviated SHA from unknown
-        (if (re-find abbreviated-sha-re revision)
-          {:error (str "abbreviated commit SHAs are not accepted;"
-                       " provide the full 40-character SHA, got: "
-                       revision)}
-          {:error (str "revision not found: " revision)})))))
+          (if (re-find abbreviated-sha-re revision)
+            {:error (str "abbreviated commit SHAs are not accepted;"
+                         " provide the full 40-character SHA, got: "
+                         revision)}
+            {:error (str "revision not found: " revision)}))))))
 
 (defn- repo-or-error
   "Return nil when repo-path is a git repository, else an
@@ -215,15 +226,18 @@
                                  " rename record " status)}))
 
                 :else
-                ;; Note: `run-git` trims its output, so a path that
-                ;; sorts last and ends in whitespace loses trailing
-                ;; spaces. Accepted limitation.
-                (if (< (inc i) token-count)
+                ;; Non-rename statuses carry no suffix; junk after
+                ;; the status letter (e.g. "A9x") is an unparsable
+                ;; record. Note: `run-git` trims its output, so a path
+                ;; that sorts last and ends in whitespace loses
+                ;; trailing spaces. Accepted limitation.
+                (if (and (= "" (subs status 1))
+                         (< (inc i) token-count))
                   (recur (+ i 2)
                          (conj acc {:status kind
                                     :path   (nth tokens (inc i))}))
-                  {:error (str "unparsable diff-tree output: missing path"
-                               " after " status)})))))))))
+                  {:error (str "unparsable diff-tree output: malformed"
+                               " status record " status)})))))))))
 
 (defn changed-files
   "List files whose trees differ between revision-a and revision-b in

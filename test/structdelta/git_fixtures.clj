@@ -156,3 +156,42 @@
            :base      base
            :sha-main  sha-main
            :sha-side  sha-side})))))
+
+(defn write-binary-file!
+  "Write raw bytes under dir/name. Parent directories are created if
+  absent."
+  [dir name bytes-vec]
+  (let [f (java.io.File. dir name)]
+    (fs/create-dirs (.getParentFile f))
+    (with-open [out (java.io.FileOutputStream. f)]
+      (.write out (byte-array
+                   (map (fn [b] (if (> b 127) (- b 256) b))
+                        bytes-vec))))))
+
+(defn create-binary-fixture!
+  "Create a git repo in dir with two commits that change one binary
+  file named bin.dat (plain ASCII name; the interesting bytes are in
+  the content: NUL and invalid UTF-8), so trimming/encoding 'helps'
+  are caught. Returns {:repo path :sha1 s :sha2 s}.
+
+  Commit 1 has bin.dat containing bytes [0x00 0xFF 0xFE]; commit 2
+  modifies it to [0x01 0xFF]."
+  [dir]
+  (let [repo-dir (init-repo! (str dir "/repo"))]
+    (write-binary-file! repo-dir "bin.dat" [0x00 0xFF 0xFE])
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+      (write-binary-file! repo-dir "bin.dat" [0x01 0xFF])
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
+(defn tag-tree!
+  "Create a lightweight tag named on the tree object of commit-sha in
+  dir. Returns the tag name."
+  [dir tag-name commit-sha]
+  (let [tree-sha (run-git! dir "rev-parse" (str commit-sha "^{tree}"))]
+    (run-git! dir "update-ref" (str "refs/tags/" tag-name) tree-sha)
+    tag-name))
