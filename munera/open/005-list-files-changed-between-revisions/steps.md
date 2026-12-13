@@ -267,3 +267,43 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
       section and delivered code use NUL-delimited records; amend to
       `R100\0old\0new` or annotate "(spike without `-z`; delivered form
       is NUL-delimited)" so a later extraction pass is not misled.
+
+## Review follow-ups (implementation review, 2026-12-13, round 8)
+
+- [ ] Tests (must-fix): `tag-tree!` in `git_fixtures.clj` builds the
+      invalid revspec `<sha>^tree}` (stray `}`); git exits 128 and
+      `run-git!` throws, so every caller fails with an exception. Change
+      to `(str commit-sha "^tree}")`.
+- [ ] Tests (must-fix): `write-binary-file!` in `git_fixtures.clj` uses
+      `(byte-array (map byte bytes-vec))`; values > 127 (e.g. `0xFF`)
+      throw `IllegalArgumentException` on both runtimes, so
+      `create-binary-fixture!` can never run. Map values > 127 to signed
+      equivalents (e.g. `(if (> % 127) (- % 256) %)`) before `byte`.
+- [ ] Tests (should-fix): fixture `run-git!`/`run-git-result` do not
+      neutralize an inherited `GIT_DIR` (and optionally `GIT_WORK_TREE`);
+      a runner with it set redirects every fixture init/config/commit to
+      an unrelated repository. Add `"GIT_DIR" nil` to both env maps, as
+      production `run-git` now does.
+- [ ] Tests (low priority): `create-binary-fixture!` docstring claims the
+      filename "contains a NUL-adjacent byte pattern", but the file is
+      plain ASCII `bin.dat`. Fix the docstring or use such a filename.
+- [ ] Code (low priority): `resolve-revision` throws on a non-string
+      revision (e.g. `nil`) inside `re-find`, contradicting the "never
+      throws" promise. Add a `(when-not (string? revision) {:error ...})`
+      guard or soften the docstring wording.
+- [ ] Code (low priority): only rename statuses validate their suffix;
+      a malformed non-rename status with junk suffix (e.g. `A9x`) parses
+      as `:added`. Optionally reject non-empty suffix on non-rename kinds
+      for symmetry, if it adds no noise.
+- [ ] Task artifacts: plan.md "Risks and fallbacks" still cites the AC1
+      cross-check as plain `git diff --name-status -M` with no superseded
+      marker (round 4 marked design.md coverage and plan.md step 5 but
+      missed this occurrence); add "(superseded: oracle is the `-z`
+      plumbing `git diff-tree -r --name-status -M -z` call)".
+- [ ] Task artifacts: TD-03 in task-decisions.md says "per-file assertion
+      helpers stay local", but `assert-success` now lives in
+      `structdelta.git-fixtures`; reword so a later Systura extraction is
+      not misled.
+- [ ] Task artifacts (very low priority): design.md, plan.md, and
+      requirements.md in the task directory lack trailing newlines, while
+      README.md/docs were given one for consistency; add or accept as-is.

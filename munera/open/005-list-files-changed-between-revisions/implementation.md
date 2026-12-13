@@ -100,3 +100,11 @@
   revision coverage; binary-file case; non-100 rename similarity; stale
   TAB record in design.md spike note). Docs and task artifacts
   otherwise consistent with delivered behaviour.
+- Implementation review round 8 (facets: code, tests, docs): no
+  must-fix in committed code/docs; committed suite green on both
+  runtimes. Found two must-fix bugs plus supporting items in the
+  uncommitted WIP (binary/non-commit-tag fixture helpers) and added 9
+  follow-up steps to steps.md. Note: `src/structdelta/git.clj` (GIT_DIR
+  nil neutralization, round-7 item) and `test/structdelta/git_fixtures.clj`
+  have uncommitted changes that were not part of this review's commit
+  range; the WIP fixture helpers contain the must-fix bugs above.
