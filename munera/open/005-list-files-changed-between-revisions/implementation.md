@@ -285,3 +285,7 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   renamed to `checkout-dir`; the oracle helper's two overlapping
   asserts merged into one pattern assert (`R[0-9]{1,3}`). Suite green
   on both runtimes (90 tests / 237 assertions); fmt and lint clean.
+- Task-test review round 22 (facets: simple, consistent, robust): no
+  must-fix; range c83d92c..a9a2bd1 reviewed by three sub-agents (one
+  facet each); nul-tokens equivalence and fixture determinism verified.
+  Added 4 follow-up steps to steps.md, all in the tests facet.
