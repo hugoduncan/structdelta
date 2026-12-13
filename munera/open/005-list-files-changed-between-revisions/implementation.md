@@ -319,3 +319,14 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   in `checkout-revision-non-string-checkout-dir-gives-error`; the two
   sibling guard tests already convey the invariant via assertion
   messages alone. Suite green on both runtimes; fmt and lint clean.
+- Test-shaper review round 25 (facets: simple, consistent, robust;
+  range fcec45b..abc57f0): no must-fix in the committed diff itself,
+  but full-suite review found one proven robustness gap — mutation of
+  `checkout-revision` to prepare the checkout directory before revision
+  resolution still passes all 90 tests. Added 7 follow-up steps to
+  steps.md (1 must-fix: pin no-side-effect on resolution-error paths;
+  fixtures hermeticity and UTF-8 precondition; naming/testing-string
+  consistency; two simple-facet deferrals restated). Robust facet
+  sub-agent's first run produced no reportable output and was re-run
+  successfully. Worktree untouched by reviewers (mutation testing ran
+  in a throwaway clone).

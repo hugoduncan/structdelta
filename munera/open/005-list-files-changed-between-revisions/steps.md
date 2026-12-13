@@ -679,3 +679,52 @@ No must-fix or nice-to-have; one low-priority item.
       (`git_test.clj`); its two siblings convey the same ordering
       invariant only via the assertion message, so that one test now
       states it twice. Cosmetic; optional.
+
+## Review follow-ups (test-shaper review, 2026-12-13, round 25)
+
+Range reviewed: fcec45b..abc57f0; facets: simple, consistent, robust.
+No must-fix; one proven gap plus nice-to-haves. Robust facet verified by
+mutation testing in a throwaway clone: moving `prepare-checkout-dir`
+before revision resolution inside `checkout-revision` still passes all
+90 tests.
+
+- [ ] Tests (must-fix): the checkout-revision error paths that fail at
+      revision resolution (`unknown-revision-gives-error`,
+      `head-specifier-gives-error`, etc.) never assert that no checkout
+      directory was created, so reordering `checkout-revision` to call
+      `prepare-checkout-dir` before `resolve-revision` passes the whole
+      suite (verified by mutation). Add one `(is (not (fs/exists?
+      checkout-dir)))` assertion to a representative resolution-error
+      test to pin guard ordering.
+- [ ] Tests: fixture hermeticity is incomplete — `run-git!`,
+      `run-git-result`, and production `run-git` neutralise only
+      `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM`; an inherited `GIT_DIR`
+      redirects every git call. Nil-env removal does not work (recorded
+      in the round-7/8 notes), but env-var filtering before spawn may:
+      investigate, or record as a deliberate suite precondition with a
+      comment.
+- [ ] Tests: the UTF-8 native-encoding precondition for the non-ASCII
+      `wörld.txt` fixture argument is documented in a comment but not
+      checked; add an explicit precondition assertion (e.g. on
+      `sun.jnu.encoding`) or record why it is not feasible, so an
+      environment failure is diagnosed distinctly from a behaviour
+      failure.
+- [ ] Tests (consistent facet): five parser error tests use
+      `-returns-error` while 20 sibling error tests use `-gives-error`
+      (`parse-name-status-unknown-status`, `-two-letter-unknown-status`,
+      `-malformed-rename`, `-empty-status-token`,
+      `-non-rename-junk-suffix`); TD-07 permits both, but the majority
+      form should win — rename or record the split rationale in TD-07.
+- [ ] Tests (consistent facet): three near-identical repo-path guard
+      deftests open with an identical `(testing "a non-string repo-path
+      returns {:error ...}…")` description; differentiate each by the
+      entry point under test so failure output is unambiguous.
+- [ ] Tests (simple facet, deferred): `resolve-revision-non-string-revision-gives-error`
+      still wraps in `fs/with-temp-dir` although its comment says no
+      fixture is needed; the round-20 simplification kept a temp dir it
+      does not need — replace with a plain string path.
+- [ ] Tests (simple facet, deferred again): extract a
+      `create-modified-rename-fixture!` for the inline history in
+      `changed-files-modified-rename-similarity-matches-oracle-succeeds`;
+      the round-21 deferral said "only if another test needs it" — still
+      true, so act only when a second consumer appears.
