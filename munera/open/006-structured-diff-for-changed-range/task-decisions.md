@@ -124,3 +124,47 @@ justification. Suitable for later Systura promotion under "decision".
 - Justification: matches the design's accepted cost/simplicity trade-off
   (per-file invocation, trivial parsing); rename-aware matching would
   need both paths in one diff and header decoding — out of scope.
+
+## D12 — AC5 forced-failure technique (execution decision, slice 3)
+
+- Context: plan risk fallback for AC5 required a failure *after* the
+  first checkout. Investigation found no natural git state that makes
+  only the second endpoint's checkout fail after listing succeeds:
+  both endpoints resolve up front in one call and pass pre-resolved
+  SHAs, checkout dirs are self-created empty temp dirs, and a non-repo
+  path fails before any temp dir exists.
+- Decision: plan fallback (b) — force the failure test-only via
+  `with-redefs` on `structdelta.git/checkout-revision`: a counting
+  wrapper lets the first checkout run for real, then deletes the repo
+  directory just before the second call; the second checkout fails on
+  its own ("not a git repository"). Production code is untouched and
+  all real code executes; only a filesystem state is forced.
+- Justification: closest available trigger that exercises exactly the
+  R3 path (cleanup of an existing live temp dir when a later step
+  fails); redef scope is safe because tests are sequential.
+
+## D13 — AC5 temp-area isolation (execution decision, slice 3)
+
+- Context: review found whole-`java.io.tmpdir` set-equality
+  assertions race-prone against unrelated processes; and the earlier
+  before/after equality approach masked pre-existing stray dirs. A
+  follow-up code review then proved that re-pointing
+  `java.io.tmpdir` is a no-op on this JVM (babashka.fs caches the
+  default temp location at startup), which had made the leak
+  assertions vacuous.
+- Decision: the AC5 test rebinds `babashka.fs/create-temp-dir` so both
+  calls' dirs land in an isolated, empty, UUID-named area outside the
+  test's own temp dir; it then asserts that area is empty after each
+  call. Any leftover entry is unambiguously a leak. Liveness was
+  verified by mutation (disabling `delete-temp-tree!` fails the test).
+- Justification: deterministic on both runtimes without touching JVM
+  global state; the redef redirects only where dirs are created and
+  all analysis code runs for real.
+
+## D14 — AC7 uses edn/read-string (execution decision, slice 3)
+
+- Context: review noted bare `clojure.core/read-string` can evaluate
+  reader tags, diverging from the file's existing round-trip tests and
+  R7's "EDN-serialisable" claim.
+- Decision: round-trip via `edn/read-string`, matching the existing
+  convention in core_test.clj.

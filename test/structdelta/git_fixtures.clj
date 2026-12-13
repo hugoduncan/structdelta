@@ -247,3 +247,43 @@
   (let [tree-sha (run-git! dir "rev-parse" (str commit-sha "^{tree}"))]
     (run-git! dir "update-ref" (str "refs/tags/" tag-name) tree-sha)
     tag-name))
+
+(defn create-status-matrix-fixture!
+  "Create a git repo in dir whose second commit contains one entry of
+  every status matrix case used by the acceptance tests: an edited
+  .clj (edit.clj), an added .clj (new.clj), a deleted .clj (gone.clj),
+  a content-preserving renamed .clj (moved.clj -> dest/moved.clj, via
+  git mv), an unparseable .clj (bad.clj), and a modified non-Clojure
+  file (notes.md). A tag v1.0 points at commit 1 and branch
+  second-tip at commit 2. Returns {:repo :sha1 :sha2 :tag :branch}.
+  Hermiticity comes from init-repo!."
+  [dir]
+  (let [repo-dir (init-repo! (str dir "/repo"))]
+    ;; Commit 1: one file per matrix case, plus a non-Clojure file.
+    (write-file! repo-dir "edit.clj" "(def x 1)\n")
+    (write-file! repo-dir "gone.clj" "(def gone 42)\n")
+    (write-file! repo-dir "moved.clj" "(def keep-me 'content)\n")
+    (write-file! repo-dir "bad.clj" "(def ok 1)\n")
+    (write-file! repo-dir "notes.md" "l1\nl2\n")
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+      ;; Commit 2: the full status matrix.
+      (write-file! repo-dir "edit.clj" "(def x 2)\n(def added 'form)\n")
+      (write-file! repo-dir "new.clj" "(def fresh 7)\n")
+      (run-git! repo-dir "rm" "-q" "gone.clj")
+      ;; git mv refuses a missing destination directory.
+      (fs/create-dirs (str repo-dir "/dest"))
+      (run-git! repo-dir "mv" "moved.clj" "dest/moved.clj")
+      (write-file! repo-dir "bad.clj" "(def broken (\n")
+      (write-file! repo-dir "notes.md" "l1\nL2-changed\n")
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+        (run-git! repo-dir "tag" "v1.0" sha1)
+        (run-git! repo-dir "branch" "second-tip" sha2)
+        {:repo   repo-dir
+         :sha1   sha1
+         :sha2   sha2
+         :tag    "v1.0"
+         :branch "second-tip"}))))

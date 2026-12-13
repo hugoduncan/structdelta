@@ -82,3 +82,34 @@
   (renamed non-Clojure = whole-new-file ranges, no `-M`) recorded in
   task-decisions.md. `bb fmt check`, `bb lint`, `clj -M:test`,
   `bb test` all green (100 tests, 267 assertions).
+- 2026-12-13 (slice 3): acceptance tests via sub-agent: shared builder
+  `fx/create-status-matrix-fixture!` (full status matrix + tag +
+  branch) and eight AC1–AC7 deftests in core_test.clj. No natural git
+  state forces a post-first-checkout failure, so AC5 uses plan fallback
+  (b): counting with-redefs on checkout-revision deletes the repo
+  before the second checkout; recorded as D12/D13. Empty-range and
+  hunk-count-default edge cases were already pinned by slice-1/2 tests
+  (verified, not duplicated).
+- 2026-12-13 (slice 3): tests review found no blockers; fixes applied:
+  AC5 now isolates java.io.tmpdir (System/setProperty + finally
+  restore) instead of race-prone whole-/tmp set equality (D13); AC6
+  abbreviated-SHA case pins the error itself, not just agreement with
+  the listing oracle; AC7 round-trips via edn/read-string and renames
+  shadowing locals first/second (D14); removed the older dedicated
+  deleted-.clj test now superseded by AC2's matrix coverage. Also fixed
+  a UUID field-access error found while verifying (.getName → str).
+- 2026-12-13 (slice 3): quality gates green: `bb fmt check`, `bb lint`
+  (0 errors, 0 warnings), `clj -M:test` and `bb test` both 107 tests /
+  294 assertions, 0 failures/errors. Steps 6–8 done; step 9 is this
+  artifact update and commit.
+- 2026-12-13 (slice 3): code review of the slice found a MAJOR: the
+  java.io.tmpdir re-point in AC5 is a no-op on this JVM (babashka.fs
+  caches the default temp location at startup), making the leak
+  assertions vacuous. Fixed by rebinding `babashka.fs/create-temp-dir`
+  into an isolated empty area instead (D13 updated); liveness verified
+  by mutation — disabling `delete-temp-tree!` cleanup fails the AC5
+  test, restoring it passes. Also loosened AC4's parse-error regex off
+  rewrite-clj wording to the stable `"after: "` input-name marker.
+- 2026-12-13 (slice 3): final verification green: `bb fmt check`,
+  `bb lint` (0 errors, 0 warnings), `clj -M:test` and `bb test` both
+  107 tests / 294 assertions, 0 failures/errors.

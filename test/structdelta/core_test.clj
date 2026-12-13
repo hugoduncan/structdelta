@@ -493,26 +493,191 @@
           (is (not (contains? entry :diff))
               "no :diff on a non-Clojure entry"))))))
 
-(deftest diff-revision-range-deleted-clojure-file-gives-all-removed-diff
-  (testing "a file deleted in revision B reads as empty string on that side, so its forms all report :removed"
+(deftest diff-revision-range-modified-clojure-entry-matches-compare-top-level-forms-succeeds
+  ;; AC1 (R1, R2, R4): the whole status-matrix fixture; the modified
+  ;; .clj entry's :diff must equal compare-top-level-forms of the two
+  ;; file contents exactly.
+  (testing "AC1: modified .clj :diff equals compare-top-level-forms of both contents"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [repo (fx/init-repo! (str temp-dir "/repo"))]
-        (fx/write-file! repo "gone.clj" "(def x 1)\n")
-        (fx/run-git! repo "add" ".")
-        (fx/run-git! repo "commit" "-q" "-m" "first commit")
-        (let [sha1 (fx/run-git! repo "rev-parse" "HEAD")]
-          (fx/run-git! repo "rm" "-q" "gone.clj")
-          (fx/write-file! repo "keep.txt" "still here\n")
-          (fx/run-git! repo "add" ".")
-          (fx/run-git! repo "commit" "-q" "-m" "second commit")
-          (let [sha2   (fx/run-git! repo "rev-parse" "HEAD")
-                result (structdelta.core/diff-revision-range repo sha1 sha2)]
+      (let [{:keys [repo sha1 sha2]} (fx/create-status-matrix-fixture! temp-dir)
+            result                    (structdelta.core/diff-revision-range repo sha1 sha2)]
 
-            (fx/assert-success result)
-            (let [entry (first (filter #(= "gone.clj" (:path %))
-                                       (:files result)))]
-              (is entry "expected an entry for gone.clj")
-              (is (= {:status  :deleted
-                      :path    "gone.clj"
-                      :diff    {:added [] :removed ['(def x 1)]}}
-                     entry)))))))))
+        (fx/assert-success result)
+        (let [entry   (first (filter #(= "edit.clj" (:path %))
+                                     (:files result)))
+              before  "(def x 1)\n"
+              after   "(def x 2)\n(def added 'form)\n"]
+          (is entry "expected an entry for edit.clj")
+          (is (= {:status :modified :path "edit.clj"
+                  :diff   (structdelta.core/compare-top-level-forms before after)}
+                 entry)
+              ":diff must equal the direct compare-top-level-forms result"))))))
+
+(deftest diff-revision-range-clojure-status-matrix-entries-report-expected-diffs-succeeds
+  ;; AC2 (R4): added/deleted .clj report all forms added/removed; the
+  ;; content-preserving rename carries :from/:to and an empty diff
+  ;; (task decision D8: read each side via its own path).
+  (testing "AC2: added, deleted, and renamed .clj entries carry one-sided or empty diffs"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-status-matrix-fixture! temp-dir)
+            result                    (structdelta.core/diff-revision-range repo sha1 sha2)
+            files-by-path             (zipmap (map #(or (:path %) (:to %)) (:files result))
+                                              (:files result))]
+
+        (fx/assert-success result)
+        (is (= {:status :added :path "new.clj"
+                :diff   {:added ['(def fresh 7)] :removed []}}
+               (files-by-path "new.clj"))
+            "added .clj: every form reports :added")
+        (is (= {:status :deleted :path "gone.clj"
+                :diff   {:added [] :removed ['(def gone 42)]}}
+               (files-by-path "gone.clj"))
+            "deleted .clj: every form reports :removed")
+        (is (= {:status     :renamed
+                :from       "moved.clj"
+                :to         "dest/moved.clj"
+                :similarity 100
+                :diff       {:added [] :removed []}}
+               (files-by-path "dest/moved.clj"))
+            "content-preserving rename: endpoints kept, no form changes")))))
+
+(deftest diff-revision-range-non-clojure-entry-has-lines-and-no-text-succeeds
+  ;; AC3 (R5): non-Clojure entries carry :lines hunk records and never
+  ;; file text or parsed forms.
+  (testing "AC3: modified .md entry has exactly one hunk record"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-status-matrix-fixture! temp-dir)
+            result                    (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        ;; Full-map equality: no :diff key, no text keys can slip in.
+        (is (= {:status :modified :path "notes.md"
+                :lines  [{:old-start 2 :old-count 1
+                          :new-start 2 :new-count 1}]}
+               (first (filter #(= "notes.md" (:path %))
+                              (:files result))))
+            ":lines only; no text, no forms")))))
+
+(deftest diff-revision-range-unparseable-clojure-entry-isolated-with-healthy-entries-succeeds
+  ;; AC4 (R6): one unparseable .clj records {:error ...} under :diff
+  ;; without aborting the range; every other matrix entry is present
+  ;; and correct in the same result.
+  (testing "AC4: parse error stays inside the offending entry"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-status-matrix-fixture! temp-dir)
+            result                    (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        ;; The overall call succeeds: one bad file does not abort it.
+        (fx/assert-success result)
+        (is (= 6 (count (:files result)))
+            "all six matrix files present in one result")
+        (let [entry (first (filter #(= "bad.clj" (:path %))
+                                   (:files result)))]
+          ;; Match the stable side marker and that it is an error at
+          ;; all, not rewrite-clj's wording (bad.clj is the "after"
+          ;; side; its parse failure names the after source).
+          (fx/assert-error-matching (:diff entry) #"after: ")
+          (is (= :modified (:status entry)))
+          (is (= "bad.clj" (:path entry))))))))
+
+(deftest diff-revision-range-checkout-dirs-cleaned-up-after-failed-checkout-succeeds
+  ;; AC5 (R3): temp dirs created by the function are removed on both
+  ;; success and failure paths, including a failure after at least one
+  ;; checkout succeeded. No natural git state makes only the second
+  ;; endpoint's checkout fail after listing succeeds, so that failure is
+  ;; forced test-only: redef structdelta.git/checkout-revision with a
+  ;; counter that deletes the repo directory just before the second
+  ;; call - with dir-a already checked out. Production code is not
+  ;; modified; this is plan fallback (b).
+  (testing "AC5: no stray temp directories remain from a failed call"
+    ;; fs/create-temp-dir goes to the JVM default temp dir, which the
+    ;; JVM caches at startup and ignores java.io.tmpdir writes for - so
+    ;; re-pointing the property does not redirect it (verified). The
+    ;; var is rebound instead: created dirs land in an isolated empty
+    ;; area whose leftover entries are unambiguously leaks.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [:repo :sha1 :sha2]} (fx/create-simple-fixture! temp-dir)
+            ;; The isolated temp area sits outside temp-dir, so the
+            ;; outer with-temp-dir teardown cannot mask a leak.
+            tmp-parent (str temp-dir "/../structdelta-ac5-tmp-"
+                            (java.util.UUID/randomUUID))
+            _          (fs/create-dirs tmp-parent)
+            dir-count  (volatile! 0)
+            entries    #(set (seq (.list (java.io.File. tmp-parent))))]
+        (with-redefs [babashka.fs/create-temp-dir
+                      (fn []
+                        (let [dir (str tmp-parent "/checkout-"
+                                       (vswap! dir-count inc))]
+                          (fs/create-dirs dir)
+                          dir))]
+          ;; Successful call: cleanup on the success path.
+          (let [ok-result (structdelta.core/diff-revision-range repo sha1 sha2)]
+            (fx/assert-success ok-result)
+            (is (= #{} (entries))
+                "no stray checkout directories after a successful call"))
+
+          ;; Failed call: the counting wrapper lets the first checkout
+          ;; run for real, then deletes the repo directory just before
+          ;; the second checkout starts. The second checkout fails on
+          ;; its own; dir-a is a checked-out temp dir outside the repo,
+          ;; so it survives to exercise the finally-block cleanup -
+          ;; exactly the R3 path under test.
+          (let [orig-checkout structdelta.git/checkout-revision
+                checked       (volatile! 0)
+                failed        (with-redefs [structdelta.git/checkout-revision
+                                            (fn [& args]
+                                              (when (= 2 (vreset! checked (inc @checked)))
+                                                (fs/delete-tree repo {:must-exist? false}))
+                                              (apply orig-checkout args))]
+                                (structdelta.core/diff-revision-range repo sha1 sha2))]
+
+            ;; The forced failure really happened after a real checkout.
+            (fx/assert-error-matching failed #"not a git repository")
+            (is (= #{} (entries))
+                "no stray checkout directories after a failed call")))
+        (fs/delete-tree tmp-parent {:must-exist? false})))))
+
+(deftest diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails
+  ;; AC6 (R2): abbreviated SHA or unknown revision as either endpoint
+  ;; returns the same {:error ...} as changed-files-between.
+  (testing "AC6: invalid revisions fail before any checkout, like the listing"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-status-matrix-fixture! temp-dir)
+            abbrev                    (subs sha2 0 7)]
+
+        (fx/assert-error-matching
+         (structdelta.core/diff-revision-range repo abbrev sha2)
+         #"abbreviated")
+        (is (= (structdelta.core/changed-files-between repo abbrev sha2)
+               (structdelta.core/diff-revision-range repo abbrev sha2))
+            "abbreviated SHA as first endpoint matches the listing error")
+        (fx/assert-error-matching
+         (structdelta.core/diff-revision-range repo sha1 "no-such-ref")
+         #"revision not found")))))
+
+(deftest diff-revision-range-tag-and-branch-endpoints-resolve-succeeds
+  ;; AC6 (R2): fixture tag and branch names resolve as endpoints.
+  (testing "AC6: tag on commit 1 and branch at commit 2 give the same result as SHAs"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2 tag branch]}
+            (fx/create-status-matrix-fixture! temp-dir)
+            by-sha   (structdelta.core/diff-revision-range repo sha1 sha2)
+            by-refs  (structdelta.core/diff-revision-range repo tag branch)]
+
+        (fx/assert-success by-sha)
+        (is (= (:files by-sha) (:files by-refs))
+            "named refs resolve to the same diff as full SHAs")))))
+
+(deftest diff-revision-range-repeat-calls-deterministic-edn-round-trip-succeeds
+  ;; AC7 (R7, R8): identical calls give equal results and the value
+  ;; survives pr-str/edn-read-string unchanged.
+  (testing "AC7: determinism across calls and EDN round-trip"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-status-matrix-fixture! temp-dir)
+            result-a (structdelta.core/diff-revision-range repo sha1 sha2)
+            result-b (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result-a)
+        (is (= result-a result-b) "two identical calls produce equal results")
+        (is (= result-a (-> result-a pr-str edn/read-string))
+            "result round-trips through pr-str/edn-read-string unchanged")))))

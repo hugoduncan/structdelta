@@ -27,13 +27,13 @@
 
 ## Slice 3: acceptance tests, quality gates, artifacts
 
-- [ ] Step 6: extend `test/structdelta/git_fixtures.clj` with a
+- [x] Step 6: extend `test/structdelta/git_fixtures.clj` with a
       builder covering the full status matrix plus unparseable `.clj`,
       non-Clojure change, tags/branches (AC1–AC4, AC6 fixtures)
-- [ ] Step 7: acceptance tests AC1–AC7 in `core_test.clj`, including
+- [x] Step 7: acceptance tests AC1–AC7 in `core_test.clj`, including
       empty-range edge case and hunk-count default; AC5 uses a forced
       post-checkout failure (see plan.md risk fallbacks)
-- [ ] Step 8: quality gates — `bb fmt check`, `bb lint`, `clj -M:test`
+- [x] Step 8: quality gates — `bb fmt check`, `bb lint`, `clj -M:test`
       and `bb test` all green (R8, AC7)
-- [ ] Step 9: record execution decisions in `task-decisions.md`; fill
+- [x] Step 9: record execution decisions in `task-decisions.md`; fill
       `implementation.md`; commit
