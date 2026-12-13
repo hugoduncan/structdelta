@@ -231,3 +231,14 @@ non-string repo-path precondition in the `resolve-revision` docstring.
 - Task-test review round 19 (facets: simple, consistent, robust): no
   must-fix; simple and robust clean. Added 3 low-priority follow-up
   steps to steps.md (consistent facet). Range 9705bb4..8c0104a.
+
+## Round 19 follow-ups (2026-12-13)
+
+- Aligned `resolve-revision-non-string-revision-gives-error` with the
+  repo-path guard tests: full message assertion plus a `:foo` case.
+- Replaced all inline error-assertion pairs in
+  `parse-name-status-*-returns-error` deftests (six) with
+  `fx/assert-error-matching`.
+- Renamed three `core_test.clj` success facade tests with `-succeeds`.
+- Delegated test review: clean, no must-fix; one cosmetic blank-line fix.
+- Suite green on both runtimes: bb and clj (89 tests / 232 assertions).

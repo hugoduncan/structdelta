@@ -464,27 +464,24 @@
 
 (deftest parse-name-status-unknown-status-returns-error
   (testing "fabricated unknown status token returns {:error ...}, never throws"
-    (let [nul (str (char 0))
-          result (#'structdelta.git/parse-name-status
-                  (str "U" nul "some/path.txt" nul))]
-      (is (find result :error))
-      (is (re-find #"unknown diff-tree status" (:error result))))))
+    (let [nul (str (char 0))]
+      (fx/assert-error-matching
+       (#'structdelta.git/parse-name-status (str "U" nul "some/path.txt" nul))
+       #"unknown diff-tree status"))))
 
 (deftest parse-name-status-two-letter-unknown-status-returns-error
   (testing "a two-letter status with an unknown first letter still errors"
-    (let [nul    (str (char 0))
-          result (#'structdelta.git/parse-name-status
-                  (str "X99" nul "some/path.txt" nul))]
-      (is (find result :error))
-      (is (re-find #"unknown diff-tree status" (:error result))))))
+    (let [nul (str (char 0))]
+      (fx/assert-error-matching
+       (#'structdelta.git/parse-name-status (str "X99" nul "some/path.txt" nul))
+       #"unknown diff-tree status"))))
 
 (deftest parse-name-status-malformed-rename-returns-error
   (testing "fabricated malformed rename record returns {:error ...}, never throws"
-    (let [nul    (str (char 0))
-          result (#'structdelta.git/parse-name-status
-                  (str "R100" nul "only-one-path" nul))]
-      (is (find result :error))
-      (is (re-find #"malformed rename record" (:error result))))))
+    (let [nul (str (char 0))]
+      (fx/assert-error-matching
+       (#'structdelta.git/parse-name-status (str "R100" nul "only-one-path" nul))
+       #"malformed rename record"))))
 
 (deftest parse-name-status-rename-score-boundary-returns-correct-result-succeeds
   (testing "digit string beyond git's domain errors, never overflows; R100 at the bound is accepted, R1000 is not"
@@ -601,11 +598,10 @@
 
 (deftest parse-name-status-empty-status-token-returns-error
   (testing "two consecutive NULs give an error, never a throw"
-    (let [nul    (str (char 0))
-          result (#'structdelta.git/parse-name-status
-                  (str nul "some/path.txt" nul))]
-      (is (find result :error))
-      (is (re-find #"empty status token" (:error result))))))
+    (let [nul (str (char 0))]
+      (fx/assert-error-matching
+       (#'structdelta.git/parse-name-status (str nul "some/path.txt" nul))
+       #"empty status token"))))
 
 (deftest changed-files-tree-named-tag-gives-error
   (testing "a valid revision that names a tree object is rejected, not resolved"
@@ -622,10 +618,14 @@
 (deftest resolve-revision-non-string-revision-gives-error
   (testing "a non-string revision returns {:error ...}, never throws"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo]} (fx/create-changed-files-fixture! temp-dir)
-            result         (structdelta.git/resolve-revision repo nil)]
-
-        (fx/assert-error-matching result #"revision must be a string")))))
+      (let [{:keys [repo]} (fx/create-changed-files-fixture! temp-dir)]
+        ;; Second case pins the printed value for non-nil input.
+        (fx/assert-error-matching
+         (structdelta.git/resolve-revision repo nil)
+         #"revision must be a string, got: nil")
+        (fx/assert-error-matching
+         (structdelta.git/resolve-revision repo :foo)
+         #"revision must be a string, got: :foo")))))
 
 (deftest changed-files-binary-file-modified-succeeds
   (testing "a modified binary file appears as :modified, no throw"
@@ -647,7 +647,7 @@
                    (str "A9x" nul "some/path.txt" nul))
           plain   (#'structdelta.git/parse-name-status
                    (str "A" nul "some/path.txt" nul))]
-      (is (re-find #"unparsable diff-tree output" (:error junk)))
+      (fx/assert-error-matching junk #"unparsable diff-tree output")
       (is (= [{:status :added :path "some/path.txt"}]
              (:files plain))))))
 

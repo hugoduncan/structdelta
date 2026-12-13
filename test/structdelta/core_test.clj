@@ -229,7 +229,7 @@
       (is (= 1 (count (:added r))))
       (is (= 1 (count (:removed r)))))))
 
-(deftest changed-files-between-delegates-to-git-query
+(deftest changed-files-between-delegates-to-git-query-succeeds
   (testing "facade result equals the git-level result and carries entries"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
@@ -242,7 +242,7 @@
         (is (= via-git via-facade))
         (is (seq (:files via-facade)))))))
 
-(deftest changed-files-between-round-trips-edn
+(deftest changed-files-between-round-trips-edn-succeeds
   (testing "AC4: success value survives pr-str/read-string unchanged"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
@@ -252,7 +252,7 @@
         (fx/assert-success result)
         (is (= result (edn/read-string (pr-str result))))))))
 
-(deftest changed-files-between-tag-resolves
+(deftest changed-files-between-tag-resolves-succeeds
   (testing "AC2: tag input resolves like the full SHA"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
