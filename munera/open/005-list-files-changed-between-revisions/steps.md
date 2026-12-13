@@ -307,3 +307,16 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
 - [x] Trailing newlines added to design.md, plan.md, requirements.md. Original item:
       requirements.md in the task directory lack trailing newlines, while
       README.md/docs were given one for consistency; add or accept as-is.
+
+## Review follow-ups (implementation review, 2026-12-13, round 9)
+
+- [ ] Tests (low priority): the fixture's non-ASCII *filename* (`git mv
+      "my file.txt" "wörld.txt"` in `create-changed-files-fixture!`) is
+      passed as a git argument, so its encoding follows the platform
+      native charset (JVM: `sun.jnu.encoding`), not the writer charset
+      fixed in round 3. Document UTF-8 native encoding as a suite
+      precondition (one-line comment in `git_fixtures.clj`).
+- [ ] Docs (low priority): AC1 in requirements.md still cites plain
+      `git diff --name-status`; add "(superseded: oracle is the `-z`
+      plumbing call)" like design.md/plan.md, or record here that it is
+      deliberately left unmarked.

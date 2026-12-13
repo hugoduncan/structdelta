@@ -134,3 +134,8 @@
   `resolve-revision`).
 - `write-binary-file!` converts bytes > 127 to signed before
   `byte-array`; fixture runs on both runtimes.
+- Implementation review round 9 (facets: code, tests, docs): no
+  must-fix; suite green on both runtimes (86 tests). Added 2 low-priority
+  follow-up steps to steps.md (non-ASCII filename native-charset
+  precondition in git_fixtures; unmarked plain `git diff --name-status`
+  oracle wording in requirements.md AC1).
