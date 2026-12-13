@@ -296,3 +296,93 @@
         (fx/assert-error-matching
          (structdelta.core/changed-files-between repo "no-such-ref" sha1)
          #"revision not found")))))
+
+(defn- create-clj-change-fixture!
+  "Create a git repo in dir with two commits for diff-revision-range
+  tests. Returns {:repo path :sha1 s :sha2 s}.
+
+  Commit 1 contains src.clj ('(def x 1)') and README.md.
+  Commit 2 edits src.clj ('(def x 1)' -> '(def x 2)' plus a new
+  '(def y 3)') and adds notes.txt (non-Clojure)."
+  [dir]
+  (let [repo-dir (fx/init-repo! (str dir "/repo"))]
+    (fx/write-file! repo-dir "src.clj" "(def x 1)\n")
+    (fx/write-file! repo-dir "README.md" "# readme\n")
+    (fx/run-git! repo-dir "add" ".")
+    (fx/run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (fx/run-git! repo-dir "rev-parse" "HEAD")]
+      (fx/write-file! repo-dir "src.clj" "(def x 2)\n(def y 3)\n")
+      (fx/write-file! repo-dir "notes.txt" "note\n")
+      (fx/run-git! repo-dir "add" ".")
+      (fx/run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (fx/run-git! repo-dir "rev-parse" "HEAD")]
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
+(deftest diff-revision-range-unknown-revision-gives-listing-error
+  (testing "listing error passes through unchanged from changed-files-between"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha2]} (fx/create-changed-files-fixture! temp-dir)
+            via-range  (structdelta.core/diff-revision-range repo "no-such-ref" sha2)
+            via-listing (structdelta.core/changed-files-between repo "no-such-ref" sha2)]
+
+        (fx/assert-error-matching via-range #"revision not found")
+        (is (= via-listing via-range))))))
+
+(deftest diff-revision-range-empty-range-gives-no-files
+  (testing "same revision twice yields {:files []}"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)]
+
+        (is (= {:files []}
+               (structdelta.core/diff-revision-range repo sha1 sha1)))))))
+
+(deftest diff-revision-range-edited-clojure-file-gives-diff
+  (testing "the entry's :diff equals compare-top-level-forms of the file contents"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (create-clj-change-fixture! temp-dir)
+            result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        (let [clj-entry (first (filter #(= "src.clj" (:path %))
+                                       (:files result)))]
+          (is clj-entry "expected an entry for src.clj")
+          (is (= {:status :modified :path "src.clj"
+                  :diff    {:added   ['(def x 2) '(def y 3)]
+                            :removed ['(def x 1)]}}
+                 clj-entry)))))))
+
+(deftest diff-revision-range-non-clojure-entry-passes-through-unchanged
+  (testing "non-Clojure entries pass through unchanged: no :diff, no :lines"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (create-clj-change-fixture! temp-dir)
+            result                    (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        (let [txt-entry (first (filter #(= "notes.txt" (:path %))
+                                       (:files result)))]
+          (is txt-entry "expected an entry for notes.txt")
+          (is (= {:status :added :path "notes.txt"} txt-entry)))))))
+
+(deftest diff-revision-range-deleted-clojure-file-gives-all-removed-diff
+  (testing "a file deleted in revision B reads as empty string on that side, so its forms all report :removed"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [repo (fx/init-repo! (str temp-dir "/repo"))]
+        (fx/write-file! repo "gone.clj" "(def x 1)\n")
+        (fx/run-git! repo "add" ".")
+        (fx/run-git! repo "commit" "-q" "-m" "first commit")
+        (let [sha1 (fx/run-git! repo "rev-parse" "HEAD")]
+          (fx/run-git! repo "rm" "-q" "gone.clj")
+          (fx/write-file! repo "keep.txt" "still here\n")
+          (fx/run-git! repo "add" ".")
+          (fx/run-git! repo "commit" "-q" "-m" "second commit")
+          (let [sha2   (fx/run-git! repo "rev-parse" "HEAD")
+                result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+            (fx/assert-success result)
+            (let [entry (first (filter #(= "gone.clj" (:path %))
+                                       (:files result)))]
+              (is entry "expected an entry for gone.clj")
+              (is (= {:status  :deleted
+                      :path    "gone.clj"
+                      :diff    {:added [] :removed ['(def x 1)]}}
+                     entry)))))))))

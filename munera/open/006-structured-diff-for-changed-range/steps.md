@@ -2,13 +2,14 @@
 
 ## Slice 1: pipeline skeleton — listing, checkout, Clojure files
 
-- [ ] Step 1: scaffold `diff-revision-range` with listing
+- [x] Step 1: scaffold `diff-revision-range` with listing
       pass-through to `changed-files-between`; docstring states both
       result shapes (D1, R2, D7)
-- [ ] Step 2: add checkout lifecycle — two temp dirs via
+- [x] Step 2: add checkout lifecycle — two temp dirs via
       `create-temp-dir`, `checkout-revision` per endpoint, cleanup in
       `finally`, capture resolved SHAs (D2, R3)
-- [ ] Step 3: analyse Clojure entries — read contents from checkouts
+      (resolved SHAs captured but not yet consumed; slice 2 uses them)
+- [x] Step 3: analyse Clojure entries — read contents from checkouts
       (missing side = `""`), call `compare-top-level-forms`, merge as
       `:diff`, per-entry `try` guard; return `{:files [...]}` in
       listing order (R4, R6, R7, D3, D6); non-Clojure entries pass

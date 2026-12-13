@@ -73,3 +73,27 @@ justification. Suitable for later Systura promotion under "decision".
   validation logic beyond string type checks.
 - Justification: satisfies R2 by construction; single source for
   wording of resolution errors.
+## D8 — Rename old-side path resolution (execution decision, slice 1)
+
+- Context: design says "path joined onto checkout root"; for renames
+  the old tree holds the file under `:from`, not `:to`. Review found
+  comparing `:to` on both sides would report all forms removed+added
+  for a content-preserving rename, defeating the structural diff.
+- Decision: `entry-old-path` = `(or (:path entry) (:from entry))` and
+  `entry-new-path` = `(or (:path entry) (:to entry))`; the old checkout
+  is read via the former, the new via the latter. D6's
+  missing-side-as-empty applies only to genuinely added/deleted files.
+- Justification: a pure rename with identical content must report no
+  form changes; pin with a slice-3 test (AC2).
+
+## D9 — Temp-dir handling details (execution decision, slice 1)
+
+- Context: `fs/create-temp-dir` returns a java.nio Path;
+  `checkout-revision` rejects non-string destination dirs.
+- Decision: stringify temp dirs at creation; cleanup via best-effort
+  `delete-temp-tree!` (`{:must-exist? false}` plus catch, honouring the
+  never-throws convention). Checkout errors are checked as
+  `(or (:error ca) (:error cb))` — checking only the first result would
+  silently swallow a second-checkout failure (review finding).
+- Justification: keeps every public entry point throw-free per D7 and
+  matches the design's "return the error after cleanup".

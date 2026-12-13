@@ -34,3 +34,29 @@
   non-default-encoding files fall through to per-entry error, consistent
   with the open question. All design-steps.md items are done; no
   `SCOPE_QUESTION:` items were present.
+
+## Implementation log
+
+- 2026-12-13 (slice 1): implemented pipeline skeleton in
+  structdelta.core: `diff-revision-range` with listing pass-through,
+  temp-dir checkout lifecycle (`fs/create-temp-dir`, cleanup in
+  `finally` via best-effort `delete-temp-tree!`), and per-entry Clojure
+  analysis (`read-checkout-source` reads missing side as `""` per D6;
+  unexpected exceptions become `{:error msg}` under `:diff`).
+  Non-Clojure entries pass through unchanged pending slice 2.
+- 2026-12-13 (slice 1): unit-test sub-agent found two real bugs, both
+  fixed before commit: (1) `fs/extension` returns the extension without
+  the leading dot, so `clojure-extensions` set was changed to
+  `#{"clj" "cljc" "cljs"}`; (2) `analyse-clojure-entry` read only
+  `:to`, but non-rename entries carry `:path` — now uses path helpers
+  (see review note below). Note: `create-temp-dir` returns a java.nio
+  Path, so temp dirs are stringified before being passed to
+  `checkout-revision` (which rejects non-strings).
+- 2026-12-13 (slice 1): code review of slice 1 found and led to fixes:
+  swallowed second-checkout failure (`(or ca cb)` always picks `ca`;
+  now `(or (:error ca) (:error cb))`), rename old-side read under `:to`
+  instead of `:from` (now via `entry-old-path`/`entry-new-path` helpers,
+  recorded as D8 in task-decisions.md), hard-coded `/` path joins
+  (now `fs/file`), duplicated path extraction (helpers). Tests updated
+  to literal expected values per test review. `bb fmt check`, `bb lint`,
+  `clj -M:test`, `bb test` all green (96 tests, 252 assertions).

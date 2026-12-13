@@ -1,6 +1,7 @@
 (ns structdelta.core
   "The library entry point for structdelta."
-  (:require [rewrite-clj.node :as node]
+  (:require [babashka.fs :as fs]
+            [rewrite-clj.node :as node]
             [rewrite-clj.parser :as p]
             [structdelta.git :as git]))
 
@@ -172,3 +173,91 @@
   {:error msg} on expected failure. Never throws."
   [repo-path revision-a revision-b]
   (git/changed-files repo-path revision-a revision-b))
+
+(def ^:private clojure-extensions
+  "File extensions (without the leading dot, matching fs/extension)
+  that identify a Clojure source file."
+  #{"clj" "cljc" "cljs"})
+
+(defn- entry-new-path
+  "Path of the entry's file in the newer tree; renames use :to."
+  [entry]
+  (or (:path entry) (:to entry)))
+
+(defn- entry-old-path
+  "Path of the entry's file in the older tree; renames use :from.
+  A pure rename therefore compares content across both names, so
+  identical content reports no changes (D6's missing-side-as-empty
+  applies only to genuinely added/deleted files)."
+  [entry]
+  (or (:path entry) (:from entry)))
+
+(defn- clojure-file?
+  "True when the entry's newer-tree path has a Clojure source extension."
+  [entry]
+  (contains? clojure-extensions (fs/extension (entry-new-path entry))))
+
+(defn- delete-temp-tree!
+  "Best-effort removal of a temporary directory; never throws."
+  [dir]
+  (try
+    (fs/delete-tree dir {:must-exist? false})
+    (catch Exception _e nil)))
+
+(defn- read-checkout-source
+  "Read path from a checkout directory. A missing side reads as empty
+  string, so added files report all forms as :added and deleted files
+  all as :removed."
+  [checkout-root path]
+  (let [f (fs/file checkout-root path)]
+    (if (fs/exists? f)
+      (slurp f)
+      "")))
+
+(defn- analyse-clojure-entry
+  "Compare the Clojure file behind entry across the two checkouts.
+  Unexpected per-file exceptions become {:error msg} under :diff,
+  never aborting the range."
+  [entry checkout-a checkout-b]
+  (try
+    (assoc entry :diff
+           (compare-top-level-forms
+            (read-checkout-source checkout-a (entry-old-path entry))
+            (read-checkout-source checkout-b (entry-new-path entry))))
+    (catch Exception e
+      (assoc entry :diff {:error (ex-message e)}))))
+
+(defn diff-revision-range
+  "Analyse changes between two revisions of a local git repository,
+  returning structured results per changed file.
+
+  Listing and revision resolution are delegated to
+  changed-files-between; each endpoint is checked out into a fresh
+  temporary directory (cleaned up on every return path). Clojure
+  files (.clj, .cljc, .cljs) get a :diff key holding the result of
+  compare-top-level-forms. Non-Clojure entries pass through for now.
+
+  Returns {:files [...]} in the sorted order of changed-files-between
+  (empty range yields {:files []}), or {:error msg} on expected
+  failure, reusing that function's error convention. Never throws."
+  [repo-path revision-a revision-b]
+  (let [listed (changed-files-between repo-path revision-a revision-b)]
+    (if (:error listed)
+      listed
+      ;; create-temp-dir returns a java.nio Path; checkout-revision
+      ;; and the file reads below need strings.
+      (let [dir-a (str (fs/create-temp-dir))
+            dir-b (str (fs/create-temp-dir))]
+        (try
+          (let [ca (git/checkout-revision repo-path revision-a dir-a)
+                cb (when-not (:error ca)
+                     (git/checkout-revision repo-path revision-b dir-b))]
+            (if-let [err (or (:error ca) (:error cb))]
+              {:error err}
+              {:files (mapv #(if (clojure-file? %)
+                               (analyse-clojure-entry % (:path ca) (:path cb))
+                               %)
+                            (:files listed))}))
+          (finally
+            (delete-temp-tree! dir-a)
+            (delete-temp-tree! dir-b)))))))
