@@ -204,7 +204,7 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
       `^\d+$`, so an unbounded digit string (e.g. `R99999999999999999999`)
       passes the regex but `(parse-long score)` throws on the JVM,
       contradicting the "never throws" promise. Tighten the pattern to
-      git's real domain (e.g. `^\d1,3}$`, scores are 0–100) so overflow
+      git's real domain (e.g. `^\d1,3}$$`, scores are 0–100) so overflow
       becomes a normal unparsable-record error.
 - [ ] Code: `run-git`'s `(str/trim out)` undercuts the whitespace
       preservation design for the last path — a changed file whose name
