@@ -292,7 +292,7 @@
         (fx/assert-error-matching result
                                   #"must not be inside the source repository")
         (is (not (fs/exists? checkout-dir))
-            "no side effect: directory not created")))))
+            "no side effect: inside-repo check ran before directory creation")))))
 
 (deftest checkout-dir-with-trailing-separator-succeeds
   (testing "canonical-path normalization handles trailing separator"
@@ -458,7 +458,7 @@
         (fx/assert-error-matching
          result #"repo-path must be a string, got: :foo")
         (is (not (fs/exists? checkout-dir))
-            "no side effect: directory not created")))))
+            "no side effect: repo-path type guard ran before directory creation")))))
 
 (deftest checkout-revision-non-string-checkout-dir-gives-error
   (testing "a non-string checkout-dir returns {:error ...}, never throws, and creates no directory"
@@ -472,7 +472,7 @@
         ;; The guard runs before prepare-checkout-dir can create
         ;; anything.
         (is (not (fs/exists? checkout-dir))
-            "no side effect: directory not created")))))
+            "no side effect: checkout-dir type guard ran before directory creation")))))
 
 (deftest parse-name-status-unknown-status-returns-error
   (testing "fabricated unknown status token returns {:error ...}, never throws"

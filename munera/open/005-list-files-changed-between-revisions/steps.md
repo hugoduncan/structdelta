@@ -642,17 +642,26 @@ No must-fix; nice-to-haves only. Consistent and robust verified the
 `(when (integer? ...))` guard still fails meaningfully on regression
 (nil is returned only after an assertion failure has fired).
 
-- [ ] Tests: document `single-rename-score-from-oracle`'s nil-on-failure
-      contract in its docstring ("Returns nil only after recording an
-      assertion failure; callers guard with `(integer? score)`"), so the
-      convention is not implicit and a future edit returning nil without
-      asserting cannot turn the caller's guard into a vacuous pass.
-- [ ] Tests (low priority): flatten `single-rename-score-from-oracle`'s
-      nested `is`/`when` predicate duplication and the caller's
-      comment-blocked `when` wrapper, e.g. throw with explanatory messages
-      embedding the offending token instead of assert-and-return-nil, so
-      the test body is flat arrange → act → assert.
-- [ ] Tests (low priority, optional): the unified `"no side effect:
-      directory not created"` assertion message loses which invariant was
-      broken; consider restoring per-test diagnostic context (e.g. "type
-      guard ran before checkout-dir creation") if it stays cheap.
+- [x] Done: docstring now states the nil-on-failure contract and the
+      `(integer? score)` caller guard. Original item: document
+      `single-rename-score-from-oracle`'s nil-on-failure contract in its
+      docstring ("Returns nil only after recording an assertion failure;
+      callers guard with `(integer? score)`"), so the convention is not
+      implicit and a future edit returning nil without asserting cannot
+      turn the caller's guard into a vacuous pass.
+- [ ] Not done: deliberately kept. Throwing (or even plain
+      `is-not`) would make an oracle format change surface as an
+      unexpected exception in every test run; assert-and-return-nil
+      keeps the failure as one explanatory assertion, and the caller's
+      `(integer? expected-score)` guard makes a downstream comparison
+      vacuous only if someone edits both the helper (to return nil
+      without asserting) and the call site. Cheap mitigation landed:
+      the docstring now pins the contract.
+- [x] Done: each of the three no-side-effect assertions now names the
+      broken invariant ("repo-path type guard ran before directory
+      creation", "checkout-dir type guard ran before directory
+      creation", "inside-repo check ran before directory creation").
+      Original item: the unified `"no side effect: directory not
+      created"` assertion message loses which invariant was broken;
+      consider restoring per-test diagnostic context (e.g. "type guard
+      ran before checkout-dir creation") if it stays cheap.

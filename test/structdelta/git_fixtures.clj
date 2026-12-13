@@ -205,7 +205,11 @@
 (defn single-rename-score-from-oracle
   "Run the -z diff-tree oracle in repo between sha1 and sha2. Assert
   it contains exactly one rename record, and return its similarity
-  score. Keeps string surgery out of test bodies."
+  score. Keeps string surgery out of test bodies.
+
+  Returns nil only after recording an assertion failure (record shape
+  or status token); callers guard with `(integer? score)` so the
+  explanatory assertion surfaces alone."
   [repo sha1 sha2]
   (let [out    (run-git! repo "diff-tree" "-r" "--name-status" "-M" "-z"
                          sha1 sha2)

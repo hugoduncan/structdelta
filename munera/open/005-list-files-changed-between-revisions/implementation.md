@@ -303,3 +303,12 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   range a9a2bd1..010bd76): no must-fix; added 3 follow-up steps to
   steps.md. Note: the robust facet sub-agent's first run produced no
   reportable output and was re-run successfully.
+- Round-23 follow-ups completed (2026-12-13): docstring of
+  `single-rename-score-from-oracle` now pins the nil-on-failure
+  contract and the `(integer? score)` caller guard. The flatten-to-throw
+  item was left unchecked: assert-and-return-nil is deliberate, so an
+  oracle format change surfaces as one explanatory assertion rather than
+  an exception (reason recorded in steps.md). The three no-side-effect
+  assertion messages now name their specific invariant again. Suite
+  green on both runtimes (90 tests / 237 assertions); fmt and lint
+  clean.
