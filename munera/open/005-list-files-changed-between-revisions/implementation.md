@@ -181,3 +181,8 @@
 - Task-test review round 13 (facets: code, tests, docs): no must-fix;
   range dcaba32..dcb5006 verified green on both runtimes. Added 1
   follow-up step to steps.md (pin `vector?` on a non-empty `:files`).
+- Task-test review round 14 (facets: code, tests, docs): no must-fix;
+  range dcaba32..c0b8f65 verified green on both runtimes. Added 4
+  follow-up steps to steps.md (1 low-priority code: `resolve-revision`
+  direct-call non-string throws; 3 task artifacts: TD-03 per-helper
+  round attribution, TD-03 amendment ordering, design.md R6 error list).
