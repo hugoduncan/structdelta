@@ -150,3 +150,50 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
       `spit`, whose encoding depends on host default charset; consider
       writing with explicit UTF-8 or documenting UTF-8 as a suite
       precondition.
+
+## Review follow-ups (implementation review, 2026-12-12, round 4)
+
+- [ ] Tests (must-fix): `run-git-exit` in `git_fixtures.clj` calls
+      `(run-git-result dir args)` instead of `(apply run-git-result dir
+      args)`, so the argv vector reaches `process/shell` as one string;
+      `detached-head-on-success-succeeds` asserts a non-zero exit that
+      comes from the invalid git invocation, not from a detached HEAD.
+      Fix `apply` (or drop the unused helper) and re-verify the test can
+      fail for the right reason.
+- [ ] Tests: R2 tree-to-tree semantics are not regression-sensitive —
+      the fixture history is linear, so a merge-base or HEAD-comparison
+      regression would pass all tests. Add a divergent-branch fixture
+      (compare across a fork) to pin AC1/R2.
+- [ ] Code: `parse-name-status` can throw on an empty status token
+      (`(subs status 0 1)` on `""`, i.e. two consecutive NULs), which
+      contradicts the docstring's "never throws" promise for malformed
+      output. Add a one-line blank-token guard or token-parity check
+      (purely defensive; real git never emits this).
+- [ ] Tests: fixture builders `create-simple-fixture!` and
+      `create-changed-files-fixture!` duplicate ~6 `init`/`config` lines
+      including the hermiticity-critical `GIT_CONFIG_GLOBAL=""`,
+      `commit.gpgsign false`, `diff.renames true`; extract a shared
+      `init-repo!` so future hermiticity fixes apply everywhere.
+- [ ] Tests: facade error tests in `core_test.clj` (tag, abbreviated
+      SHA, non-repo dir, unknown revision) duplicate git-level
+      assertions one layer down; the delegation test already pins the
+      wiring. Consider collapsing to one facade success plus one error
+      case.
+- [ ] Tests: `parse-name-status-two-letter-unknown-status...` (`"X99"`)
+      exercises the same nil-kind error path as `"U"` and adds no new
+      signal; only worth keeping if it becomes a real-but-unhandled
+      pair like `"C100"` (copy) to pin that copies currently error.
+- [ ] Tests: `name-status-records` cross-check inherits `run-git!`'s
+      `str/trim`, which would corrupt whitespace-padded paths; add a
+      comment noting the limitation if fixtures expand.
+- [ ] Task artifacts: TD-02 cites "the design's `parse-name-status!`
+      sketch", but that name appears only in plan.md Approach; point
+      TD-02 at plan.md for clean Systura extraction.
+- [ ] Task artifacts: design.md coverage section and plan.md step 5
+      still state the AC1 oracle is plain `git diff --name-status -M`,
+      but the delivered cross-check uses the `-z` plumbing call; add a
+      "(superseded: oracle is the `-z` diff-tree call)" marker to both.
+- [ ] Code (low priority): `resolve-revision` may spawn up to three git
+      subprocesses per revision (tag, branch, rev-parse); negligible at
+      current scale, but note it if a "compare many revisions" feature
+      lands.

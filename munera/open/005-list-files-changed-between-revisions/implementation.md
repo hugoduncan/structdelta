@@ -61,3 +61,6 @@
   fixture file writes use explicit UTF-8 via `write-file!`. Memoization
   follow-up declined: suite runtime is not noticeable. Gates green on
   both runtimes (78 tests, 193 assertions); fmt and lint clean.
+- Implementation review round 4 (facets: code, tests, docs): one
+  must-fix test bug (`run-git-exit` missing `apply` makes the
+  detached-head assertion dead); added 10 follow-up steps to steps.md.
