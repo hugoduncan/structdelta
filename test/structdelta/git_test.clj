@@ -447,13 +447,18 @@
       (is (find result :error))
       (is (re-find #"malformed rename record" (:error result))))))
 
-(deftest parse-name-status-huge-rename-score-returns-error-succeeds
-  (testing "digit string beyond git's domain errors, never overflows"
-    (let [nul    (str (char 0))
-          result (#'structdelta.git/parse-name-status
-                  (str "R99999999999999999999" nul "a.txt" nul "b.txt" nul))]
-      (is (find result :error))
-      (is (re-find #"malformed rename record" (:error result))))))
+(deftest parse-name-status-rename-score-boundary-returns-correct-result-succeeds
+  (testing "digit string beyond git's domain errors, never overflows; R100 at the bound is accepted, R1000 is not"
+    (let [nul     (str (char 0))
+          huge    (#'structdelta.git/parse-name-status
+                   (str "R99999999999999999999" nul "a.txt" nul "b.txt" nul))
+          boundary (#'structdelta.git/parse-name-status
+                    (str "R100" nul "a.txt" nul "b.txt" nul))
+          over    (#'structdelta.git/parse-name-status
+                   (str "R1000" nul "a.txt" nul "b.txt" nul))]
+      (is (re-find #"malformed rename record" (:error huge)))
+      (is (= 100 (-> boundary :files first :similarity)))
+      (is (re-find #"malformed rename record" (:error over))))))
 
 (deftest changed-files-resolves-tag-and-branch-succeeds
   (testing "AC2: tag and branch inputs resolve like full SHAs"

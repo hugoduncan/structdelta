@@ -91,3 +91,6 @@
   vs narrowed; misleading "Superseded"), fixed in place. Added 5
   follow-up steps to steps.md (4 closed during the round; one
   optional score-width test left unchecked for future work).
+- Round-6 follow-up closed: added near-boundary score-width coverage
+  (`R100` accepted with `:similarity` 100, `R1000` errors) to the
+  rename-score parser test; steps.md item marked done.
