@@ -186,3 +186,10 @@
   follow-up steps to steps.md (1 low-priority code: `resolve-revision`
   direct-call non-string throws; 3 task artifacts: TD-03 per-helper
   round attribution, TD-03 amendment ordering, design.md R6 error list).
+- Round-14 follow-ups addressed: `resolve-revision` guards a non-string
+  `repo-path` (same message as `repo-or-error`; new test pins it);
+  TD-03 attribution corrected per helper (`assert-success` round 2,
+  `assert-error-matching` round 3) and amendment notes reordered;
+  design.md R6 error list now includes the repo-path string guard.
+  Suite green on both runtimes (88 tests / 222 assertions); fmt/lint
+  clean.

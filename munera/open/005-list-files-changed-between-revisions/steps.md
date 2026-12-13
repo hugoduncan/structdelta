@@ -378,20 +378,12 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
 Range reviewed: dcaba32..c0b8f65; suite green on both runtimes
 (87 tests / 220 assertions). No must-fix; nice-to-haves only.
 
-- [ ] Code (low priority): `structdelta.git/resolve-revision` still
-      throws (NullPointerException from `fs/directory?`) when called
-      directly with a non-string `repo-path`, despite its "never
-      throws" docstring; the round-12 guard covers only
-      `repo-or-error`. Add the same `(not (string? repo-path))` guard
-      for symmetry.
-- [ ] Task artifacts: TD-03 round attribution is still wrong for one
-      helper: `assert-success` moved into `git_fixtures` in round 2
-      (95e478d), only `assert-error-matching` in round 3; the round-12
-      fix lumped both into "round 3". Correct per-helper attribution.
-- [ ] Task artifacts: TD-03 amendment notes are out of chronological
-      order and awkwardly wrapped (round-12 note before round-8 note);
-      reorder and rewrap when fixing the attribution above.
-- [ ] Task artifacts: design.md "Error handling (R6)" enumeration does
-      not include the new `repo-path must be a string` guard added in
-      round 12; add one bullet so extraction passes see the full
-      error contract.
+- [x] Code (low priority): `resolve-revision` now guards a non-string
+      `repo-path` with the same `"repo-path must be a string…"` error;
+      pinned by
+      `resolve-revision-non-string-repo-path-gives-error-succeeds`.
+- [x] Task artifacts: TD-03 attribution corrected per helper
+      (`assert-success` moved in round 2, `assert-error-matching` in
+      round 3) and amendment notes reordered chronologically.
+- [x] Task artifacts: design.md "Error handling (R6)" now lists the
+      `repo-path must be a string` guard added in round 12.

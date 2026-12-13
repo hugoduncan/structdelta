@@ -60,34 +60,38 @@
   values, abbreviated SHAs, and expressions like HEAD or main~1 are
   rejected with an error; never throws."
   [repo-path revision]
-  ;; `when-not` does not halt the body; the `if` keeps a non-string
-  ;; from reaching `re-find`, which would throw.
-  (if-not (string? revision)
+  ;; The guards keep non-string inputs from reaching `re-find` or
+  ;; `fs/directory?`, which would throw.
+  (cond
+    (not (string? repo-path))
+    {:error (str "repo-path must be a string, got: " (pr-str repo-path))}
+
+    (not (string? revision))
     {:error (str "revision must be a string, got: " (pr-str revision))}
-    (cond
+
     ;; Full 40-hex SHA: verify it exists
-      (re-find full-sha-re revision)
-      (let [r (run-git repo-path "cat-file" "-e"
-                       (str revision "^{commit}"))]
-        (if (git-ok? r)
-          {:sha revision}
-          {:error (str "revision not found: " revision)}))
+    (re-find full-sha-re revision)
+    (let [r (run-git repo-path "cat-file" "-e"
+                     (str revision "^{commit}"))]
+      (if (git-ok? r)
+        {:sha revision}
+        {:error (str "revision not found: " revision)}))
 
     ;; Named ref: try tag first, then branch
-      :else
-      (let [qualified-ref (resolve-tag-or-branch! repo-path revision)]
-        (if qualified-ref
-          (let [r (run-git repo-path "rev-parse"
-                           (str qualified-ref "^{commit}"))]
-            (if (git-ok? r)
-              {:sha (:out r)}
-              {:error (str "revision not found: " revision)}))
+    :else
+    (let [qualified-ref (resolve-tag-or-branch! repo-path revision)]
+      (if qualified-ref
+        (let [r (run-git repo-path "rev-parse"
+                         (str qualified-ref "^{commit}"))]
+          (if (git-ok? r)
+            {:sha (:out r)}
+            {:error (str "revision not found: " revision)}))
         ;; Ref lookup failed - distinguish abbreviated SHA from unknown
-          (if (re-find abbreviated-sha-re revision)
-            {:error (str "abbreviated commit SHAs are not accepted;"
-                         " provide the full 40-character SHA, got: "
-                         revision)}
-            {:error (str "revision not found: " revision)}))))))
+        (if (re-find abbreviated-sha-re revision)
+          {:error (str "abbreviated commit SHAs are not accepted;"
+                       " provide the full 40-character SHA, got: "
+                       revision)}
+          {:error (str "revision not found: " revision)})))))
 
 (defn- repo-or-error
   "Return nil when repo-path is a git repository, else an

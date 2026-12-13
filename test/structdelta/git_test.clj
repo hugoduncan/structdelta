@@ -431,6 +431,12 @@
      (structdelta.git/changed-files nil "abc" "def")
      #"repo-path must be a string")))
 
+(deftest resolve-revision-non-string-repo-path-gives-error-succeeds
+  (testing "a non-string repo-path returns {:error ...}, never throws"
+    (fx/assert-error-matching
+     (structdelta.git/resolve-revision nil "abc")
+     #"repo-path must be a string")))
+
 (deftest parse-name-status-unknown-status-returns-error-succeeds
   (testing "fabricated unknown status token returns {:error ...}, never throws"
     (let [nul (str (char 0))

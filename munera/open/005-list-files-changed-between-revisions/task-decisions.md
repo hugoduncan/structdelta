@@ -18,12 +18,13 @@ not yet project-wide).
   Recorded as a conscious trade-off. Superseded in review follow-up:
   the copies drifted (git copy sets `core.autocrlf input`, core copy
   did not), so the fixture and `run-git!` moved to a shared test
-  namespace `structdelta.git-fixtures`; the shared assertion helpers
-  (`assert-success`, `assert-error-matching`) moved there too, in
-  round-3 follow-ups. (Amended in place, round 12: attribution was
-  wrong; per steps.md the helpers moved in round 3.) (Amended in place, round 8: the original
-  "per-file assertion helpers stay local" wording became stale when
-  those helpers moved.)
+  namespace `structdelta.git-fixtures`. Per-helper attribution:
+  `assert-success` moved there in round-2 follow-ups,
+  `assert-error-matching` in round-3 follow-ups.
+  (Amended in place, round 8: the original "per-file assertion
+  helpers stay local" wording became stale when those helpers moved.)
+  (Amended in place, round 14: per-helper attribution corrected and
+  amendment notes reordered chronologically.)
 - TD-04. Status dispatch uses a string-key map (`{"A" :added ...}`)
   over `case` on characters: character literals interacted badly with
   the runtime's case dispatch during development, and the map keeps

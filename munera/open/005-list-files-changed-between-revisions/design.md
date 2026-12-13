@@ -115,6 +115,9 @@ All errors are `{:error msg}` maps, matching existing conventions:
 
 - path is not a git repository → `"…: not a git repository"` (same
   message shape as `checkout-revision`).
+- repo-path is not a string → `"repo-path must be a string, got: …"`
+  (added round 12; keeps the "never throws" promise symmetric with
+  the non-string revision guard).
 - revision unresolvable → whatever `resolve-revision` returns (this
   includes the abbreviated-SHA rejection message).
 - unexpected git failure or unparsable output → error naming the git
