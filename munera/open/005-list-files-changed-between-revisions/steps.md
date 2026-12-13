@@ -596,24 +596,37 @@ below. Simple and robust verified `nul-tokens` as behaviourally
 equivalent to the inlined copies it replaces (str/split never returns
 an empty vector for a string input; peek on [] is nil-safe).
 
-- [ ] Tests: `single-rename-score-from-oracle` failure message omits
-      the offending status token, so an oracle-format change surfaces
-      only "what was expected"; embed the token in the message (e.g.
-      `"… score; got status token: " (pr-str head)`), matching the
+- [x] Done: rename assertion message now includes the offending token
+      via `(pr-str head)`, matching the file's value-in-message
+      standard. Original item: `single-rename-score-from-oracle` failure
+      message omits the offending status token, so an oracle-format change
+      surfaces only "what was expected"; embed the token in the message
+      (e.g. `"… score; got status token: " (pr-str head)`), matching the
       file's own value-in-message standard (`assert-success`,
       `assert-error-matching`).
-- [ ] Tests: when a guard in `single-rename-score-from-oracle` fails,
+- [x] Done: caller wraps the score assertions in
+      `(when (integer? expected-score))`, so a helper assertion failure
+      surfaces alone, with no secondary nil comparison. Original item:
+      when a guard in `single-rename-score-from-oracle` fails,
       it returns nil and the calling test proceeds to compare against
       `{:similarity nil}`, producing a noisy secondary failure that
       does not explain the violation; skip or assert upstream so only
       the explanatory assertion surfaces (e.g. caller guards on
       `(integer? expected-score)`).
-- [ ] Tests (low priority, simple facet): flatten the two-level nested
+- [x] Dismissed per the step's stated alternative: the separate count
+      vs pattern failure messages are valued more than flattening, since
+      they distinguish "output shape wrong" from "record not a rename".
+      Original item:
+      flatten the two-level nested
       bail-out in `single-rename-score-from-oracle` (count check →
       rename-pattern check) into one guarded expression if the merged
       assertion message stays meaningful; dismissible if the separate
       count vs pattern failure messages are valued more.
-- [ ] Tests (low priority, consistent facet): align the no-side-effect
+- [x] Done: all three no-side-effect assertions now use the message
+      "no side effect: directory not created"; the `checkout-dir` let
+      binding is padded to the file's 8-space value alignment. Original
+      item:
+      Tests (low priority, consistent facet): align the no-side-effect
       assertion style across the checkout-dir guard-test trio —
       `checkout-revision-non-string-checkout-dir-gives-error` now says
       "the checkout directory was not created" while its sibling repo-path

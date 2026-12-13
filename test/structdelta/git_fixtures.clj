@@ -222,7 +222,8 @@
       (let [head    (first tokens)
             rename? (re-matches #"R[0-9]{1,3}" head)]
         (is rename?
-            "oracle record should be a rename status with a 0-100 score")
+            (str "oracle record should be a rename status with a "
+                 "0-100 score; got status token: " (pr-str head)))
         (when rename?
           (parse-long (subs head 1)))))))
 

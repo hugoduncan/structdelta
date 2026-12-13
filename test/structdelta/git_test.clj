@@ -291,7 +291,8 @@
 
         (fx/assert-error-matching result
                                   #"must not be inside the source repository")
-        (is (not (fs/exists? checkout-dir)))))))
+        (is (not (fs/exists? checkout-dir))
+            "no side effect: directory not created")))))
 
 (deftest checkout-dir-with-trailing-separator-succeeds
   (testing "canonical-path normalization handles trailing separator"
@@ -457,13 +458,13 @@
         (fx/assert-error-matching
          result #"repo-path must be a string, got: :foo")
         (is (not (fs/exists? checkout-dir))
-            "the guard runs before prepare-checkout-dir creates the directory")))))
+            "no side effect: directory not created")))))
 
 (deftest checkout-revision-non-string-checkout-dir-gives-error
   (testing "a non-string checkout-dir returns {:error ...}, never throws, and creates no directory"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
-            checkout-dir   (str temp-dir "/checkout")]
+            checkout-dir        (str temp-dir "/checkout")]
         (fx/assert-error-matching
          (structdelta.git/checkout-revision repo sha1 :foo)
          #"checkout-dir must be a string, got: :foo")
@@ -471,7 +472,7 @@
         ;; The guard runs before prepare-checkout-dir can create
         ;; anything.
         (is (not (fs/exists? checkout-dir))
-            "the checkout directory was not created")))))
+            "no side effect: directory not created")))))
 
 (deftest parse-name-status-unknown-status-returns-error
   (testing "fabricated unknown status token returns {:error ...}, never throws"
@@ -680,13 +681,17 @@
             expected-score (fx/single-rename-score-from-oracle repo sha1 sha2)]
 
         (fx/assert-success result)
-        ;; A 100 score would make the equality below vacuous as a
-        ;; guard against hardcoded scores.
-        (is (not= expected-score 100)
-            "fixture must produce a non-100 similarity score")
-        (is (= [{:status     :renamed
-                 :from       "orig.txt"
-                 :to         "moved.txt"
-                 :similarity expected-score}]
-               (:files result))
-            (str "expected similarity from oracle, got: " result))))))
+        ;; If the oracle helper's shape assertions failed it returned
+        ;; nil; guard on an integer score so only its explanatory
+        ;; assertion surfaces, not a noisy comparison against nil.
+        (when (integer? expected-score)
+          ;; A 100 score would make the equality below vacuous as a
+          ;; guard against hardcoded scores.
+          (is (not= expected-score 100)
+              "fixture must produce a non-100 similarity score")
+          (is (= [{:status     :renamed
+                   :from       "orig.txt"
+                   :to         "moved.txt"
+                   :similarity expected-score}]
+                 (:files result))
+              (str "expected similarity from oracle, got: " result)))))))

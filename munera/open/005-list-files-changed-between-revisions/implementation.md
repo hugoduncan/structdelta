@@ -289,3 +289,13 @@ non-string repo-path precondition in the `resolve-revision` docstring.
   must-fix; range c83d92c..a9a2bd1 reviewed by three sub-agents (one
   facet each); nul-tokens equivalence and fixture determinism verified.
   Added 4 follow-up steps to steps.md, all in the tests facet.
+- Round-22 follow-ups done: oracle-helper rename assertion now embeds
+  the offending status token (`pr-str`); oracle test guards on
+  `(integer? expected-score)` so a helper assertion failure surfaces
+  alone; no-side-effect message unified to "no side effect: directory
+  not created" across the three checkout-dir guard tests; `checkout-dir`
+  binding padded to file convention. Dismissed (per step's stated
+  alternative): flattening the helper's count/pattern bail-outs — the
+  two distinct failure messages distinguish shape vs content violations
+  and are valued more than removing one nesting level. Suite green on
+  both runtimes (90 tests / 237 assertions); fmt and lint clean.
