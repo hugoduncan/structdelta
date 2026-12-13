@@ -4,20 +4,8 @@
    [babashka.process :as process]
    [clojure.string :as str]
    [clojure.test :refer [deftest is testing]]
-   [structdelta.git]))
-
-(defn- run-git!
-  "Run git command in dir. Throws on non-zero exit."
-  [dir & args]
-  (let [{:keys [exit out err]}
-        (apply process/shell
-               {:dir dir :out :string :err :string
-                :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
-               "git" args)]
-    (when-not (zero? exit)
-      (throw (ex-info (str "git failed: " (str/join " " args))
-                      {:exit exit :out out :err err})))
-    (str/trim out)))
+   [structdelta.git]
+   [structdelta.git-fixtures :as fx]))
 
 (defn- git-exit-code!
   "Run git command in dir. Returns exit code without throwing."
@@ -50,21 +38,21 @@
   [dir]
   (let [repo-dir (str dir "/repo")]
     (fs/create-dirs repo-dir)
-    (run-git! repo-dir "init" "-q")
-    (run-git! repo-dir "config" "user.email" "test@example.com")
-    (run-git! repo-dir "config" "user.name" "Test User")
-    (run-git! repo-dir "config" "commit.gpgsign" "false")
-    (run-git! repo-dir "config" "core.autocrlf" "input")
+    (fx/run-git! repo-dir "init" "-q")
+    (fx/run-git! repo-dir "config" "user.email" "test@example.com")
+    (fx/run-git! repo-dir "config" "user.name" "Test User")
+    (fx/run-git! repo-dir "config" "commit.gpgsign" "false")
+    (fx/run-git! repo-dir "config" "core.autocrlf" "input")
     ;; First commit
     (spit (str repo-dir "/file.txt") "version 1\n")
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")
+    (fx/run-git! repo-dir "add" ".")
+    (fx/run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (fx/run-git! repo-dir "rev-parse" "HEAD")
           ;; Second commit
           _ (spit (str repo-dir "/file.txt") "version 2\n")
-          _ (run-git! repo-dir "add" ".")
-          _ (run-git! repo-dir "commit" "-q" "-m" "second commit")
-          sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+          _ (fx/run-git! repo-dir "add" ".")
+          _ (fx/run-git! repo-dir "commit" "-q" "-m" "second commit")
+          sha2 (fx/run-git! repo-dir "rev-parse" "HEAD")]
       {:repo repo-dir :sha1 sha1 :sha2 sha2})))
 
 (defmacro with-checkout-fixture
@@ -98,7 +86,7 @@
     (with-checkout-fixture
       (assert-success result)
       (is (= 1 (Integer/parseInt
-                (run-git! checkout-dir "rev-list" "--count" "HEAD")))))))
+                (fx/run-git! checkout-dir "rev-list" "--count" "HEAD")))))))
 
 (deftest return-map-path-equals-input-directory-succeeds
   (testing ":path in return map equals the input directory"
@@ -111,7 +99,7 @@
     (with-checkout-fixture
       (assert-success result)
       (let [git-dir
-            (run-git! checkout-dir "rev-parse" "--git-dir")]
+            (fx/run-git! checkout-dir "rev-parse" "--git-dir")]
         (is (not (str/blank? git-dir)))))))
 
 (deftest tag-resolves-to-same-sha-succeeds
@@ -119,8 +107,8 @@
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
             checkout-dir        (str temp-dir "/checkout-tag")
-            _                   (run-git! repo "tag" "-a" "v1.0"
-                                          sha1 "-m" "tag v1.0")
+            _                   (fx/run-git! repo "tag" "-a" "v1.0"
+                                             sha1 "-m" "tag v1.0")
             result              (structdelta.git/checkout-revision
                                  repo "v1.0" checkout-dir)]
 
@@ -132,7 +120,7 @@
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
             checkout-dir        (str temp-dir "/checkout-branch")
-            _                   (run-git! repo "branch" "release-v1" sha1)
+            _                   (fx/run-git! repo "branch" "release-v1" sha1)
             result              (structdelta.git/checkout-revision
                                  repo "release-v1" checkout-dir)]
 
@@ -143,19 +131,19 @@
   (testing "source repo working tree is clean after call"
     (with-checkout-fixture
       (assert-success result)
-      (is (= "" (run-git! repo "status" "--porcelain"))))))
+      (is (= "" (fx/run-git! repo "status" "--porcelain"))))))
 
 (deftest source-repo-refs-unchanged-after-checkout-succeeds
   (testing "source repo refs unchanged after call"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
             checkout-dir        (str temp-dir "/checkout")
-            refs-before         (run-git! repo "show-ref")
+            refs-before         (fx/run-git! repo "show-ref")
             result              (structdelta.git/checkout-revision
                                  repo sha1 checkout-dir)]
 
         (assert-success result)
-        (is (= refs-before (run-git! repo "show-ref")))))))
+        (is (= refs-before (fx/run-git! repo "show-ref")))))))
 
 (deftest non-repo-path-gives-error
   (testing "non-repo path gives clear error"
@@ -271,10 +259,10 @@
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1 sha2]} (create-fixture-repo! temp-dir)
             checkout-dir              (str temp-dir "/checkout")
-            _                         (run-git! repo "tag" "-a" "shared-name"
-                                                sha1 "-m" "tag at first commit")
-            _                         (run-git! repo "branch"
-                                                "shared-name" sha2)
+            _                         (fx/run-git! repo "tag" "-a" "shared-name"
+                                                   sha1 "-m" "tag at first commit")
+            _                         (fx/run-git! repo "branch"
+                                                   "shared-name" sha2)
             result                    (structdelta.git/checkout-revision
                                        repo "shared-name" checkout-dir)]
 
@@ -309,7 +297,7 @@
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (create-fixture-repo! temp-dir)
             checkout-dir        (str temp-dir "/checkout")
-            _                   (run-git! repo "branch" "abcdef1" sha1)
+            _                   (fx/run-git! repo "branch" "abcdef1" sha1)
             result              (structdelta.git/checkout-revision
                                  repo "abcdef1" checkout-dir)]
 
@@ -364,13 +352,13 @@
     (with-checkout-fixture
       (assert-success result)
       (is (= (:sha result)
-             (run-git! checkout-dir "rev-parse" "HEAD"))))))
+             (fx/run-git! checkout-dir "rev-parse" "HEAD"))))))
 
 (deftest checkout-has-no-remotes-succeeds
   (testing "init+fetch approach leaves no remote configuration"
     (with-checkout-fixture
       (assert-success result)
-      (is (str/blank? (run-git! checkout-dir "remote"))))))
+      (is (str/blank? (fx/run-git! checkout-dir "remote"))))))
 
 (deftest sibling-directory-with-shared-prefix-succeeds
   (testing "naive starts-with? check would mistake shared-prefix sibling"
@@ -382,55 +370,13 @@
 
         (assert-success result)))))
 
-(defn- create-changed-files-fixture!
-  "Create a git repo in dir with two commits for changed-files tests.
-  Returns {:repo path :sha1 s :sha2 s}.
-
-  Commit 1 contains: keep.txt, change.txt ('version 1'), gone.txt,
-  added.txt, my file.txt.
-  Commit 2 changes change.txt ('version 2'), deletes added.txt and
-  gone.txt, adds notes.md (non-Clojure), renames keep.txt ->
-  kept/file.txt and 'my file.txt' -> 'wörld.txt' (content-preserving,
-  via git mv).
-
-  A tag v1.0 is placed on commit 1."
-  [dir]
-  (let [repo-dir (str dir "/repo")]
-    (fs/create-dirs repo-dir)
-    (run-git! repo-dir "init" "-q")
-    (run-git! repo-dir "config" "user.email" "test@example.com")
-    (run-git! repo-dir "config" "user.name" "Test User")
-    (run-git! repo-dir "config" "commit.gpgsign" "false")
-    ;; First commit
-    (spit (str repo-dir "/keep.txt") "keep me\n")
-    (spit (str repo-dir "/change.txt") "version 1\n")
-    (spit (str repo-dir "/gone.txt") "to be deleted\n")
-    (spit (str repo-dir "/my file.txt") "space in name\n")
-    (spit (str repo-dir "/added.txt") "temporary addition\n")
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      ;; Second commit: content-preserving renames
-      (fs/create-dirs (str repo-dir "/kept"))
-      (run-git! repo-dir "mv" "keep.txt" "kept/file.txt")
-      (run-git! repo-dir "mv" "my file.txt" "wörld.txt")
-      (run-git! repo-dir "rm" "-q" "added.txt" "gone.txt")
-      (spit (str repo-dir "/change.txt") "version 2\n")
-      ;; notes.md is a non-Clojure file added in this commit.
-      (spit (str repo-dir "/notes.md") "# notes\n")
-      (run-git! repo-dir "add" ".")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        (run-git! repo-dir "tag" "v1.0" sha1)
-        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
-
 (defn- name-status-records
   "Run git diff-tree -r --name-status -M -z in dir and return a set of
   normalised records, for cross-checking changed-files output. Uses
   the same plumbing call as production, so non-ASCII paths are raw."
   [dir sha-a sha-b]
-  (let [out (run-git! dir "diff-tree" "-r" "--name-status" "-M" "-z"
-                      sha-a sha-b)
+  (let [out (fx/run-git! dir "diff-tree" "-r" "--name-status" "-M" "-z"
+                         sha-a sha-b)
         nul (str (char 0))
         tokens (remove str/blank? (loop [sq   out
                                          acc  []]
@@ -453,7 +399,7 @@
 (deftest changed-files-returns-expected-entries-succeeds
   (testing "AC1: exact added/modified/deleted entries and renames"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+      (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
             result                    (structdelta.git/changed-files
                                        repo sha1 sha2)]
 
@@ -480,7 +426,7 @@
 (deftest changed-files-excludes-unchanged-and-includes-non-clojure-succeeds
   (testing "AC1: unchanged files absent, non-Clojure files present"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+      (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
             result                    (structdelta.git/changed-files
                                        repo sha1 sha2)]
 
@@ -497,7 +443,7 @@
 (deftest changed-files-matches-git-diff-name-status-succeeds
   (testing "AC1 cross-check: normalised sets match git diff --name-status -M"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+      (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
             result                    (structdelta.git/changed-files
                                        repo sha1 sha2)]
 
@@ -515,7 +461,7 @@
 (deftest changed-files-identical-revisions-yields-empty-files-succeeds
   (testing "identical revisions return {:files []}"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1]} (create-changed-files-fixture! temp-dir)
+      (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)
             result               (structdelta.git/changed-files
                                   repo sha1 sha1)]
 
@@ -541,7 +487,7 @@
 (deftest changed-files-resolves-tag-and-branch-succeeds
   (testing "AC2: tag and branch inputs resolve like full SHAs"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+      (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
             by-sha                    (structdelta.git/changed-files
                                        repo sha1 sha2)
             by-tag                    (structdelta.git/changed-files
@@ -555,9 +501,9 @@
 (deftest changed-files-branch-input-resolves-succeeds
   (testing "AC2: branch input resolves to the same result as the SHAs"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
-            _                         (run-git! repo "branch"
-                                                "later-branch" sha2)
+      (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
+            _                         (fx/run-git! repo "branch"
+                                                   "later-branch" sha2)
             by-sha                    (structdelta.git/changed-files
                                        repo sha1 sha2)
             by-branch                 (structdelta.git/changed-files
@@ -571,7 +517,7 @@
 (deftest changed-files-abbreviated-sha-gives-error-succeeds
   (testing "AC2: abbreviated SHA gives the inherited rejection error"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1 sha2]} (create-changed-files-fixture! temp-dir)
+      (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
             result                    (structdelta.git/changed-files
                                        repo (subs sha1 0 7) sha2)]
 
@@ -590,7 +536,7 @@
 (deftest changed-files-unknown-revision-gives-error-succeeds
   (testing "AC3: unknown revision strings return {:error ...}, not a throw"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1]} (create-changed-files-fixture! temp-dir)]
+      (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)]
 
         (assert-error-matching
          (structdelta.git/changed-files repo sha1 "no-such-ref")
@@ -599,3 +545,22 @@
         (assert-error-matching
          (structdelta.git/changed-files repo "no-such-ref" sha1)
          #"revision not found")))))
+
+(deftest parse-name-status-preserves-whitespace-padded-filename-succeeds
+  (testing "a filename with only whitespace characters is kept"
+    (let [nul    (str (char 0))
+          result (#'structdelta.git/parse-name-status
+                  (str "A" nul "   " nul))]
+      (is (= [{:status :added :path "   "}] (:files result))))))
+
+(deftest changed-files-returns-sorted-entries-succeeds
+  (testing "Q-01: :files is sorted by path for deterministic output"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
+            result                    (structdelta.git/changed-files
+                                       repo sha1 sha2)]
+
+        (assert-success result)
+        ;; Entry key is :from for renames, :path otherwise.
+        (is (= (sort-by #(or (:from %) (:path %)) (:files result))
+               (:files result)))))))

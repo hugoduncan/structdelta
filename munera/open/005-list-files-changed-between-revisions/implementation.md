@@ -28,3 +28,11 @@
 - Implementation review (facets: code, tests, docs): no must-fix in
   code; one must-fix test-hermeticity issue and 12 follow-up items added
   to steps.md.
+- Addressed 11 of the 12 review follow-ups: shared `structdelta.git-fixtures`
+  test namespace (fixture sets `diff.renames true`, fixes drift); parser now
+  strips only the single trailing empty NUL token; new tests for whitespace
+  filename and sorted `:files`; hoisted status-kind map; extracted `repo-or-error`
+  repo check; renamed `resolved` to `res-error`; refreshed namespace, README, and
+  scope-note docstrings; removed "design D3" citation from `resolve-revision`.
+- Quality gates green after follow-up work: `bb test`, `clj -M:test` (77 tests,
+  0 failures), `bb fmt check`, `bb lint` all clean.

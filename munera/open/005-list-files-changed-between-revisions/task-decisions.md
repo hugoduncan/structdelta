@@ -13,8 +13,11 @@ not yet project-wide).
 - TD-03. Fixture builder placement: duplicated minimal helpers in
   `git_test.clj` and `core_test.clj` rather than a shared namespace;
   the duplication is small and keeps each test file self-contained.
-  Recorded as a conscious trade-off; revisit if a third consumer needs
-  the fixture.
+  Recorded as a conscious trade-off. Superseded in review follow-up:
+  the copies drifted (git copy sets `core.autocrlf input`, core copy
+  did not), so the fixture and `run-git!` moved to a shared test
+  namespace `structdelta.git-fixtures`; per-file assertion helpers stay
+  local.
 - TD-04. Status dispatch uses a string-key map (`{"A" :added ...}`)
   over `case` on characters: character literals interacted badly with
   the runtime's case dispatch during development, and the map keeps

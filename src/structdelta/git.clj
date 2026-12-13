@@ -1,5 +1,7 @@
 (ns structdelta.git
-  "Shallow checkout of a single revision from a local git repository."
+  "Read-only queries against a local git repository: shallow checkout of a
+  single revision, revision resolution (full SHA, tag, or branch name), and
+  listing files changed between two revisions."
   (:require [babashka.fs :as fs]
             [babashka.process :as process]
             [clojure.string :as str]))
@@ -45,8 +47,9 @@
 
 (defn resolve-revision
   "Resolve revision to a full commit SHA in repo-path.
-  Returns {:sha s} or {:error msg}. Accepts only full 40-hex SHAs,
-  tag names, and branch names (design D3)."
+  Returns {:sha s} or {:error msg}. A revision is accepted only as a
+  full 40-character hex SHA, a tag name, or a branch name. Abbreviated
+  SHAs and expressions like HEAD or main~1 are rejected."
   [repo-path revision]
   (cond
     ;; Full 40-hex SHA: verify it exists
@@ -72,6 +75,13 @@
                        " provide the full 40-character SHA, got: "
                        revision)}
           {:error (str "revision not found: " revision)})))))
+
+(defn- repo-or-error
+  "Return nil when repo-path is a git repository, else an
+  {:error msg} map."
+  [repo-path]
+  (when-not (git-ok? (run-git repo-path "rev-parse" "--git-dir"))
+    {:error (str repo-path ": not a git repository")}))
 
 (defn- prepare-checkout-dir
   "Validate and create checkout-dir.
@@ -130,23 +140,27 @@
                  parents); must not be inside repo-path; must not
                  already exist and be non-empty"
   [repo-path revision checkout-dir]
-  (let [repo-check (run-git repo-path "rev-parse" "--git-dir")]
-    (if (git-ok? repo-check)
-      (let [resolved (resolve-revision repo-path revision)]
-        (if-let [err (:error resolved)]
-          {:error err}
-          (let [sha       (:sha resolved)
-                dir-error (prepare-checkout-dir repo-path
-                                                checkout-dir)]
-            (if dir-error
-              dir-error
-              (perform-checkout repo-path sha checkout-dir)))))
-      {:error (str repo-path ": not a git repository")})))
+  (if-let [repo-error (repo-or-error repo-path)]
+    repo-error
+    (let [resolved (resolve-revision repo-path revision)]
+      (if-let [err (:error resolved)]
+        {:error err}
+        (let [sha       (:sha resolved)
+              dir-error (prepare-checkout-dir repo-path
+                                              checkout-dir)]
+          (if dir-error
+            dir-error
+            (perform-checkout repo-path sha checkout-dir)))))))
 
 (defn- entry-key
   "Sort key for a parsed file entry."
   [entry]
   (or (:from entry) (:path entry)))
+
+(def ^:private status-kinds
+  "Closed vocabulary mapping diff-tree status letters to entry kinds."
+  {"A" :added    "M" :modified
+   "D" :deleted  "R" :renamed})
 
 (defn- parse-name-status
   "Parse git diff-tree -r --name-status -M -z NUL-delimited output
@@ -162,7 +176,11 @@
                           (conj acc s)
                           (recur (subs s (inc idx))
                                  (conj acc (subs s 0 idx))))))
-        tokens      (vec (remove str/blank? tokens))
+        ;; -z output ends with a NUL, so the last token is empty;
+        ;; strip only that one so whitespace-padded filenames survive.
+        tokens      (if (str/blank? (peek tokens))
+                      (pop tokens)
+                      tokens)
         token-count (count tokens)]
     (loop [i   0
            acc []]
@@ -171,9 +189,7 @@
 
         :else
         (let [status   (nth tokens i)
-              kind     {"A" :added    "M" :modified
-                        "D" :deleted  "R" :renamed}
-              kind     (kind (subs status 0 1))]
+              kind     (status-kinds (subs status 0 1))]
           (cond
             (contains? #{:added :modified :deleted} kind)
             (if (< (inc i) token-count)
@@ -218,14 +234,14 @@
   revision-a  - base revision: full SHA, tag name, or branch name
   revision-b  - target revision, same syntax as revision-a"
   [repo-path revision-a revision-b]
-  (if-not (git-ok? (run-git repo-path "rev-parse" "--git-dir"))
-    {:error (str repo-path ": not a git repository")}
+  (if-let [repo-error (repo-or-error repo-path)]
+    repo-error
     (let [ra       (resolve-revision repo-path revision-a)
           rb       (when-not (:error ra)
                      (resolve-revision repo-path revision-b))
-          resolved (or (:error ra) (:error rb))]
-      (if resolved
-        {:error resolved}
+          res-error (or (:error ra) (:error rb))]
+      (if res-error
+        {:error res-error}
         (let [r (run-git repo-path "diff-tree" "-r" "--name-status"
                          "-M" "-z" (:sha ra) (:sha rb))]
           (if-not (git-ok? r)
