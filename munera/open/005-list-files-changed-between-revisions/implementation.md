@@ -94,3 +94,9 @@
 - Round-6 follow-up closed: added near-boundary score-width coverage
   (`R100` accepted with `:similarity` 100, `R1000` errors) to the
   rename-score parser test; steps.md item marked done.
+- Implementation review round 7 (facets: code, tests, docs): no
+  must-fix; suite green on both runtimes (81 tests). Added 5 follow-up
+  steps to steps.md (env-var isolation in `run-git`; non-commit-object
+  revision coverage; binary-file case; non-100 rename similarity; stale
+  TAB record in design.md spike note). Docs and task artifacts
+  otherwise consistent with delivered behaviour.

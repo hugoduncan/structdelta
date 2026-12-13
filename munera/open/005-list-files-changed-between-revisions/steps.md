@@ -238,3 +238,32 @@ All facets reviewed clean (no must-fix). Nice-to-haves only:
       `$`" misattributes anchoring — `re-matches` anchors fully; the
       `$` is redundant. Comment placement also sits above the whole
       `cond` rather than the rename branch. Cosmetic; not worth churn.
+
+## Review follow-ups (implementation review, 2026-12-12, round 7)
+
+- [ ] Code (low priority): `run-git` does not neutralize inherited
+      `GIT_DIR`/`GIT_WORK_TREE`/`GIT_OBJECT_DIRECTORY`/`GIT_INDEX_FILE`;
+      `babashka.process/shell` `:env` is merged over the host env, so a
+      caller with these set runs every query against an unrelated
+      repository (silently wrong results). Add nil values for these keys
+      to the `:env` map (verify bb.process nil-removal semantics first),
+      mirroring the existing `GIT_CONFIG_*` hermiticity handling.
+- [ ] Tests: no test covers a valid revision that names a non-commit
+      object (e.g. a tag on a tree or blob); the `^{commit}` peel in
+      `resolve-revision` enforcing "both revisions must be commits" has
+      zero coverage, so dropping the peel would pass the suite. Add a
+      fixture tag on a tree/blob and assert `{:error ...}`, no throw.
+- [ ] Tests (low priority): R4 lists binary inputs but the fixture has
+      only non-Clojure text; add one binary file (NUL/invalid-UTF-8
+      bytes) changed between fixture commits and pin its entry name, so
+      later trimming/encoding "help" is caught. Fold into the AC1
+      expected-entry set (bump the count assertion).
+- [ ] Tests (very low priority): all end-to-end renames are content
+      preserving (`:similarity` 100); nothing pins a non-100 score
+      transported unmodified. Optionally add a modified rename and derive
+      the expected score from the `-z` diff-tree oracle, no magic number.
+- [ ] Task artifacts: design.md "Spike findings" bullet shows the `-M`
+      record as TAB-separated (`R100<TAB>old<TAB>new`) while the Parsing
+      section and delivered code use NUL-delimited records; amend to
+      `R100\0old\0new` or annotate "(spike without `-z`; delivered form
+      is NUL-delimited)" so a later extraction pass is not misled.
