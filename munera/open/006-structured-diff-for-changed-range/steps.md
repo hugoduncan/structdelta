@@ -37,3 +37,24 @@
       and `bb test` all green (R8, AC7)
 - [x] Step 9: record execution decisions in `task-decisions.md`; fill
       `implementation.md`; commit
+## Review follow-ups (2026-12-13 implementation review)
+
+- [ ] Fix pathspec globbing/magic-prefix bug in `changed-lines-result`:
+      filenames containing wildcards (`*`, `?`) or starting with `:`
+      are silently mis-interpreted by git — hunks from other files can
+      merge into one entry, or a changed file reports empty ranges.
+      Pass the pathspec as `":(literal)" + path`; add regression tests
+      for a wildcard-containing and a `:`-prefixed filename (reviewer
+      verified the fix direction empirically).
+
+- [ ] Decide and record treatment of mode-only changes (chmod without
+      content change): currently they hit the no-hunk-header guard and
+      report `{:lines {:error ...}}`, conflating them with binary
+      changes. Either report `{:lines []}` or document mode-only →
+      error; record as a task decision either way.
+
+- [ ] Move both `fs/create-temp-dir` calls inside the `try` (or guard
+      creation) in `diff-revision-range`: if the second creation throws,
+      the first temp dir leaks and an exception propagates, violating
+      the documented "never throws" contract and R3 cleanup. Trivial fix;
+      add or extend a test if practical.

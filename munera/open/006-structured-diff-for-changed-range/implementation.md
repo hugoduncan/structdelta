@@ -113,3 +113,8 @@
 - 2026-12-13 (slice 3): final verification green: `bb fmt check`,
   `bb lint` (0 errors, 0 warnings), `clj -M:test` and `bb test` both
   107 tests / 294 assertions, 0 failures/errors.
+
+- 2026-12-13: implementation review (3 facets: coverage, simplification,
+  robustness; commits 7df3655..57e848a). Coverage and simplification
+  clean. Robustness found 1 major (pathspec glob/magic bug in line
+  ranges) and 2 minor issues; added 3 follow-up steps to steps.md.
