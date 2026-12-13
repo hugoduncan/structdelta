@@ -357,6 +357,8 @@
                                        repo sha1 sha2)]
 
         (fx/assert-success result)
+        (is (= 6 (count (:files result)))
+            "exact entry count: no duplicate records")
         (is (= #{[:added "notes.md"]
                  [:deleted "added.txt"]
                  [:deleted "gone.txt"]
@@ -442,6 +444,14 @@
     (let [nul    (str (char 0))
           result (#'structdelta.git/parse-name-status
                   (str "R100" nul "only-one-path" nul))]
+      (is (find result :error))
+      (is (re-find #"malformed rename record" (:error result))))))
+
+(deftest parse-name-status-huge-rename-score-returns-error-succeeds
+  (testing "digit string beyond git's domain errors, never overflows"
+    (let [nul    (str (char 0))
+          result (#'structdelta.git/parse-name-status
+                  (str "R99999999999999999999" nul "a.txt" nul "b.txt" nul))]
       (is (find result :error))
       (is (re-find #"malformed rename record" (:error result))))))
 

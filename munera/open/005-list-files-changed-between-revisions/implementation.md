@@ -80,3 +80,9 @@
   runtimes (80 tests, 198 assertions); fmt and lint clean.
 - Implementation review round 5 (facets: code, tests, docs): no
   must-fix; added 4 follow-up steps to steps.md. Docs facet clean.
+- Round 5: tightened rename-score pattern to git's real domain
+  (`[0-9]{1,3}$`) so huge digit strings error instead of overflowing
+  `parse-long`; recorded the `run-git` trim limitation for
+  whitespace-ending last paths; added exact entry-count assertion and
+  a huge-score parser test; skipped fixture macro (low value); synced
+  TD-06 with the new pattern. bb/clojure tests, fmt, lint green.

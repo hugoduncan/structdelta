@@ -8,7 +8,9 @@
 
 (def ^:private full-sha-re #"^[0-9a-f]{40}$")
 (def ^:private abbreviated-sha-re #"^[0-9a-f]{7,39}$")
-(def ^:private score-digits-re #"^\d+$")
+;; Rename scores are 0-100 (git emits at most three digits). Bounding
+;; the pattern keeps `parse-long` from ever throwing on overflow.
+(def ^:private score-re #"[0-9]{1,3}$")
 
 (defn- run-git
   "Run git with args in dir. Returns {:exit n :out s :err s}.
@@ -183,22 +185,27 @@
 
         :else
         (let [status (nth tokens i)]
+          ;; Defensive: real git never emits an empty status token
+          ;; (two consecutive NULs); the guard keeps "never throws".
           (cond
-            ;; Defensive: real git never emits an empty status token
-            ;; (two consecutive NULs); the guard keeps "never throws".
             (str/blank? status)
             {:error "unparsable diff-tree output: empty status token"}
 
             :else
             (let [kind (status-kinds (subs status 0 1))]
+              ;; Scores are 0-100, so at most three digits; anything
+              ;; else in the suffix is an unparsable record. The
+              ;; pattern is anchored with `$` so `parse-long` cannot
+              ;; overflow on huge digit strings.
               (cond
                 (nil? kind)
                 {:error (str "unknown diff-tree status: " status)}
 
                 (= kind :renamed)
                 (let [score      (subs status 1)
+                      valid?     (re-matches score-re score)
                       two-after? (<= (+ i 2) (dec token-count))]
-                  (if (and two-after? (re-find score-digits-re score))
+                  (if (and two-after? valid?)
                     (recur (+ i 3)
                            (conj acc {:status     :renamed
                                       :from       (nth tokens (inc i))
@@ -208,6 +215,9 @@
                                  " rename record " status)}))
 
                 :else
+                ;; Note: `run-git` trims its output, so a path that
+                ;; sorts last and ends in whitespace loses trailing
+                ;; spaces. Accepted limitation.
                 (if (< (inc i) token-count)
                   (recur (+ i 2)
                          (conj acc {:status kind
