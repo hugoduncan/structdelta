@@ -671,7 +671,9 @@ No must-fix; nice-to-haves only. Consistent and robust verified the
 Range reviewed: 010bd76..fcec45b; facets: simple, consistent, robust.
 No must-fix or nice-to-have; one low-priority item.
 
-- [ ] Tests (low priority): delete the comment "The guard runs before
+- [x] Done: comment deleted; the assertion message alone conveys the
+      ordering invariant, consistent with its two siblings. Original
+      item: delete the comment "The guard runs before
       prepare-checkout-dir can create anything" above the assertion in
       `checkout-revision-non-string-checkout-dir-gives-error`
       (`git_test.clj`); its two siblings convey the same ordering

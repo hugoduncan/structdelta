@@ -315,3 +315,7 @@ non-string repo-path precondition in the `resolve-revision` docstring.
 - Test-shaper review round 24 (facets: simple, consistent, robust;
   range 010bd76..fcec45b): no must-fix; added 1 follow-up step to
   steps.md.
+- Round-24 follow-up executed: deleted the redundant ordering comment
+  in `checkout-revision-non-string-checkout-dir-gives-error`; the two
+  sibling guard tests already convey the invariant via assertion
+  messages alone. Suite green on both runtimes; fmt and lint clean.

@@ -469,8 +469,6 @@
          (structdelta.git/checkout-revision repo sha1 :foo)
          #"checkout-dir must be a string, got: :foo")
 
-        ;; The guard runs before prepare-checkout-dir can create
-        ;; anything.
         (is (not (fs/exists? checkout-dir))
             "no side effect: checkout-dir type guard ran before directory creation")))))
 
