@@ -159,3 +159,7 @@
 - Implementation review round 11 (facets: code, tests, docs): all
   facets clean; no new issues or follow-up steps for range
   b1fbb07..c331c7f.
+- Task-test review round 12 (facets: code, tests, docs): no must-fix;
+  tests clean. Added 4 follow-up steps to steps.md (2 code: `:files`
+  is a seq not the documented vector; non-string `repo-path` throws;
+  2 task artifacts: TD-06 regex quote and TD-03 round attribution).
