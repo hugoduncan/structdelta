@@ -1,6 +1,8 @@
 (ns structdelta.core
   "The library entry point for structdelta."
   (:require [babashka.fs :as fs]
+            [babashka.process :as process]
+            [clojure.string :as str]
             [rewrite-clj.node :as node]
             [rewrite-clj.parser :as p]
             [structdelta.git :as git]))
@@ -197,6 +199,61 @@
   [entry]
   (contains? clojure-extensions (fs/extension (entry-new-path entry))))
 
+(defn- changed-lines-result
+  "Run git diff -U0 in repo-path for one path and parse the hunk
+  headers. Returns {:lines [...]} with
+  {:old-start :old-count :new-start :new-count} records (omitted
+  counts default to 1), or {:error msg} when git fails or a header
+  cannot be parsed. Never throws."
+  [repo-path sha-a sha-b path]
+  (try
+    ;; Same environment hygiene as structdelta.git's private run-git:
+    ;; trimmed output, GIT_CONFIG_* cleared, continue on non-zero exit
+    ;; (D4 accepts this duplication).
+    (let [{:keys [exit out err]}
+          (process/shell
+           {:dir repo-path :out :string :err :string :continue true
+            :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
+           "git" "diff" "-U0" sha-a sha-b "--" path)]
+      (if-not (zero? exit)
+        {:error (str "git diff failed for " path ": " (str/trim err))}
+        (let [hunk-re #"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@"
+              lines   (str/split-lines (str out))
+              header? #(str/starts-with? % "@@")
+              records (keep
+                       (fn [line]
+                         (when-let [[_ os oc ns' nc]
+                                    (re-find hunk-re line)]
+                           {:old-start (parse-long os)
+                            :old-count (parse-long (or oc "1"))
+                            :new-start (parse-long ns')
+                            :new-count (parse-long (or nc "1"))}))
+                       lines)]
+          (cond
+            ;; A non-empty diff with no parsable hunk header (e.g. a
+            ;; binary change, which prints "Binary files ... differ"
+            ;; with no @@ lines) cannot yield line ranges; surface it
+            ;; as an error instead of silently reporting none (R6).
+            (and (seq out) (not-any? header? lines))
+            {:error (str "no hunk headers in diff output for " path)}
+
+            :else
+            {:lines (vec records)}))))
+    (catch Exception e
+      {:error (ex-message e)})))
+
+(defn- analyse-non-clojure-entry
+  "Report changed line ranges for the non-Clojure file behind entry.
+  The diff runs against the original repository's two resolved SHAs
+  and the :to path for renames; no file text or parsed forms ever
+  appear in the result."
+  [entry repo-path sha-a sha-b]
+  (let [{:keys [error lines]} (changed-lines-result repo-path sha-a sha-b
+                                                    (entry-new-path entry))]
+    (if error
+      (assoc entry :lines {:error error})
+      (assoc entry :lines lines))))
+
 (defn- delete-temp-tree!
   "Best-effort removal of a temporary directory; never throws."
   [dir]
@@ -235,7 +292,9 @@
   changed-files-between; each endpoint is checked out into a fresh
   temporary directory (cleaned up on every return path). Clojure
   files (.clj, .cljc, .cljs) get a :diff key holding the result of
-  compare-top-level-forms. Non-Clojure entries pass through for now.
+  compare-top-level-forms. Non-Clojure entries get a :lines key
+  holding changed-range records from git diff -U0 against the two
+  resolved SHAs.
 
   Returns {:files [...]} in the sorted order of changed-files-between
   (empty range yields {:files []}), or {:error msg} on expected
@@ -254,10 +313,15 @@
                      (git/checkout-revision repo-path revision-b dir-b))]
             (if-let [err (or (:error ca) (:error cb))]
               {:error err}
-              {:files (mapv #(if (clojure-file? %)
-                               (analyse-clojure-entry % (:path ca) (:path cb))
-                               %)
-                            (:files listed))}))
+              ;; The resolved SHAs are the line-range endpoints, so
+              ;; named refs need not remain resolvable mid-call (D4).
+              {:files (mapv
+                       (fn [entry]
+                         (if (clojure-file? entry)
+                           (analyse-clojure-entry entry (:path ca) (:path cb))
+                           (analyse-non-clojure-entry entry repo-path
+                                                      (:sha ca) (:sha cb))))
+                       (:files listed))}))
           (finally
             (delete-temp-tree! dir-a)
             (delete-temp-tree! dir-b)))))))

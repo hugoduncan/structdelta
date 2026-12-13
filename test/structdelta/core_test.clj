@@ -351,8 +351,10 @@
                             :removed ['(def x 1)]}}
                  clj-entry)))))))
 
-(deftest diff-revision-range-non-clojure-entry-passes-through-unchanged
-  (testing "non-Clojure entries pass through unchanged: no :diff, no :lines"
+(deftest diff-revision-range-added-non-clojure-entry-has-single-line-hunk
+  ;; An added non-Clojure file reports one changed range covering all
+  ;; its lines; no text or forms ever appear in the entry.
+  (testing "non-Clojure entries get :lines with hunk records, not :diff"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (create-clj-change-fixture! temp-dir)
             result                    (structdelta.core/diff-revision-range repo sha1 sha2)]
@@ -361,7 +363,135 @@
         (let [txt-entry (first (filter #(= "notes.txt" (:path %))
                                        (:files result)))]
           (is txt-entry "expected an entry for notes.txt")
-          (is (= {:status :added :path "notes.txt"} txt-entry)))))))
+          (is (= {:status :added :path "notes.txt"
+                  :lines [{:old-start 0 :old-count 0
+                           :new-start 1 :new-count 1}]}
+                 txt-entry)))))))
+
+(defn- create-non-clojure-modification-fixture!
+  ;; A repo with one non-Clojure modification and one Clojure edit, so
+  ;; line-range expectations cannot be confused by another file's hunks.
+  "Create a git repo in dir with two commits for diff-revision-range
+  tests. Returns {:repo path :sha1 s :sha2 s}.
+
+  Commit 1 contains notes.md (l1..l5) and src.clj ('(def x 1)').
+  Commit 2 edits notes.md line 2 only (l2 -> L2, plus a pure
+  single-line insertion after l3 whose omitted count is the default
+  1), and src.clj ('(def x 1)' -> '(def x 2)') so the range also has
+  a Clojure entry."
+  [dir]
+  (let [repo-dir (fx/init-repo! (str dir "/repo"))]
+    (fx/write-file! repo-dir "notes.md" "l1\nl2\nl3\nl4\nl5\n")
+    (fx/write-file! repo-dir "src.clj" "(def x 1)\n")
+    (fx/run-git! repo-dir "add" ".")
+    (fx/run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (fx/run-git! repo-dir "rev-parse" "HEAD")]
+      (fx/write-file! repo-dir "notes.md" "l1\nL2\nl3\nnew\nl4\nl5\n")
+      (fx/write-file! repo-dir "src.clj" "(def x 2)\n")
+      (fx/run-git! repo-dir "add" ".")
+      (fx/run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (fx/run-git! repo-dir "rev-parse" "HEAD")]
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
+(deftest diff-revision-range-modified-non-clojure-entry-has-hunk-headers-only
+  ;; git diff -U0 gives exact hunk headers; the entry reports them and
+  ;; never the file text or a :diff. The insertion hunk shows an omitted
+  ;; count defaulting to 1.
+  (testing "non-Clojure modification yields :status :modified with precise :lines"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]}
+            (create-non-clojure-modification-fixture! temp-dir)
+            result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        ;; Full-map equality: the entries must carry exactly these
+        ;; keys, so no file text or stray :diff can slip through.
+        (is (= [{:status :modified :path "notes.md"
+                 :lines  [{:old-start 2 :old-count 1
+                           :new-start 2 :new-count 1}
+                          {:old-start 3 :old-count 0
+                           :new-start 4 :new-count 1}]}
+                {:status :modified :path "src.clj"
+                 :diff   {:added   ['(def x 2)]
+                          :removed ['(def x 1)]}}]
+               (:files result))
+            "exact entries: no file text, no :diff on the non-Clojure entry")))))
+
+(deftest diff-revision-range-deleted-non-clojure-entry-has-empty-new-count
+  ;; A deleted file's only hunk has new-start 0 and zero counts.
+  (testing "deletion yields one :lines record with :new-start 0 :new-count 0"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [repo (fx/init-repo! (str temp-dir "/repo"))]
+        (fx/write-file! repo "gone.md" "x\ny\nz\n")
+        (fx/run-git! repo "add" ".")
+        (fx/run-git! repo "commit" "-q" "-m" "first commit")
+        (let [sha1 (fx/run-git! repo "rev-parse" "HEAD")]
+          (fx/run-git! repo "rm" "-q" "gone.md")
+          (fx/run-git! repo "commit" "-q" "-m" "second commit")
+          (let [sha2   (fx/run-git! repo "rev-parse" "HEAD")
+                result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+            (fx/assert-success result)
+            (let [entry (first (:files result))]
+              (is (= {:status  :deleted
+                      :path    "gone.md"
+                      :lines   [{:old-start 1 :old-count 3
+                                 :new-start 0 :new-count 0}]}
+                     entry)
+                  "deletion hunk: full old span, zero new span")
+              (is (not (contains? entry :diff))
+                  "no :diff on a non-Clojure entry"))))))))
+
+(deftest diff-revision-range-renamed-non-clojure-entry-keeps-endpoints-and-lines
+  ;; A rename plus content edit keeps :from/:to; git diff <sha-a>
+  ;; <sha-b> -- <to-path> does not track renames, so :lines covers the
+  ;; whole new file (recorded as a task decision).
+  (testing "renamed non-Clojure entry reports endpoints plus :lines, no file text"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [repo (fx/init-repo! (str temp-dir "/repo"))]
+        (fx/write-file! repo "notes.md" "l1\n")
+        (fx/run-git! repo "add" ".")
+        (fx/run-git! repo "commit" "-q" "-m" "first commit")
+        (let [sha1 (fx/run-git! repo "rev-parse" "HEAD")]
+          (fx/run-git! repo "mv" "notes.md" "renamed.md")
+          (fx/write-file! repo "renamed.md" "l1\nL2\n")
+          (fx/run-git! repo "add" ".")
+          (fx/run-git! repo "commit" "-q" "-m" "second commit")
+          (let [sha2   (fx/run-git! repo "rev-parse" "HEAD")
+                result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+            (fx/assert-success result)
+            (is (= 1 (count (:files result)))
+                "rename detection gives one entry, not delete+add")
+            (let [entry (first (:files result))]
+              (is (= {:status :renamed :from "notes.md" :to "renamed.md"}
+                     (select-keys entry [:status :from :to]))
+                  "rename identity from the listing")
+              ;; git diff against two endpoints does not track renames,
+              ;; so the new path reads as a whole new file: one hunk
+              ;; covering every line of the newer revision.
+              (is (= [{:old-start 0 :old-count 0
+                       :new-start 1 :new-count 2}]
+                     (:lines entry))
+                  ":lines computed across the range endpoints")
+              (is (not (contains? entry :diff))
+                  "no :diff on a non-Clojure entry"))))))))
+
+(deftest diff-revision-range-binary-non-clojure-entry-gives-error-under-lines
+  ;; A binary change produces "Binary files ... differ" with no hunk
+  ;; headers, so line ranges cannot be parsed; the entry gets an error
+  ;; under :lines instead of silently reporting no changes.
+  (testing "binary non-Clojure change yields {:error msg} under :lines"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-binary-fixture! temp-dir)
+            result                    (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        (let [entry (first (:files result))]
+          (is (= :modified (:status entry)))
+          (fx/assert-error-matching (:lines entry) #"no hunk headers")
+          (is (not (contains? entry :diff))
+              "no :diff on a non-Clojure entry"))))))
 
 (deftest diff-revision-range-deleted-clojure-file-gives-all-removed-diff
   (testing "a file deleted in revision B reads as empty string on that side, so its forms all report :removed"

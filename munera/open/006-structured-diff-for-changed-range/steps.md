@@ -17,11 +17,11 @@
 
 ## Slice 2: non-Clojure line ranges and error isolation
 
-- [ ] Step 4: private line-range helper — `git diff -U0 <sha-a>
+- [x] Step 4: private line-range helper — `git diff -U0 <sha-a>
       <sha-b> -- <path>` via `babashka.process/shell` against the
       original repo; regex-parse hunk headers (omitted counts = 1);
       return `{:lines [...]}` or `{:error msg}` (D4)
-- [ ] Step 5: wire non-Clojure entries through the helper; renamed
+- [x] Step 5: wire non-Clojure entries through the helper; renamed
       non-Clojure keep `:from`/`:to`; no text or forms in any
       non-Clojure entry (R5, R6, D5)
 

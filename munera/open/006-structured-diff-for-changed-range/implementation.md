@@ -60,3 +60,25 @@
   (now `fs/file`), duplicated path extraction (helpers). Tests updated
   to literal expected values per test review. `bb fmt check`, `bb lint`,
   `clj -M:test`, `bb test` all green (96 tests, 252 assertions).
+
+- 2026-12-13 (slice 2): implemented non-Clojure line ranges: private
+  `changed-lines-result` runs `git diff -U0 <sha-a> <sha-b> -- <path>`
+  via `babashka.process/shell` against the original repo with the
+  resolved SHAs from checkout results (same env hygiene as run-git, D4
+  duplication accepted); regex-parses hunk headers with omitted counts
+  defaulting to 1; discards body text. `analyse-non-clojure-entry`
+  merges `:lines` (or `{:error msg}` under `:lines`) into entries;
+  renames use `:to`. Updated the slice-1 pass-through test and added
+  unit tests (modified/deleted/renamed non-Clojure hunks) via a
+  sub-agent.
+- 2026-12-13 (slice 2): code review found unparseable-but-non-empty
+  diff output (e.g. binary changes: "Binary files differ", exit 0) was
+  silently dropped, making the designed `{:error msg}` path dead by
+  construction (R6/D3 gap). Fixed: non-empty output with no `@@` lines
+  now yields `{:error ...}` under `:lines`; added a pinning test using
+  `fx/create-binary-fixture!`. Also cleaned up redundant `vec`,
+  misleading rename-test comment, and dropped `:similarity` re-pinning
+  per tests review. Decisions D10 (hunk-less output = error) and D11
+  (renamed non-Clojure = whole-new-file ranges, no `-M`) recorded in
+  task-decisions.md. `bb fmt check`, `bb lint`, `clj -M:test`,
+  `bb test` all green (100 tests, 267 assertions).

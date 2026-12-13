@@ -97,3 +97,30 @@ justification. Suitable for later Systura promotion under "decision".
   silently swallow a second-checkout failure (review finding).
 - Justification: keeps every public entry point throw-free per D7 and
   matches the design's "return the error after cleanup".
+
+## D10 — Hunk-less non-empty diff output is an error (execution decision, slice 2)
+
+- Context: review found the promised `{:error msg}` for "output cannot
+  be parsed" was dead by construction: binary changes print "Binary
+  files ... differ" with no `@@` lines and exit 0, so `keep` silently
+  dropped them and reported `{:lines []}` — indistinguishable from "no
+  changes", contradicting R6/D3's error-isolation contract.
+- Decision: `changed-lines-result` returns
+  `{:error "no hunk headers in diff output for <path>"}` when the diff
+  output is non-empty but contains no `@@` header lines; otherwise
+  parses records. Empty diff output still yields `{:lines []}`.
+- Justification: makes the designed error trigger reachable and pins
+  binary behaviour with a test (uses `fx/create-binary-fixture!`).
+
+## D11 — Renamed non-Clojure files report whole-new-file ranges (execution decision, slice 2)
+
+- Context: `git diff -U0 <sha-a> <sha-b> -- <to-path>` does not track
+  renames without `-M`, so a renamed file reads as an addition
+  (`@@ -0,0 +1,N @@`). Design D5 says from/to is "descriptive only"
+  and line ranges are computed against the range endpoints; review
+  asked that this consequence be recorded explicitly.
+- Decision: accept single-pathspec whole-new-file semantics for
+  renames; no `-M` plumbing. Recorded here and pinned by a test.
+- Justification: matches the design's accepted cost/simplicity trade-off
+  (per-file invocation, trivial parsing); rename-aware matching would
+  need both paths in one diff and header decoding — out of scope.
