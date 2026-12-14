@@ -413,3 +413,34 @@
       the docstring's "return the truthiness of the check" contract is
       then only accidentally true, and broadening the predicate would
       diverge across the two supported runtimes. (Robustness facet)
+
+## Test-shaper review, tenth pass (c1ec758..HEAD scope: e922cf7..HEAD test changes)
+
+- [ ] Correct the `assert-result-map` docstring premise in
+      git_fixtures.clj (~lines 8-20): it claims "on babashka, `is`
+      returns the value of the asserted form, so this contract is only
+      accidentally true if it delegates to `is`". Verified empirically:
+      `clojure.test/is` returns the asserted form's value on BOTH
+      runtimes (bb and JVM clj; pass and fail cases). The explicit
+      bind-and-return is still the right construct (the contract stays
+      local and runtime-independent), but the comment must not document
+      a non-existent runtime difference. Reword, e.g.: "`is` happens to
+      return the asserted form's value on both runtimes; the result is
+      bound and returned explicitly so the contract does not depend on
+      that implementation detail." (Robustness facet)
+
+- [ ] Include the offending values in the `assert-error-equals-git`
+      equality failure message in git_fixtures.clj (~lines 57-59): the
+      `(is (= via-git result) ...)` message names only the contract and
+      label, while every sibling helper embeds the actual values. A
+      mismatch gives no diagnostic data. Append both values, e.g.
+      `"; facade: " result ", git: " via-git`. (Consistency facet)
+
+- [ ] Align or centralise the duplicated `:error`-presence assertion in
+      the two error helpers of git_fixtures.clj (`assert-error-matching`
+      ~line 41 vs `assert-error-equals-git` ~line 55): identical check,
+      drifted message wording (one carries a label, the other does not).
+      The range centralised the map guard for exactly this reason; do
+      the same here — e.g. extract a small private truthiness-returning
+      presence-check helper with an optional label, or at minimum align
+      the two message formats. (Consistency facet)

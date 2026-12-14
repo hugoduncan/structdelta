@@ -416,3 +416,8 @@ value (on babashka `is` returns the asserted form's value, so the
 docstring contract was only accidentally true). Callers unchanged.
 Reviews approved; bb fmt/lint, bb test and clj -M:test green (110
 tests, 426 assertions). All steps.md items checked.
+- 2026-12-13: test-shaper review, tenth pass (e922cf7..HEAD; simplicity
+  facet clean). Added 3 steps to be addressed. Consistency and
+  robustness sub-agents disagreed on the JVM `is` return value;
+  resolved empirically: both runtimes return the asserted form's value,
+  so the helper docstring premise is factually wrong (step filed).
