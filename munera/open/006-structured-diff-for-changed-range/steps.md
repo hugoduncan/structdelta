@@ -757,3 +757,14 @@
       "Public because tests in other namespaces (e.g.
       structdelta.core-test) call it directly." One-line change; nothing
       else references the claim. (Consistency facet)
+
+
+## Code-shaper review, sixth pass (ba041c5..bf55cc4)
+
+- [ ] Align the misaligned comment block in `with-git-diff-shim`
+      (test/structdelta/git_fixtures.clj ~lines 111-113): the "Record
+      the opts map..." comment sits one column left of the adjacent
+      `(vswap! fired# inc)` / `(vswap! calls# conj opts#)` forms — left
+      un-aligned when this range changed the adjacent line. cljfmt does
+      not catch comment indent. Shift right by one space. (Consistency
+      facet; simplicity and robustness facets clean.)
