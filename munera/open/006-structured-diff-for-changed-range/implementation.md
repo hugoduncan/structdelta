@@ -186,3 +186,16 @@
   context on two attempts (runs completed but results lost), so its
   facet is merged as "no reported material issues", not positively
   confirmed.
+- 2026-12-13: addressed the two fourth-review follow-up steps. (1)
+  Verified on both bb and clj that `#"(?m)^(?:old|new file|deleted file)
+  mode \d+$"` matches all three benign cases and rejects `index ...
+  100644`; collapsed `benign-mode-re` to the grouped form, corrected its
+  docstring (the earlier failure was a pattern-shape bug — git prints
+  "new file mode", not "new mode" — not a toolchain quirk) and updated
+  D20's wording. (2) Added a consistency caveat to the
+  `diff-revision-range` docstring: revisions resolve multiple times, so a
+  ref moved mid-call can make the listing describe different commits
+  than the checkouts; the structure does not preclude resolving SHAs once
+  up front. Both steps marked done. Gates green: `bb fmt check`, `bb
+  lint`, `clj -M:test` and `bb test` all pass — 115 tests / 317
+  assertions, 0 failures/errors.

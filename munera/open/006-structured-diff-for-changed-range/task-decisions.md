@@ -278,11 +278,13 @@ justification. Suitable for later Systura promotion under "decision".
   `changed-lines-result` to recognise empty-blob endpoint diffs: the
   line patterns `^old mode \d+$`, `^new file mode \d+$` and
   `^deleted file mode \d+$` (renamed var `benign-mode-re`) with no hunk
-  headers yield `{:lines []}`. Written as one anchored pattern per
-  case: an equivalent grouped alternation (`^(?:old|new|deleted) mode
-  \d+$`) silently fails to match on this toolchain's regex engine
-  (verified on both bb and clj) — a comment in the source warns future
-  editors not to collapse it. Pinned by
+  headers yield `{:lines []}`. Written as one anchored grouped
+  alternation: `^(?:old|new file|deleted file) mode \d+$`. An earlier
+  note claimed a grouped alternation "silently fails" on this toolchain;
+  that was wrong — the original failure was a pattern-shape bug (git
+  prints `new file mode`, so a bare `new` alternative cannot match). The
+  grouped form matching all three cases and rejecting `index ... 100644`
+  lines is verified on both bb and clj. Pinned by
   `diff-revision-range-empty-file-add-and-delete-report-empty-lines-
   succeeds`. Test-fixture note: one fixture per case, because git's
   rename detection pairs any two identical empty blobs as a

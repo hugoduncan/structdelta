@@ -106,7 +106,7 @@
 
 ## Review follow-ups (2026-12-13 fourth implementation review)
 
-- [ ] Correct the false "toolchain" claim about grouped regex alternation in
+- [x] Correct the false "toolchain" claim about grouped regex alternation in
       `benign-mode-re`: the docstring (and D20's justification) says an
       anchored alternation like `(?:old|new|deleted) mode` "silently fails to
       match on this toolchain (verified on bb and clj)". The reviewer
@@ -118,7 +118,7 @@
       three patterns into one verified grouped pattern, or keep them and fix
       the docstring to state the real hazard. Update D20's wording either
       way; re-run `bb fmt check`, `bb lint`, and both test runtimes.
-- [ ] Qualify the "never throws"/safety comments in `diff-revision-range`
+- [x] Qualify the "never throws"/safety comments in `diff-revision-range`
       against mid-call ref movement: revisions are resolved at several
       points (listing inside `changed-files-between`, then again per
       endpoint inside each `checkout-revision`). With full-SHA inputs this

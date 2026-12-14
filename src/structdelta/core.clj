@@ -202,11 +202,10 @@
 (def ^:private benign-mode-re
   "Matches a diff whose only change is file-level metadata that alters
   no lines: a pure mode change (`old mode`) or an empty-blob add/delete
-  (empty `new file`/`deleted file`, zero-line endpoint). Written as one
-  explicit line pattern per case; an anchored alternation like
-  `(?:old|new|deleted) mode` silently fails to match on this toolchain
-  (verified on bb and clj), so do not collapse these."
-  #"(?m)^old mode \d+$|^new file mode \d+$|^deleted file mode \d+$")
+  (empty `new file`/`deleted file`, zero-line endpoint). One anchored
+  alternation; the alternatives must each match git's full label, so a
+  bare `new` alternative cannot work (git prints `new file mode`)."
+  #"(?m)^(?:old|new file|deleted file) mode \d+$")
 
 (defn- changed-lines-result
   "Run git diff -U0 in repo-path for one path and parse the hunk
@@ -323,7 +322,14 @@
 
   Returns {:files [...]} in the sorted order of changed-files-between
   (empty range yields {:files []}), or {:error msg} on expected
-  failure, reusing that function's error convention. Never throws."
+  failure, reusing that function's error convention. Never throws.
+
+  Consistency caveat: revisions are resolved more than once - once for
+  the listing and again per endpoint at checkout time. With full-SHA
+  inputs this is harmless; if a branch or tag name moves mid-call, the
+  listed file set can describe different commits than the checkouts.
+  The result structure does not preclude resolving the SHAs once up
+  front and reusing them everywhere."
   [repo-path revision-a revision-b]
   (let [listed (changed-files-between repo-path revision-a revision-b)]
     (if (:error listed)
