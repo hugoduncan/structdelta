@@ -38,7 +38,7 @@
   callers can guard further checks on it. Wraps the non-map
   assert-result-map guard and reports with a label. `label`, when
   given, identifies the case in the failure message. Public because
-  cross-namespace test helpers (e.g. with-failed-checkout-call) use
+  cross-namespace test helpers (e.g. with-failed-checkout-sabotage) use
   it."
   ([result] (assert-error-present result nil))
   ([result label]
@@ -674,31 +674,39 @@
        (finally
          (fs/delete-tree tmp-parent# {:must-exist? false})))))
 
-(defmacro with-failed-checkout-call
-  "Test helper for the forced-checkout-failure scenario. Must be called
-  inside a with-isolated-temp-area body. Rebinds structdelta.git/
-  checkout-revision with a counting shim: call fail-on-call first
-  deletes the repo directory (with must-exist? false), so that checkout
-  fails on its own; all other calls pass through to the real var. Then
-  evaluates structdelta.core/diff-revision-range against repo/sha1/
-  sha2 and asserts the shared guards: exactly fail-on-call shim fires
-  (an inert redef self-diagnoses instead of failing ambiguously), an
-  error is returned via assert-error-present (message wording belongs
-  to another module's contract), and the isolated temp area holds no
-  leaks."
-  [fail-on-call repo sha1 sha2]
-  `(let [orig-checkout# structdelta.git/checkout-revision
+(defmacro with-failed-checkout-sabotage
+  "Test helper for the forced-checkout-failure scenario. The name
+  follows this file's with-* convention: it takes a body and runs it
+  under the redef, so callers see exactly what runs. Rebinds
+  structdelta.git/checkout-revision with a counting shim: call
+  fail-on-call first deletes the repo directory (with must-exist?
+  false), so that checkout fails on its own; all other calls pass
+  through to the real var. Must be called inside a
+  with-isolated-temp-area body (an up-front guard reports this clearly,
+  because the leak check reads the bound area). fail-on-call and repo
+  are spliced exactly once in a let, so effectful expressions there are
+  not double-evaluated; the production call (with its own revisions)
+  lives in the caller's body. When the guard fails, only its primary
+  diagnosis is reported."
+  [fail-on-call repo & body]
+  `(let [fail-on-call# ~fail-on-call
+         repo#          ~repo
+         orig-checkout# structdelta.git/checkout-revision
          checked#       (volatile! 0)
-         failed#        (with-redefs [structdelta.git/checkout-revision
-                                      (fn [& args#]
-                                        (when (= ~fail-on-call
-                                                 (vreset! checked# (inc @checked#)))
-                                          (fs/delete-tree ~repo {:must-exist? false}))
-                                        (apply orig-checkout# args#))]
-                          (structdelta.core/diff-revision-range
-                           ~repo ~sha1 ~sha2))]
-     (is (= ~fail-on-call @checked#)
-         "the checkout shim fired exactly for the expected call count")
-     (assert-error-present failed# "a failed call returns an error")
-     (is (= #{} (isolated-temp-area-entries))
-         "no stray checkout directories after a failed call")))
+         area-bound#    (not= nil *isolated-temp-area-path*)]
+     (is area-bound#
+         "with-failed-checkout-sabotage must run inside with-isolated-temp-area: its leak check reads the bound temp area")
+     ;; Guarded as one block so a failed precondition reports only the
+     ;; primary diagnosis, not a follow-on fired-count failure.
+     (when area-bound#
+       (with-redefs [structdelta.git/checkout-revision
+                     (fn [& args#]
+                       ;; vswap! is this file's preferred counter idiom.
+                       (when (= fail-on-call# (vswap! checked# inc))
+                         (fs/delete-tree repo# {:must-exist? false}))
+                       (apply orig-checkout# args#))]
+         ~@body)
+       (is (= fail-on-call# @checked#)
+           "the checkout shim fired exactly for the expected call count")
+       (is (= #{} (isolated-temp-area-entries))
+           "no stray checkout directories after a failed call"))))

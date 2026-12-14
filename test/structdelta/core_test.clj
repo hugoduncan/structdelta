@@ -1,7 +1,6 @@
 (ns structdelta.core-test
   (:require
    [babashka.fs :as fs]
-   [babashka.process]
    [clojure.edn :as edn]
    [clojure.test :refer [deftest is testing]]
    [structdelta.core]
@@ -691,8 +690,14 @@
           ;; checkout starts. The second checkout fails on its own;
           ;; dir-a is a checked-out temp dir outside the repo, so it
           ;; survives to exercise the finally-block cleanup - exactly
-          ;; the R3 path under test.
-          (fx/with-failed-checkout-call 2 repo sha1 sha2))))))
+          ;; the R3 path under test. Post-assertions (error returned,
+          ;; fired-count guard, no leak) live in the macro.
+          (fx/with-failed-checkout-sabotage 2 repo
+            (let [failed-result (structdelta.core/diff-revision-range repo sha1 sha2)]
+              ;; Error wording belongs to structdelta.git's checkout
+              ;; contract, so only assert that an error is present.
+              (fx/assert-error-present failed-result
+                                       "a failed checkout returns an error"))))))))
 
 (deftest diff-revision-range-first-checkout-failure-cleans-up-succeeds
   ;; Review follow-up (fourteenth pass): the sibling AC5 test covers
@@ -709,7 +714,12 @@
         ;; the first checkout; no second attempt follows, which the
         ;; shared fired-count guard pins (= 1).
         (fx/with-isolated-temp-area temp-dir nil
-          (fx/with-failed-checkout-call 1 repo sha1 sha2))))))
+          (fx/with-failed-checkout-sabotage 1 repo
+            (let [failed-result (structdelta.core/diff-revision-range repo sha1 sha2)]
+              ;; Error wording belongs to structdelta.git's checkout
+              ;; contract, so only assert that an error is present.
+              (fx/assert-error-present failed-result
+                                       "a failed first checkout returns an error"))))))))
 
 (deftest diff-revision-range-wildcard-and-colon-filenames-are-literal-succeeds
   ;; Review follow-up (D15): the pathspec is passed as :(literal)<path>

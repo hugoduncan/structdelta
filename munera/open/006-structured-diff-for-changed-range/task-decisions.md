@@ -423,3 +423,36 @@ justification. Suitable for later Systura promotion under "decision".
   vectors, applied consistently in git_test.clj.
 - Justification: each item follows the facet the review named
   (robustness/consistency/simplicity); none changes behaviour under test.
+
+## D26 — Code-shaper second-pass outcomes (review follow-ups)
+
+- Context: code-shaper second review added four steps; all resolved on
+  the test/config side only, no production change.
+- Decision: (1) The stale `count-box` unresolved-symbol exclusion and
+  its comment are removed from `.clj-kondo/config.edn`; the remaining
+  exclusions keep a corrected rationale comment. (2) The unused
+  `[babashka.process]` require is dropped from core_test.clj; all
+  shell redefs go through `fx/with-git-diff-shim`.
+  (3) `with-failed-checkout-call` becomes
+  `with-failed-checkout-sabotage`: it now takes a body, matching the
+  file's `with-*` convention (mechanism: redef shim; verification and
+  production call live at the call site / after the body). It guards
+  up front that `*isolated-temp-area-path*` is bound (a clear assertion
+  instead of a post-hoc NPE from the leak check), splices fail-on-call
+  and repo exactly once via let-bound locals (the sha1/sha2 parameters
+  were dropped: the production call, with its revisions, lives in the
+  caller's body), uses `vswap!` for the counter, and runs all shared
+  post-assertions inside the guard so a failed precondition reports one
+  primary diagnosis instead of a misleading follow-on fired-count
+  failure. The retained fired-count guard, error-presence routing via
+  `fx/assert-error-present`, and no-leak assertion are unchanged; the
+  error assertion moved to the call sites with a per-case label since
+  the macro no longer makes the production call. Chosen shape: rename +
+  body (not split into redef-only plus separate verification), because
+  the two siblings differ only in their expected result labels.
+  (4) D25's mention of `with-isolated-temp-area`'s optional binds
+  symbol is superseded by the dynamic var `*isolated-temp-dir-count*`
+  (already recorded there); this decision covers the macro rename only.
+- Justification: each item follows the facet the review named; no test
+  semantics or production behaviour change. Gates green on both
+  runtimes (`bb fmt check`, `bb lint`, `clj -M:test`, `bb test`).

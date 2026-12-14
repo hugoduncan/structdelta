@@ -568,3 +568,26 @@ consistency, robustness facets via 3 concurrent sub-agents)
 
 - added 4 steps to be addressed. Non-compliance note: none — all three
   facet sub-agents returned results; no worktree changes by the review.
+- all four steps addressed (test/config-only; see D26): removed the
+  stale `count-box` kondo exclusion, dropped the unused
+  `[babashka.process]` require, and reshaped
+  `with-failed-checkout-call` into `with-failed-checkout-sabotage` —
+  body-taking (file's `with-*` convention), up-front
+  `*isolated-temp-area-path*` guard replacing the hidden NPE,
+  fail-on-call/repo single-splice binds (unused sha1/sha2 params
+  dropped after review), post-assertions inside the guard so misuse
+  reports one diagnosis (`vswap!` counter). Both call sites now
+  make the production call and label their own
+  `fx/assert-error-present`. Gates green on both runtimes.
+
+## Scoped review of the four follow-up changes (code + test sub-agents)
+
+- Two sub-agent reviews (review-code-implementation and
+  review-test-implementation skills, strictly scoped to the diff). All
+  actionable findings fixed: dead sha1#/sha2# bindings and the
+  false single-evaluation claim removed (parameters dropped entirely);
+  fired-count assertion moved inside the precondition guard so misuse
+  reports one diagnosis; stale `with-failed-checkout-call` docstring
+  reference in `assert-error-present` updated. Gates re-run green on
+  both runtimes (bb fmt check, bb lint — 0 warnings, clj -M:test and
+  bb test — 113 tests). D26 wording aligned with the final shape.
