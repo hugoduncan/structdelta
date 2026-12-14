@@ -227,10 +227,11 @@
     ;; The `:(literal)` magic prefix stops git from interpreting the
     ;; path as a glob or magic pathspec: names containing `*`, `?` or
     ;; starting with `:` would otherwise silently match other files or
-    ;; be mis-parsed (D15). Same environment hygiene as structdelta.git's
-    ;; private run-git: trimmed output, GIT_CONFIG_* cleared, continue on
-    ;; non-zero exit (D4 accepts this duplication). The locale is forced
-    ;; to C as well (D24): the classification below keys on English git
+    ;; be mis-parsed (D15). Environment hygiene largely mirrors
+    ;; structdelta.git's private run-git: trimmed output, GIT_CONFIG_*
+    ;; cleared, continue on non-zero exit (D4 accepts this duplication;
+    ;; :env merge semantics are verified there for both runtimes). Plus a
+    ;; forced C locale (D24): the classification below keys on English git
     ;; wording ("new file mode", "Binary files ... differ"), which a
     ;; translated locale can reword and silently break.
     (let [{:keys [exit out err]}

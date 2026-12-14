@@ -828,8 +828,11 @@
         (with-redefs [babashka.process/shell
                       (fn [& args]
                         ;; Capture the opts map of git diff invocations
-                        ;; only (content match, not positional).
-                        (when (and (some #{"git"} args)
+                        ;; only (content match, not positional). Guard on
+                        ;; a map capture so an under-matching shim surfaces
+                        ;; via the seq guard below, not as opaque nils.
+                        (when (and (map? (first args))
+                                   (some #{"git"} args)
                                    (some #{"diff"} args))
                           (vswap! diff-envs conj (first args)))
                         (apply real-shell args))]
