@@ -160,7 +160,7 @@
 
 ## Review follow-ups (2026-12-13 test-shaper review)
 
-- [ ] Fix wildcard cross-talk test so it actually pins D15 for the
+- [x] Fix wildcard cross-talk test so it actually pins D15 for the
       glob half: in `create-tricky-names-fixture!`, both files change
       on the same line, so a naive unescaped `git diff -- star*.txt`
       still emits exactly the one asserted hunk — removing the
@@ -171,7 +171,7 @@
       making the assertion falsifiable against the regression; update
       the test's claimed enforcement comment accordingly.
 
-- [ ] Remove order-fragile full-vector equality on multi-entry
+- [x] Remove order-fragile full-vector equality on multi-entry
       fixtures: `diff-revision-range-wildcard-and-colon-filenames-are-
       literal-succeeds` and
       `diff-revision-range-modified-non-clojure-entry-has-hunk-headers-

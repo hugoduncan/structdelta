@@ -279,15 +279,21 @@
 (defn create-tricky-names-fixture!
   "Create a git repo in dir with two commits that modify non-Clojure
   files whose names exercise git pathspec magic: star*.txt (contains
-  glob metacharacters) and :colon.txt (starts with ':'). Both change
-  on line 2. Returns {:repo path :sha1 s :sha2 sha2}."
+  glob metacharacters) and :colon.txt (starts with ':'). The second
+  commit changes lines 2 and 5 of star*.txt, line 2 of :colon.txt, and
+  line 1 of start.txt. start.txt exists so an unescaped `star*.txt`
+  pathspec also matches it: its extra hunk would then merge into or
+  distort the star*.txt entry (wrong counts / merged hunks). Returns
+  {:repo path :sha1 s :sha2 sha2}."
   [dir]
   (create-two-commit-fixture!
    dir
-   #(do (write-file! % "star*.txt" "l1\nl2\n")
-        (write-file! % ":colon.txt" "l1\nl2\n"))
-   #(do (write-file! % "star*.txt" "l1\nL2-changed\n")
-        (write-file! % ":colon.txt" "l1\nL2-changed\n"))))
+   #(do (write-file! % "star*.txt" "l1\nl2\nl3\nl4\nl5\n")
+        (write-file! % ":colon.txt" "l1\nl2\n")
+        (write-file! % "start.txt" "o1\no2\n"))
+   #(do (write-file! % "star*.txt" "l1\nL2x\nl3\nl4\nL5x\n")
+        (write-file! % ":colon.txt" "l1\nL2x\n")
+        (write-file! % "start.txt" "O1x\no2\n"))))
 
 (defn create-mode-change-fixture!
   "Create a git repo in dir with two commits that change only the file

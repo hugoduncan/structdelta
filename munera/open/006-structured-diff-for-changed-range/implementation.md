@@ -247,3 +247,14 @@
 - 2026-12-13: test-shaper review (simple/consistent/robust facets);
   added 2 steps to be addressed. Consistent-facet findings were all
   cosmetic naming/format inconsistencies; not actioned here.
+
+- 2026-12-13: test-shaper follow-ups completed. Wildcard cross-talk
+  fixture now includes `start.txt` (a real glob sibling of `star*.txt`,
+  matching the unescaped pattern) and uses distinct multi-line change
+  patterns; verified falsifiable — removing `:(literal)` from
+  `changed-lines-result` fails the test. Multi-entry assertions
+  (wildcard, non-Clojure hunk-headers-only, binary-add, cljs/cljc,
+  empty-file) converted to count + path-keyed lookup; git listing order
+  no longer asserted. Also fixed latent paren imbalance in three tests'
+  assertion structure exposed during conversion. `bb fmt check`,
+  `bb lint`, `bb test`, and `clj -M:test` all green (116 tests).

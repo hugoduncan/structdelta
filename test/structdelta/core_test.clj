@@ -359,18 +359,24 @@
             result (structdelta.core/diff-revision-range repo sha1 sha2)]
 
         (fx/assert-success result)
-        ;; Full-map equality: the entries must carry exactly these
+        ;; Path-keyed lookup plus a count assertion: git's listing order
+        ;; is an implementation detail. Entries must carry exactly these
         ;; keys, so no file text or stray :diff can slip through.
-        (is (= [{:status :modified :path "notes.md"
-                 :lines  [{:old-start 2 :old-count 1
-                           :new-start 2 :new-count 1}
-                          {:old-start 3 :old-count 0
-                           :new-start 4 :new-count 1}]}
-                {:status :modified :path "src.clj"
-                 :diff   {:added   ['(def x 2)]
-                          :removed ['(def x 1)]}}]
-               (:files result))
-            "exact entries: no file text, no :diff on the non-Clojure entry")))))
+        (is (= 2 (count (:files result)))
+            "both changed files appear as entries")
+        (let [by-path (zipmap (map :path (:files result)) (:files result))]
+          (is (= {:status :modified :path "notes.md"
+                  :lines  [{:old-start 2 :old-count 1
+                            :new-start 2 :new-count 1}
+                           {:old-start 3 :old-count 0
+                            :new-start 4 :new-count 1}]}
+                 (by-path "notes.md"))
+              "non-Clojure entry carries only :lines, no file text")
+          (is (= {:status :modified :path "src.clj"
+                  :diff   {:added   ['(def x 2)]
+                           :removed ['(def x 1)]}}
+                 (by-path "src.clj"))
+              "Clojure entry carries only :diff"))))))
 
 (deftest diff-revision-range-deleted-non-clojure-entry-has-empty-new-count
   ;; A deleted file's only hunk has new-start 0 and zero counts.
@@ -448,12 +454,16 @@
             result                    (structdelta.core/diff-revision-range repo sha1 sha2)]
 
         (fx/assert-success result)
-        ;; Full-map equality: only the binary add appears, and its
-        ;; :lines carries the no-hunk-headers error rather than [].
-        (is (= [{:status :added :path "bin.dat"
-                 :lines  {:error "no hunk headers in diff output for bin.dat"}}]
-               (:files result))
-            "binary add: error under :lines, not empty ranges")))))
+        ;; Single-entry fixture pinned by path so the assertion holds
+        ;; regardless of listing order: :lines carries the
+        ;; no-hunk-headers error rather than [].
+        (is (= 1 (count (:files result)))
+            "only the binary add appears")
+        (let [by-path (zipmap (map :path (:files result)) (:files result))]
+          (is (= {:status :added :path "bin.dat"
+                  :lines  {:error "no hunk headers in diff output for bin.dat"}}
+                 (by-path "bin.dat"))
+              "binary add: error under :lines, not empty ranges"))))))
 
 (deftest diff-revision-range-modified-clojure-entry-matches-compare-top-level-forms-succeeds
   ;; AC1 (R1, R2, R4): the whole status-matrix fixture; the modified
@@ -675,18 +685,32 @@
             result (structdelta.core/diff-revision-range repo sha1 sha2)]
 
         (fx/assert-success result)
-        ;; Full-map equality: each entry carries only its own single
-        ;; changed-line record. A glob-interpreting pathspec would pull
-        ;; other files' hunks in here or drop them entirely; a ":..."
+        ;; Path-keyed lookup plus a count assertion: git's listing order
+        ;; is an implementation detail. Entries carry only their own
+        ;; changed-line records; without the :(literal) pathspec, an
+        ;; unescaped `star*.txt` glob also matches start.txt, so its
+        ;; entry merges hunks or reports wrong counts, and a ":..."
         ;; pathspec is mis-parsed as magic syntax and matches nothing.
-        (is (= [{:status :modified :path ":colon.txt"
-                 :lines  [{:old-start 2 :old-count 1
-                           :new-start 2 :new-count 1}]}
-                {:status :modified :path "star*.txt"
-                 :lines  [{:old-start 2 :old-count 1
-                           :new-start 2 :new-count 1}]}]
-               (:files result))
-            "literal pathspec: exact hunks per file, no cross-talk")))))
+        (is (= 3 (count (:files result)))
+            "all three tricky-named files appear as entries")
+        (let [by-path (zipmap (map :path (:files result)) (:files result))]
+          (is (= {:status :modified :path ":colon.txt"
+                  :lines  [{:old-start 2 :old-count 1
+                            :new-start 2 :new-count 1}]}
+                 (by-path ":colon.txt"))
+              "':-prefixed name reports only its own hunk")
+          (is (= {:status :modified :path "star*.txt"
+                  :lines  [{:old-start 2 :old-count 1
+                            :new-start 2 :new-count 1}
+                           {:old-start 5 :old-count 1
+                            :new-start 5 :new-count 1}]}
+                 (by-path "star*.txt"))
+              "'star*.txt reports its own two hunks, no cross-talk")
+          (is (= {:status :modified :path "start.txt"
+                  :lines  [{:old-start 1 :old-count 1
+                            :new-start 1 :new-count 1}]}
+                 (by-path "start.txt"))
+              "glob-sibling start.txt reports only its own hunk"))))))
 
 (deftest diff-revision-range-mode-only-change-reports-empty-lines-succeeds
   ;; Review follow-up (D16): a pure mode change (chmod, no content
@@ -814,8 +838,10 @@
                 result (structdelta.core/diff-revision-range repo sha1 sha2)]
 
             (fx/assert-success result)
-            ;; Full-map equality on each empty-file entry, looked up by
-            ;; path so ordering is irrelevant.
+            ;; Path-keyed lookup plus a count assertion: ordering is an
+            ;; implementation detail, so positions are not asserted.
+            (is (= 2 (count (:files result)))
+                "only the empty-blob change and keep.txt appear")
             (let [by-path (zipmap (map #(or (:path %) (:to %)) (:files result))
                                   (:files result))]
               (is (= {:status expected-status :path name :lines []}
@@ -835,16 +861,22 @@
             result                    (structdelta.core/diff-revision-range repo sha1 sha2)]
 
         (fx/assert-success result)
-        ;; Full-map equality over both entries: exactly the listing keys
-        ;; plus a structural :diff matching compare-top-level-forms; no
-        ;; :lines anywhere. The enclosing `testing` block names the
-        ;; property; `is` has no message slot beyond its two forms.
-        (is (= [{:status :modified :path "app.cljs"
-                 :diff   (structdelta.core/compare-top-level-forms
-                          "(defn widget [] :old)\n"
-                          "(defn widget [] :old)\n(def extra 'added)\n")}
-                {:status :modified :path "shared.cljc"
-                 :diff   (structdelta.core/compare-top-level-forms
-                          "(def shared 'before)\n"
-                          "(def shared 'after)\n")}]
-               (:files result)))))))
+        ;; Path-keyed lookup: both entries carry exactly the listing
+        ;; keys plus a structural :diff matching
+        ;; compare-top-level-forms; no :lines anywhere. Listing order
+        ;; is an implementation detail, so positions are not asserted.
+        (is (= 2 (count (:files result)))
+            "both extension entries appear")
+        (let [by-path (zipmap (map :path (:files result)) (:files result))]
+          (is (= {:status :modified :path "app.cljs"
+                  :diff   (structdelta.core/compare-top-level-forms
+                           "(defn widget [] :old)\n"
+                           "(defn widget [] :old)\n(def extra 'added)\n")}
+                 (by-path "app.cljs"))
+              ".cljs dispatches to structural :diff")
+          (is (= {:status :modified :path "shared.cljc"
+                  :diff   (structdelta.core/compare-top-level-forms
+                           "(def shared 'before)\n"
+                           "(def shared 'after)\n")}
+                 (by-path "shared.cljc"))
+              ".cljc dispatches to structural :diff"))))))
