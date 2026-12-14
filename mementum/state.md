@@ -1,17 +1,28 @@
 # state
 
-structdelta: Clojure structural diff tool (rewrite-clj → EDN). Scaffolding stage; no analysis implemented.
+structdelta: Clojure structural diff tool (rewrite-clj → EDN). Library + Babashka CLI.
 
 ## Current state
 
-- Systura models initialised (commit 7006311):
-  - Decisions model `structdelta`: R-01…R-06, D-01…D-06, Q-01…Q-04; validated, indexes built.
-  - Entities model `SD`: core interface, CLI, delta report. Internal pipeline deferred until API/schema/IR decisions exist.
-- Deferred design decisions (docs/architecture.md): public API, EDN schema, IR, form identity/matching rules.
-- No munera tasks yet.
+- Core pipeline implemented (`src/structdelta/core.clj`):
+  - `compare-top-level-forms` — structural comparison of two Clojure sources.
+  - `changed-files-between` — list files changed between two revisions.
+  - `diff-revision-range` — structured diff over a revision range.
+- Git support (`src/structdelta/git.clj`): `resolve-revision`,
+  `checkout-revision` (shallow), `changed-files`. Uses babashka.fs/process.
+- CLI (`src/structdelta/cli.clj`): `structdelta <before> <after>` prints the
+  diff as EDN; one error line + exit 1 on bad input, never throws.
+- Tests: cognitect test-runner (`bb -A:test` or `clojure -M:test`).
+- Munera tasks 001–006 all closed. No open tasks.
+- Systura models: decisions model `structdelta` (R/D/Q series), entities
+  model `SD`.
+
+## Deferred design decisions (docs/architecture.md)
+
+Public API, EDN schema, IR, form identity/matching rules.
 
 ## Orientation
 
-- Read first: this file, then `mementum/memories/` (1 memory: Systura model declaration form).
+- Read first: this file, then `mementum/memories/`.
 - Protocols: AGENTS.md (munera + systura), `.psi/skills/systura/`.
 - Validate after Decisions edits: `python3 .psi/skills/systura/scripts/systura.py decisions review validate` (run from repo root).
