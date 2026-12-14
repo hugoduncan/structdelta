@@ -450,3 +450,7 @@ assertions). All steps.md items now checked.
   diff opts map and asserts the locale keys
   (diff-revision-range-git-diff-runs-in-c-locale-succeeds). Gates green
   on both runtimes (111 tests, 431 assertions).
+- 2026-12-14: twelfth implementation review (code-quality, tests, and
+  coverage/robustness facets over 9b9b1d9^..HEAD; suite green on both
+  runtimes). No material issues found in any facet; only MINOR nits
+  already covered by recorded decisions or cosmetic. No new steps added.
