@@ -387,3 +387,18 @@
       invocation instead of reporting the failed contract. Guard the
       `(:error ...)` check so the failure is self-explaining.
       (Robustness facet)
+
+## Test-shaper review, eighth pass (c093b68..HEAD)
+
+- [ ] Unify the map-guard convention across the three assertion helpers
+      in git_fixtures.clj (`assert-success`, `assert-error-matching`,
+      `assert-error-equals-git`): the `(is (map? result) ...)` check,
+      its verbatim guard comment, and the `(when (map? result) ...)`
+      wrapper are now duplicated character-for-character in two
+      helpers, while `assert-error-matching` still reads
+      `(:error result)` unguarded — the convention is 2-of-3. The
+      siblings' formatting already drifted once (pr-str vs str).
+      Extract one named guard (e.g. a small private helper or shared
+      macro) used by all three, with the rationale comment moved into
+      its docstring. Test-only.
+      (Simplicity + Consistency facets; Robustness facet clean.)

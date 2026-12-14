@@ -391,3 +391,7 @@
   test review: no issues found. Gates green: `bb fmt check`,
   `bb lint` (0 errors), `clj -M:test` and `bb test` both 110 tests /
   388 assertions, 0 failures/errors. All steps.md items checked.
+- 2026-12-13: test-shaper review, eighth pass (c093b68..HEAD; simplicity,
+  consistency, robustness facets via sub-agents). Robustness clean. Added
+  1 step to be addressed (map-guard convention duplicated in two of three
+  assertion helpers; assert-error-matching unguarded).
