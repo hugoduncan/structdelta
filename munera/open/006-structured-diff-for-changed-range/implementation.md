@@ -154,3 +154,11 @@
   files confirmed deliberate. No production-code changes. Gates green:
   `bb fmt check`, `bb lint` (0/0), `clj -M:test` and `bb test` both
   113 tests / 311 assertions, 0 failures/errors.
+
+- 2026-12-13: third implementation review (3 facets, commits
+  7df3655..a4e8c31). Coverage and simplification clean apart from two
+  optional test nits; robustness found 1 major — empty-file adds/deletes
+  report a spurious `{:error ...}` under `:lines` (no-hunks branch does not
+  recognise empty-blob endpoint diffs; verified end-to-end). Added 2 steps
+  to steps.md. Prior follow-ups (G1/G2) confirmed genuinely closed; suite
+  green under bb and clj (113 tests, 311 assertions).
