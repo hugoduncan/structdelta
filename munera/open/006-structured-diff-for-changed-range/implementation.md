@@ -332,3 +332,37 @@
   sub-agents over b17efd8..1215f95); added 5 steps to be addressed.
   Non-compliance note: none — all three facets returned; the consistency
   and robustness runs completed via async delivery, not inline results.
+
+- 2026-12-13: test-shaper fifth-pass follow-ups completed (5 steps).
+  (1) Empty-file add/delete `doseq` now builds each case at its own repo
+  root (`temp-dir/<op-name>`), so the second case no longer re-inits on
+  top of the first case's committed history. Binding renamed `name` →
+  `file-name` to avoid shadowing `clojure.core/name` in `(name op)`.
+  (2) Vacuous absence assertions fixed: `changed-files-excludes-
+  unchanged-and-includes-non-clojure-succeeds` now keys on
+  `fx/entries-by-path`; kept/file.txt and wörld.txt are legitimate
+  rename destinations of unchanged content, so the test's scope is
+  narrowed — only keep.txt (rename source) is asserted absent.
+  (3) `fx/assert-success` now asserts `(map? result)` before checking
+  :error, closing the nil-result vacuous pass for all consumers.
+  (4) The three `changed-files-between-*` facade error tests no longer
+  match structdelta.git's error wording; they assert equality with a
+  direct `structdelta.git/changed-files` call on the same inputs (AC6
+  bad-endpoint idiom). (5) Three single-entry tests (mode-only,
+  git-diff-failure, clojure-read-failure) converted to the canonical
+  count-guard + `fx/entries-by-path` full-map idiom; the redundant
+  re-lookup block in the clojure-read-failure test removed. Test-only
+  changes; gates green: `bb fmt check`, `bb lint` (0/0), `clj -M:test`
+  and `bb test` both 110 tests / 380 assertions, 0 failures/errors.
+- 2026-12-13: review of the fifth-pass follow-up changes (sub-agent,
+  code + test skills) found no correctness defects; three minor
+  findings fixed in place: (A) `fx/assert-success` now guards the
+  :error check with `(when (map? result))`, so a non-map regression
+  reports the guard failure alone instead of throwing; (B) the three
+  facade error tests additionally assert `(:error result)`, keeping the
+  "gives-error" claim self-verifying if both layers regressed to the
+  same non-error value; (C) each git-level pair is computed once and
+  bound (`via-git` idiom), removing duplicate invocations. Gates green:
+  `bb fmt check`, `bb lint` (0/0), `clj -M:test` and `bb test` both
+  110 tests / 384 assertions, 0 failures/errors. All steps.md items
+  checked again.

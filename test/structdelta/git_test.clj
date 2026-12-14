@@ -407,14 +407,18 @@
                                        repo sha1 sha2)]
 
         (fx/assert-success result)
-        (let [path-entries (set (map :path (:files result)))]
+        ;; Key by the shared lookup key (:path, or :to for renames) so
+        ;; absence assertions cannot be vacuous. kept/file.txt and
+        ;; wörld.txt are rename destinations of unchanged content, so
+        ;; they legitimately appear as :renamed entries; only the
+        ;; unchanged source keep.txt is asserted absent.
+        (let [entry-keys (set (keys (fx/entries-by-path result)))]
           (testing "non-Clojure files are present"
-            (is (path-entries "notes.md")
+            (is (entry-keys "notes.md")
                 "added non-Clojure file is listed"))
-          (testing "unchanged files do not appear"
-            (doseq [unchanged ["keep.txt" "kept/file.txt" "wörld.txt"]]
-              (is (not (path-entries unchanged))
-                  (str "unchanged path absent: " unchanged)))))))))
+          (testing "unchanged file does not appear"
+            (is (not (entry-keys "keep.txt"))
+                "keep.txt absent as its own entry (it is a rename source)")))))))
 
 (deftest changed-files-matches-git-diff-name-status-succeeds
   (testing "AC1 cross-check: normalised sets match git diff --name-status -M"

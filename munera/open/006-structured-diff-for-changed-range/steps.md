@@ -310,14 +310,14 @@
 
 ## Test-shaper review, fifth pass (b17efd8..1215f95)
 
-- [ ] Give each case in the empty-file add/delete `doseq` its own repo
+- [x] Give each case in the empty-file add/delete `doseq` its own repo
       root (e.g. `(str temp-dir "/" (name op))`): both cases currently
       build at the same path, so the second `init-repo!` re-inits on top
       of the first case's committed history and index — case 2 carries
       unrelated setup from case 1 and its "first commit" is not on a
       clean base. (Simplicity facet)
 
-- [ ] Fix vacuous absence assertions in
+- [x] Fix vacuous absence assertions in
       `changed-files-excludes-unchanged-and-includes-non-clojure-succeeds`
       (git_test.clj): the absent-path set is built from `:path`, which
       rename entries never carry, so "kept/file.txt"/"wörld.txt" can
@@ -325,14 +325,14 @@
       keys (or `entry-sort-key`) or narrow the test's claimed scope.
       (Simplicity facet)
 
-- [ ] Make `assert-success` (git_fixtures.clj) reject non-map results:
+- [x] Make `assert-success` (git_fixtures.clj) reject non-map results:
       `(:error nil)` is `nil`, so the helper passes vacuously for a
       regression that returns `nil` instead of `{:path s :sha s}` /
       `{:files [...]}`. Assert `(map? result)` with an explanatory
       message before checking `:error`; one change covers every
       consumer. (Robustness facet)
 
-- [ ] Stop the three `changed-files-between-*` facade tests in
+- [x] Stop the three `changed-files-between-*` facade tests in
       core_test.clj from matching error wording owned by structdelta.git
       (`#"abbreviated commit SHAs are not accepted"`,
       `#"not a git repository"`, `#"revision not found"`). A rewording
@@ -341,7 +341,7 @@
       call on the same inputs, as the AC6 bad-endpoint test already
       does. (Robustness facet)
 
-- [ ] Unify the three single-entry tests that still use direct full-
+- [x] Unify the three single-entry tests that still use direct full-
       vector equality (`...mode-only-change-reports-empty-lines-
       succeeds`, `...git-diff-failure-gives-error-under-lines-
       succeeds`, `...clojure-read-failure-gives-error-under-diff-

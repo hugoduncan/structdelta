@@ -6,10 +6,18 @@
             [clojure.test :refer [is]]))
 
 (defn assert-success
-  "Assert result has no :error. Includes the error value on failure."
+  "Assert result is a map with no :error. Includes the offending value
+  on failure. The map guard matters because (:error nil) is nil: a
+  regression returning nil instead of {:path s :sha s} / {:files [...]}
+  would otherwise pass vacuously."
   [result]
-  (let [e (:error result)]
-    (is (nil? e) (str "expected success but got error: " e))))
+  (is (map? result)
+      (str "expected a result map but got: " (pr-str result)))
+  ;; Guarded so a non-map regression reports the guard failure alone,
+  ;; instead of also throwing from (:error result).
+  (when (map? result)
+    (let [e (:error result)]
+      (is (nil? e) (str "expected success but got error: " e)))))
 
 (defn assert-error-matching
   "Assert result contains :error and its message matches pattern."

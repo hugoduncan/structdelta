@@ -276,11 +276,17 @@
   (testing "AC2: abbreviated SHA error passes through unchanged"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
-            result                    (structdelta.core/changed-files-between
-                                       repo (subs sha1 0 7) sha2)]
+            ;; Pass-through guard: equivalence with a direct git-level
+            ;; call on the same inputs, so rewording structdelta.git's
+            ;; error messages cannot fail this facade test. The :error
+            ;; check keeps the "gives-error" claim self-verifying even
+            ;; if both layers regressed to the same non-error value.
+            result  (structdelta.core/changed-files-between repo (subs sha1 0 7) sha2)
+            via-git (structdelta.git/changed-files repo (subs sha1 0 7) sha2)]
 
-        (fx/assert-error-matching result
-                                  #"abbreviated commit SHAs are not accepted")))))
+        (is (:error result) "an error is reported")
+        (is (= via-git result)
+            "facade error equals the git-level error for the same input")))))
 
 (deftest changed-files-between-non-repo-dir-gives-error
   (testing "AC3: non-repository directory returns {:error ...}, no throw"
@@ -288,21 +294,40 @@
       (let [non-repo (str temp-dir "/not-a-repo")
             _        (fs/create-dirs non-repo)
             result   (structdelta.core/changed-files-between
-                      non-repo "abc" "def")]
+                      non-repo "abc" "def")
+            ;; Pass-through guard: equivalence with a direct git-level
+            ;; call on the same inputs, so rewording structdelta.git's
+            ;; error messages cannot fail this facade test. The :error
+            ;; check keeps the "gives-error" claim self-verifying even
+            ;; if both layers regressed to the same non-error value.
+            via-git  (structdelta.git/changed-files non-repo "abc" "def")]
 
-        (fx/assert-error-matching result #"not a git repository")))))
+        (is (:error result) "an error is reported")
+        (is (= via-git result)
+            "facade error equals the git-level error for the same input")))))
 
 (deftest changed-files-between-unknown-revision-gives-error
   (testing "AC3: unknown revision in either argument returns {:error ...}"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)]
+      (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)
+            ;; Pass-through guards: equivalence with direct git-level
+            ;; calls on the same inputs, so rewording structdelta.git's
+            ;; error messages cannot fail this facade test. The :error
+            ;; checks keep the "gives-error" claim self-verifying even
+            ;; if both layers regressed to the same non-error value.
+            ;; Each pair is computed once and bound, mirroring the
+            ;; via-git idiom elsewhere.
+            first-bad  (structdelta.core/changed-files-between repo "no-such-ref" sha1)
+            git-first  (structdelta.git/changed-files repo "no-such-ref" sha1)
+            last-bad   (structdelta.core/changed-files-between repo sha1 "no-such-ref")
+            git-last   (structdelta.git/changed-files repo sha1 "no-such-ref")]
 
-        (fx/assert-error-matching
-         (structdelta.core/changed-files-between repo sha1 "no-such-ref")
-         #"revision not found")
-        (fx/assert-error-matching
-         (structdelta.core/changed-files-between repo "no-such-ref" sha1)
-         #"revision not found")))))
+        (is (:error first-bad) "an error is reported")
+        (is (= git-first first-bad)
+            "facade error equals the git-level error for the same input")
+        (is (:error last-bad) "reversed position: an error is reported")
+        (is (= git-last last-bad)
+            "same equivalence when the bad revision is the second argument")))))
 
 (deftest diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails
   ;; AC6 (R2): unknown revision or abbreviated SHA as either endpoint
@@ -726,10 +751,13 @@
             result (structdelta.core/diff-revision-range repo sha1 sha2)]
 
         (fx/assert-success result)
-        ;; Full-map equality: one entry, no extra or missing files.
-        (is (= [{:status :modified :path "notes.md" :lines []}]
-               (:files result))
-            "mode-only change: modified entry with no line ranges")))))
+        ;; Canonical idiom: count guard plus path-keyed full-map lookup.
+        (is (= 1 (count (:files result)))
+            "exactly one entry")
+        (let [by-path (fx/entries-by-path result)]
+          (is (= {:status :modified :path "notes.md" :lines []}
+                 (by-path "notes.md"))
+              "mode-only change: modified entry with no line ranges"))))))
 
 (deftest diff-revision-range-second-temp-dir-creation-failure-does-not-leak-succeeds
   ;; Review follow-up (D17): both create-temp-dir calls live inside the
@@ -791,12 +819,16 @@
 
             ;; The overall call succeeds: the failure is isolated.
             (fx/assert-success result)
-            ;; Full-map equality: one entry whose :lines carries an
-            ;; error naming the path and quoting the forced stderr.
-            (is (= [{:status :modified :path "notes.md"
-                     :lines  {:error "git diff failed for notes.md: forced git diff failure"}}]
-                   (:files result))
-                "{:error ...} under :lines; overall call succeeds")))))))
+            ;; Canonical idiom: count guard plus path-keyed full-map
+            ;; lookup: one entry whose :lines carries an error naming
+            ;; the path and quoting the forced stderr.
+            (is (= 1 (count (:files result)))
+                "exactly one entry")
+            (let [by-path (fx/entries-by-path result)]
+              (is (= {:status :modified :path "notes.md"
+                      :lines  {:error "git diff failed for notes.md: forced git diff failure"}}
+                     (by-path "notes.md"))
+                  "{:error ...} under :lines; overall call succeeds"))))))))
 
 (deftest diff-revision-range-clojure-read-failure-gives-error-under-diff-succeeds
   ;; Review follow-up (coverage gap G2): R6's per-file exception guard
@@ -819,17 +851,18 @@
           (let [result (structdelta.core/diff-revision-range repo sha1 sha2)]
             ;; The overall call succeeds: one bad file does not abort.
             (fx/assert-success result)
-            ;; Full-map equality: entry present, status/path intact,
-            ;; and the guarded error under :diff naming the throw.
-            (is (= [{:status :modified
-                     :path   "edit.clj"
-                     :diff   {:error "forced read failure"}}]
-                   (:files result))
-                "guarded error under :diff; status/path intact")
-            (let [entry ((fx/entries-by-path result) "edit.clj")]
-              (fx/assert-error-matching (:diff entry) #"forced read failure")
-              (is (= :modified (:status entry))
-                  "status/path untouched by the guarded error"))))))))
+            ;; Canonical idiom: count guard plus path-keyed full-map
+            ;; lookup: entry present, status/path intact, and the
+            ;; guarded error under :diff naming the throw. The exact
+            ;; map pins :status and :path untouched by the error.
+            (is (= 1 (count (:files result)))
+                "exactly one entry")
+            (let [by-path (fx/entries-by-path result)]
+              (is (= {:status :modified
+                      :path   "edit.clj"
+                      :diff   {:error "forced read failure"}}
+                     (by-path "edit.clj"))
+                  "guarded error under :diff; status/path intact"))))))))
 
 (deftest diff-revision-range-empty-file-add-and-delete-report-empty-lines-succeeds
   ;; Review follow-up (third review, robustness): adding or deleting an
@@ -843,12 +876,16 @@
     ;; deleted empty file lets git pair the two identical empty blobs as
     ;; a rename, hiding the individual add/delete diffs under test.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (doseq [[op name expected-status]
+      ;; Each case gets its own repo root: building both at the same
+      ;; path would re-init on top of the first case's committed
+      ;; history and index, so case 2 would not start from a clean base.
+      (doseq [[op file-name expected-status]
               [[:add    "new-empty.txt" :added]
-               [:delete "gone-empty.txt" :deleted]]]
+               [:delete "gone-empty.txt" :deleted]]
+              :let [case-dir (str temp-dir "/" (name op))]]
         (testing (str "empty " (if (= op :add) "add" "delete") " file")
           (let [{:keys [repo sha1 sha2]}
-                (fx/create-empty-file-fixture! temp-dir op name)
+                (fx/create-empty-file-fixture! case-dir op file-name)
                 result (structdelta.core/diff-revision-range repo sha1 sha2)]
 
             (fx/assert-success result)
@@ -857,8 +894,8 @@
             (is (= 2 (count (:files result)))
                 "only the empty-blob change and keep.txt appear")
             (let [by-path (fx/entries-by-path result)]
-              (is (= {:status expected-status :path name :lines []}
-                     (by-path name))
+              (is (= {:status expected-status :path file-name :lines []}
+                     (by-path file-name))
                   "empty-blob add/delete reports no ranges and no error"))))))))
 
 (deftest diff-revision-range-cljs-and-cljc-entries-get-structural-diff-succeeds
