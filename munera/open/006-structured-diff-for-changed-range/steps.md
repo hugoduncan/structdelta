@@ -349,3 +349,25 @@
       full-map idiom, and delete the redundant re-look-up assertion
       block in the clojure-read-failure test (fields already pinned by
       map equality). (Consistency + Simplicity facets)
+
+## Test-shaper review, sixth pass (b2ce287..c093b68)
+
+- [ ] Extract a shared `fx/assert-error-equals-git!` helper in
+      git_fixtures.clj (`(:error result)` guard + equality against the
+      git-level call) and use it in the three
+      `changed-files-between-*` error tests; delete the four near-verbatim
+      5-line "pass-through guard" comment blocks (or move the explanation
+      into the helper docstring). Test-only, ~30 lines of duplication.
+      (Simplicity + Consistency facets)
+
+- [ ] Normalise binding names in
+      `changed-files-between-unknown-revision-gives-error` to the suite's
+      facade/via-git idiom (e.g. `result-1`/`via-git-1`,
+      `result-2`/`via-git-2` with per-position `testing` forms); "first-bad"
+      /"git-first"/"last-bad"/"git-last" names refer to argument position
+      and are not locally comprehensible. (Consistency facet)
+
+- [ ] Unify failure-message formatting in git_fixtures.clj:
+      `assert-success` reports with `(pr-str result)` while sibling
+      `assert-error-matching` uses plain `(str ...)`; pick one so the two
+      helpers report identically. (Consistency facet)

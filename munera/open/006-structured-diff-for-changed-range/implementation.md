@@ -366,3 +366,5 @@
   `bb fmt check`, `bb lint` (0/0), `clj -M:test` and `bb test` both
   110 tests / 384 assertions, 0 failures/errors. All steps.md items
   checked again.
+- 2026-12-13: test-shaper review, sixth pass (b2ce287..c093b68), three
+  facets; robustness clean. Added 3 steps to be addressed.
