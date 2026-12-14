@@ -611,3 +611,9 @@ consistency, robustness facets via 3 concurrent sub-agents)
 ## Code-shaper fourth-pass follow-ups
 - Fixed stale post-assertion comment on the first AC5 test: now states the macro holds only the fired-count guard and no-leak check; the error assertion lives in the caller's body with a case-specific label.
 - Scoped the clj-kondo unresolved-symbol exclusion via `:config-in-ns` to structdelta.git-test (the only namespace needing repo/checkout-dir/result, from with-checkout-fixture quasi-quoting). Verified empirically: with an empty config exactly those 3 errors appear in git_test.clj; per-directory `.clj-kondo/config.edn` under test/ was NOT honoured by clj-kondo v2026.04.15, and rebinding the macro's let without quoting still flags the body symbols — `:config-in-ns` is the working narrowing. Comment records the re-verify trigger. Gates re-run green (bb fmt check, bb lint, clj -M:test, bb test).
+
+## Code-shaper review, fifth pass (ba041c5..da363a2; simplicity,
+consistency, robustness facets via 3 concurrent sub-agents)
+
+- Simplicity and robustness clean. Added 1 step to be addressed
+  (stale assert-error-present docstring example).

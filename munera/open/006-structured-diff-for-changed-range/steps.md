@@ -744,3 +744,16 @@
       names); if the exclusion must stay global, add a re-verify
       comment tying its necessity to `with-checkout-fixture` so it
       cannot ossify into the next stale-entry hazard. (Robustness facet)
+
+## Code-shaper review, fifth pass (ba041c5..da363a2)
+
+- [ ] Fix the stale example in `assert-error-present`'s docstring
+      (test/structdelta/git_fixtures.clj ~lines 41-43): it says "Public
+      because cross-namespace test helpers (e.g.
+      with-failed-checkout-sabotage) use it", but the D26 reshape moved
+      the error assertion out of that macro into callers' bodies — the
+      macro contains no call to `assert-error-present` (verified by
+      grep). Reword so the public rationale matches reality, e.g.
+      "Public because tests in other namespaces (e.g.
+      structdelta.core-test) call it directly." One-line change; nothing
+      else references the claim. (Consistency facet)
