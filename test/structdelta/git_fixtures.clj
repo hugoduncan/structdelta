@@ -465,6 +465,16 @@
    #(write-file! % "edit.clj" "(def x 1)\n")
    #(write-file! % "edit.clj" "(def x 2)\n(def y 3)\n")))
 
+(defn entries-by-path
+  "Path-keyed map of diff-revision-range / changed-files-between
+  entries: each entry is keyed by its listing path, or by :to when the
+  entry is a rename with no :path. This is the single definition of
+  'key' for entry lookup in tests; pair with a count assertion on
+  (:files result) so the zipmap cannot silently collapse duplicates."
+  [result]
+  (zipmap (map #(or (:path %) (:to %)) (:files result))
+          (:files result)))
+
 (def ^:dynamic *isolated-temp-area-path* nil)
 
 (defn isolated-temp-area-entries
@@ -474,6 +484,23 @@
   (NPE) outside such a body."
   []
   (set (seq (.list (java.io.File. *isolated-temp-area-path*)))))
+
+(defn make-isolated-create-temp-dir!
+  "Build the fs/create-temp-dir redef value for one isolated area: a
+  var-args fn (future options args from production code cannot cause an
+  ArityException) that creates numbered dirs under tmp-parent, counts
+  calls in dir-count, and runs before-create per call. Returned as a
+  def'd-shape fn literal produced outside the with-redefs form, which
+  avoids the clj -M checker's unstable rejection of `fn [& ...]`
+  literals inline in a macro expansion."
+  [tmp-parent dir-count before-create]
+  (fn [& _ignored]
+    (let [i    (vswap! dir-count inc)
+          hook before-create]
+      (when hook (hook i))
+      (let [dir (str tmp-parent "/checkout-" i)]
+        (fs/create-dirs dir)
+        dir))))
 
 (defmacro with-isolated-temp-area
   "Test helper for the isolated temp area mechanism (D13/D17). Creates a
@@ -498,13 +525,11 @@
          (fs/create-dirs tmp-parent#)
          (binding [*isolated-temp-area-path* tmp-parent#]
            (with-redefs [babashka.fs/create-temp-dir
-                         (fn []
-                           (let [i#   (vswap! dir-count# inc)
-                                 hook# ~before-create]
-                             (when hook# (hook# i#))
-                             (let [dir# (str tmp-parent# "/checkout-" i#)]
-                               (fs/create-dirs dir#)
-                               dir#)))]
+                         ;; Var-args redef value built outside this form,
+                         ;; so future options args cannot cause an
+                         ;; ArityException; call counting is unchanged.
+                         (make-isolated-create-temp-dir!
+                          tmp-parent# dir-count# ~before-create)]
              ~@body)))
        (finally
          (fs/delete-tree tmp-parent# {:must-exist? false})))))

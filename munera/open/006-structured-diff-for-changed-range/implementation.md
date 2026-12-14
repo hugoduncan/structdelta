@@ -261,3 +261,21 @@
 
 - 2026-12-13: test-shaper review (second pass, 3 concurrent facet
   sub-agents over 572192c..HEAD); added 6 steps to be addressed.
+
+- 2026-12-13: test-shaper follow-ups (second pass) completed. The two
+  listing-error deftests merged into one parameterised AC6 test on
+  `create-simple-fixture!` (listing errors happen before any checkout,
+  so heavy fixtures were irrelevant); the edited-clojure test retitled
+  `...-gives-literal-diff-succeeds` as an explicit literal-content
+  guard against oracle drift. The 7 status-matrix fixture rebuilds
+  collapsed into one deftest with `testing` sub-blocks (AC1–AC4, AC6,
+  AC7 plus a six-key set assertion); standalone tag/branch and
+  determinism deftests removed as now-subsumed. New shared helper
+  `fx/entries-by-path` is the single path/rename-aware entry key; all
+  bare-`(first ...)` lookups converted with count assertions added.
+  `with-isolated-temp-area`'s create-temp-dir redef is now var-args via
+  a helper fn built outside the redefs form (a `fn [& _]` literal inline
+  in the macro's quasiquote makes the clj -M checker fail its fn-spec
+  validation nondeterministically; building it in a named def avoids
+  that). AC5 asserts only `(is (:error failed))`, not git's wording.
+  Suite green on both runtimes: 110 tests, 334 assertions.

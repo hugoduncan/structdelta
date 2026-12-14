@@ -184,7 +184,7 @@
 
 ## Review follow-ups (2026-12-13 test-shaper review, second pass)
 
-- [ ] Consolidate duplicated listing-error tests:
+- [x] Consolidate duplicated listing-error tests:
       `diff-revision-range-unknown-revision-gives-listing-error` and
       `diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails`
       assert the same invariant (`diff-revision-range` error ≡
@@ -195,7 +195,7 @@
       `["no-such-ref" (subs sha1 0 7)]` on a lightweight fixture
       (`create-simple-fixture!`), deleting the separate deftest.
 
-- [ ] Remove AC1 subsumption in
+- [x] Remove AC1 subsumption in
       `diff-revision-range-edited-clojure-file-gives-diff`: AC1 already
       asserts the same behavior via `compare-top-level-forms`; the only
       unique signal here is the literal expected map, which guards
@@ -204,27 +204,27 @@
       literal-content guard so its purpose is not mistaken for
       duplication.
 
-- [ ] Stop rebuilding the status-matrix fixture 7× for read-only
+- [x] Stop rebuilding the status-matrix fixture 7× for read-only
       assertions (consumers at core_test.clj lines ~474, 494, 554, 572,
       636, 654, 667; ~2–3 s of the suite is duplicated setup, nothing
       mutates the repo). Collapse into one deftest with `testing`
       sub-blocks sharing a single fixture build.
 
-- [ ] Unify the entry-lookup idiom in core_test.clj: bare
+- [x] Unify the entry-lookup idiom in core_test.clj: bare
       `(first (:files result))` at lines ~390, 413, 437, 531 vs the
       count-plus-path-keyed `zipmap` pattern used elsewhere; and two
       inline rename-aware key expressions `(map #(or (:path %) (:to %)))`.
       Extract one fixture helper (e.g. `fx/entries-by-path`) and use it
       everywhere, so "key" has a single definition.
 
-- [ ] Make the `with-isolated-temp-area` redef arity-robust:
+- [x] Make the `with-isolated-temp-area` redef arity-robust:
       `(fn [] ...)` ignores babashka.fs's options arg, so if production
       ever passes options to `fs/create-temp-dir`, AC5/AC6-style tests
       fail with an ArityException that does not explain the contract
       broken. Accept var-args (`(fn [& _opts] ...)`) keeping the call
       counting unchanged.
 
-- [ ] Loosen the AC5 forced-checkout failure assertion: it matches
+- [x] Loosen the AC5 forced-checkout failure assertion: it matches
       `#"not a git repository"`, wording owned by another module's error
       contract; if that wording changes, this test fails even though the
       cleanup invariant under test is intact. Assert only that an error
