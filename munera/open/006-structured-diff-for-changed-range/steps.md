@@ -460,3 +460,21 @@
       added; pinned by shim-captured opts test `diff-revision-range-git-
       diff-runs-in-c-locale-succeeds` since host locale forcing is not
       portable)
+
+## Test-shaper review, thirteenth pass (9b9b1d9^..HEAD)
+
+- [ ] De-couple the listing-error regexes in
+      `diff-revision-range-bad-endpoint-revisions-give-listing-errors-
+      fails` (core_test.clj ~lines 323-328): it matches `#"revision not
+      found"` / `#"abbreviated"`, wordings owned by structdelta.git, so
+      a rewording in git.clj fails this test despite intact pass-through.
+      The `(= via-listing via-range)` equality already proves the error;
+      replace `fx/assert-error-matching` with a wording-independent
+      error-presence check (as done for the facade tests in the fifth-
+      pass follow-ups).
+
+- [ ] Update D18 in task-decisions.md: it describes the git-diff shim as
+      matching the subcommand "at argument position 2", but the implemented
+      shim (commit 527d962) deliberately matches by content, not position.
+      Align the decision text with the code so a future reader does not
+      restore positional matching. Documentation drift only.
