@@ -591,3 +591,8 @@ consistency, robustness facets via 3 concurrent sub-agents)
   reference in `assert-error-present` updated. Gates re-run green on
   both runtimes (bb fmt check, bb lint — 0 warnings, clj -M:test and
   bb test — 113 tests). D26 wording aligned with the final shape.
+- 2026-12-14: code-shaper review, third pass (simplicity, consistency,
+  robustness facets via concurrent sub-agents over 8b9448d..HEAD).
+  Simplicity clean. Added 2 steps to be addressed (stale sha1 kondo
+  exclusion — confirmed by two facets; residual vreset! idiom in
+  with-git-diff-shim).

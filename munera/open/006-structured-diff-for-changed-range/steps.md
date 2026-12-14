@@ -693,3 +693,23 @@
       facets) (Renamed to `with-failed-checkout-sabotage`, now
       body-taking per convention; production call and per-case error
       label moved to call sites; `vswap!` used. Recorded in D26.)
+
+## Code-shaper review, third pass (8b9448d..ce58cb3)
+
+- [ ] Remove the stale `sha1` entry from the unresolved-symbol
+      exclusion in `.clj-kondo/config.edn`: verified empirically that
+      current clj-kondo flags only `repo`, `checkout-dir`, and `result`
+      (all from with-checkout-fixture's quasi-quoting); excluding
+      `sha1` suppresses lint on any future unresolved `sha1` symbol —
+      the exact hazard the ce58cb3 count-box removal fixed. Update the
+      comment to state the remaining three symbols and their source;
+      re-run `bb lint` and `bb fmt check`. (Consistency + robustness
+      facets, independently)
+
+- [ ] Change `(vreset! fired# (inc @fired#))` in `with-git-diff-shim`
+      (git_fixtures.clj ~line 110) to `(vswap! fired# inc)`: the same
+      range's other shim declares "`vswap!` is this file's preferred
+      counter idiom" and D26 normalised the identical
+      `vreset!/inc` form elsewhere, so the two new shim macros use
+      different idioms. Mechanical; no semantic change. (Consistency
+      facet)
