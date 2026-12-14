@@ -488,3 +488,17 @@ assertions). All steps.md items now checked.
   sub-agents over e922cf7..HEAD: simplicity/consistency, robustness,
   signal/economy). Robustness and signal/economy clean; added
   1 step to be addressed.
+- 2026-12-14: sixteenth-pass step done. De-duplicated the two
+  forced-checkout-failure tests into `fx/with-failed-checkout-call`
+  (macro in git_fixtures.clj, mirroring `make-isolated-create-temp-dir!`'s
+  precedent): takes fail-on-call index, repo, sha1, sha2; internally
+  redefines checkout-revision with a counting shim that deletes the
+  repo before call N; then calls diff-revision-range and asserts the
+  three shared guards (shim-fired count, error presence, no leaks).
+  Both callers now pass only their fixture args. The redundant in-shim
+  `(is (<= @checked 1))` was dropped; the shared fired-count equality
+  pins it. Test-only change; ~40 lines removed from core_test.clj.
+  Review sub-agent found one issue (dead `& body` parameter, misleading
+  docstring) — fixed before commit. Gates green on both runtimes:
+  `bb fmt check`, clj-kondo clean, `bb test` and `clj -M:test`:
+  112 tests, 431 assertions, 0 failures.

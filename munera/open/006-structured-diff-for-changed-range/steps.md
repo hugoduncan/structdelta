@@ -500,7 +500,7 @@
 
 ## Test-shaper review, sixteenth pass (e922cf7..HEAD)
 
-- [ ] De-duplicate the two forced-checkout-failure sibling tests in
+- [x] De-duplicate the two forced-checkout-failure sibling tests in
       core_test.clj (`...checkout-dirs-cleaned-up-after-failed-checkout-
       succeeds` and `...first-checkout-failure-cleans-up-succeeds`,
       ~lines 640-737): they carry ~80% identical scaffolding (isolated
@@ -514,4 +514,7 @@
       one of the two mechanisms pinning "no second attempt" in the
       first-checkout test (the in-shim `(is (<= @checked 1) ...)`
       duplicates the post-hoc `(= 1 @checked)` guard). Test-only.
-      (Simplicity facet)
+      (Simplicity facet) (extracted `fx/with-failed-checkout-call`
+      macro taking fail-on-call index; shared fired-count/error/leak
+      assertions live in the macro; in-shim redundant count check
+      dropped)

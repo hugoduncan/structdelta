@@ -596,3 +596,32 @@
              ~@body)))
        (finally
          (fs/delete-tree tmp-parent# {:must-exist? false})))))
+
+(defmacro with-failed-checkout-call
+  "Test helper for the forced-checkout-failure scenario. Must be called
+  inside a with-isolated-temp-area body. Rebinds structdelta.git/
+  checkout-revision with a counting shim: call *fail-on-call* first
+  deletes the repo directory (with must-exist? false), so that checkout
+  fails on its own; all other calls pass through to the real var. Then
+  evaluates structdelta.core/diff-revision-range against repo/sha1/
+  sha2 and asserts the shared guards: exactly fail-on-call shim fires
+  (an inert redef self-diagnoses instead of failing ambiguously), an
+  error is returned (message wording belongs to another module's
+  contract), and the isolated temp area holds no leaks."
+  [fail-on-call repo sha1 sha2]
+  `(let [orig-checkout# structdelta.git/checkout-revision
+         checked#       (volatile! 0)
+         failed#        (with-redefs [structdelta.git/checkout-revision
+                                      (fn [& args#]
+                                        (when (= ~fail-on-call
+                                                 (vreset! checked# (inc @checked#)))
+                                          (fs/delete-tree ~repo {:must-exist? false}))
+                                        (apply orig-checkout# args#))]
+                          (structdelta.core/diff-revision-range
+                           ~repo ~sha1 ~sha2))]
+     (is (= ~fail-on-call @checked#)
+         "the checkout shim fired exactly for the expected call count")
+     (is (:error failed#)
+         "a failed call returns an error")
+     (is (= #{} (isolated-temp-area-entries))
+         "no stray checkout directories after a failed call")))
