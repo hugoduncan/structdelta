@@ -230,7 +230,13 @@
       (is (= 1 (count (:added r))))
       (is (= 1 (count (:removed r)))))))
 
-(deftest changed-files-between-delegates-to-git-query-succeeds
+(deftest changed-files-between-is-a-passthrough-to-the-git-query-succeeds
+  ;; Explicit wiring guard, not a behaviour test: the public facade is
+  ;; defined as a pass-through to structdelta.git/changed-files, so
+  ;; full-result equality pins that delegation by design. A future
+  ;; content-equal reimplementation of the facade must keep this
+  ;; equivalence deliberate — if it is dropped, replace this test with
+  ;; content assertions on the documented entry shapes instead.
   (testing "facade result equals the git-level result and carries entries"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
@@ -321,7 +327,7 @@
                    (structdelta.core/diff-revision-range repo sha1 bad))
                 "same error when the bad revision is the second endpoint")))))))
 
-(deftest diff-revision-range-empty-range-gives-no-files
+(deftest diff-revision-range-empty-range-gives-no-files-succeeds
   (testing "same revision twice yields {:files []}"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)]
@@ -350,7 +356,7 @@
                             :removed ['(def x 1)]}}
                  clj-entry)))))))
 
-(deftest diff-revision-range-added-non-clojure-entry-has-single-line-hunk
+(deftest diff-revision-range-added-non-clojure-entry-has-single-line-hunk-succeeds
   ;; An added non-Clojure file reports one changed range covering all
   ;; its lines; no text or forms ever appear in the entry.
   (testing "non-Clojure entries get :lines with hunk records, not :diff"
@@ -368,7 +374,7 @@
                            :new-start 1 :new-count 1}]}
                  txt-entry)))))))
 
-(deftest diff-revision-range-modified-non-clojure-entry-has-hunk-headers-only
+(deftest diff-revision-range-modified-non-clojure-entry-has-hunk-headers-only-succeeds
   ;; git diff -U0 gives exact hunk headers; the entry reports them and
   ;; never the file text or a :diff. The insertion hunk shows an omitted
   ;; count defaulting to 1.
@@ -398,11 +404,11 @@
                  (by-path "src.clj"))
               "Clojure entry carries only :diff"))))))
 
-(deftest diff-revision-range-deleted-non-clojure-entry-has-empty-new-count
+(deftest diff-revision-range-deleted-non-clojure-entry-has-empty-new-count-succeeds
   ;; A deleted file's only hunk has new-start 0 and zero counts.
   (testing "deletion yields one :lines record with :new-start 0 :new-count 0"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [{:keys [:repo :sha1 :sha2]}
+      (let [{:keys [repo sha1 sha2]}
             (fx/create-deleted-non-clojure-fixture! temp-dir)
             result (structdelta.core/diff-revision-range repo sha1 sha2)]
 
@@ -419,13 +425,13 @@
           (is (not (contains? entry :diff))
               "no :diff on a non-Clojure entry"))))))
 
-(deftest diff-revision-range-renamed-non-clojure-entry-keeps-endpoints-and-lines
+(deftest diff-revision-range-renamed-non-clojure-entry-keeps-endpoints-and-lines-succeeds
   ;; A rename plus content edit keeps :from/:to; git diff <sha-a>
   ;; <sha-b> -- <to-path> does not track renames, so :lines covers the
   ;; whole new file (recorded as a task decision).
   (testing "renamed non-Clojure entry reports endpoints plus :lines, no file text"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [{:keys [:repo :sha1 :sha2]}
+      (let [{:keys [repo sha1 sha2]}
             (fx/create-renamed-non-clojure-fixture! temp-dir)
             result (structdelta.core/diff-revision-range repo sha1 sha2)]
 
@@ -446,25 +452,31 @@
           (is (not (contains? entry :diff))
               "no :diff on a non-Clojure entry"))))))
 
-(deftest diff-revision-range-binary-non-clojure-entry-gives-error-under-lines
+(deftest diff-revision-range-binary-non-clojure-entry-gives-error-under-lines-succeeds
   ;; A binary change produces "Binary files ... differ" with no hunk
   ;; headers, so line ranges cannot be parsed; the entry gets an error
-  ;; under :lines instead of silently reporting no changes.
+  ;; under :lines instead of silently reporting no changes. The error
+  ;; message embeds the path (like the git-failure and read-failure
+  ;; tests below), so full-map equality is the canonical assertion for
+  ;; "error under :lines/:diff" in this file: wording drift breaks all
+  ;; of them, never some.
   (testing "binary non-Clojure change yields {:error msg} under :lines"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-binary-fixture! temp-dir)
             result                    (structdelta.core/diff-revision-range repo sha1 sha2)]
 
         (fx/assert-success result)
+        ;; Single-entry fixture pinned by path so the assertion holds
+        ;; regardless of listing order.
         (is (= 1 (count (:files result)))
             "only the binary change appears")
-        (let [entry ((fx/entries-by-path result) "bin.dat")]
-          (is (= :modified (:status entry)))
-          (fx/assert-error-matching (:lines entry) #"no hunk headers")
-          (is (not (contains? entry :diff))
-              "no :diff on a non-Clojure entry"))))))
+        (let [by-path (fx/entries-by-path result)]
+          (is (= {:status :modified :path "bin.dat"
+                  :lines  {:error "no hunk headers in diff output for bin.dat"}}
+                 (by-path "bin.dat"))
+              "binary modification: error under :lines, not empty ranges"))))))
 
-(deftest diff-revision-range-binary-add-non-clojure-entry-gives-error-under-lines
+(deftest diff-revision-range-binary-add-non-clojure-entry-gives-error-under-lines-succeeds
   ;; Review follow-up (D22): adding a non-empty binary file prints
   ;; "Binary files ... differ" with no hunk headers, but also carries a
   ;; "new file mode" header. Benign recognition must not treat that as
@@ -548,7 +560,7 @@
           (is (= :modified (:status entry)))
           (is (= "bad.clj" (:path entry)))))
 
-      (testing "the whole matrix appears in one successful result"
+      (testing "the whole matrix appears in one successful result, sorted"
         (fx/assert-success result)
         ;; Pins the six-entry set so entries-by-path cannot silently
         ;; collapse a duplicate and still satisfy the case assertions.
@@ -557,7 +569,18 @@
         (is (= #{"edit.clj" "new.clj" "gone.clj" "dest/moved.clj"
                  "bad.clj" "notes.md"}
                (set (keys by-path)))
-            "exactly the six expected entries, keyed by path"))
+            "exactly the six expected entries, keyed by path")
+        ;; R7 stable-order contract: diff-revision-range returns
+        ;; entries in the sorted order of changed-files-between
+        ;; (:from for renames, :path otherwise). This pins the sorted
+        ;; invariant itself, not git's emission order: AC7 only
+        ;; compares two runs of the same code, so deterministic but
+        ;; unsorted output would pass there. The key mirrors
+        ;; structdelta.git's entry-key (:from for renames, :path
+        ;; otherwise), the sort contract diff-revision-range inherits.
+        (let [listing-keys (map #(or (:from %) (:path %)) (:files result))]
+          (is (= (sort listing-keys) (vec listing-keys))
+              ":files carries the sorted listing order")))
 
       (testing "AC6: tag on commit 1 and branch at commit 2 give the same result as SHAs"
         (let [by-refs (structdelta.core/diff-revision-range repo tag branch)]
@@ -623,7 +646,7 @@
     ;; unambiguously leaks, and the outer with-temp-dir teardown cannot
     ;; mask them.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [{:keys [:repo :sha1 :sha2]} (fx/create-simple-fixture! temp-dir)]
+      (let [{:keys [repo sha1 sha2]} (fx/create-simple-fixture! temp-dir)]
         (fx/with-isolated-temp-area temp-dir nil
           ;; Successful call: cleanup on the success path.
           (let [ok-result (structdelta.core/diff-revision-range repo sha1 sha2)]
@@ -718,7 +741,7 @@
   ;; guarantee under test is that no checkout directory leaks.
   (testing "failed second temp-dir creation leaves the first cleaned up"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [{:keys [:repo :sha1 :sha2]} (fx/create-simple-fixture! temp-dir)]
+      (let [{:keys [repo sha1 sha2]} (fx/create-simple-fixture! temp-dir)]
         ;; Same isolated-temp-area mechanism as AC5 (D13); the
         ;; before-create hook forces the second creation to throw.
         ;; Match the forced ex-info specifically: an unrelated bug
@@ -746,13 +769,15 @@
             real-shell                babashka.process/shell]
         (with-redefs [babashka.process/shell
                       (fn [& args]
-                        ;; The command sequence is the last var-arg;
-                        ;; fail only the per-file diff invocation.
-                        ;; shell receives (opts "git" "diff" ...): the
-                        ;; subcommand is the third argument. Only the
-                        ;; per-file diff invocation is forced to fail;
-                        ;; listing and checkouts pass through.
-                        (if (= "diff" (nth args 2))
+                        ;; Fail only invocations that contain both the
+                        ;; git executable and a "diff" subcommand,
+                        ;; matched by content, not by argument position.
+                        ;; A positional `nth` match would turn any call
+                        ;; shape change into an opaque exception or a
+                        ;; silent mis-match; listing (diff-tree) and
+                        ;; checkouts pass through to the real var.
+                        (if (and (some #{"git"} args)
+                                 (some #{"diff"} args))
                           {:exit 128 :out "" :err "forced git diff failure\n"}
                           (apply real-shell args)))]
           (let [result (structdelta.core/diff-revision-range repo sha1 sha2)]
@@ -776,7 +801,7 @@
   ;; only intercepts calls made during the Clojure analysis branch.
   (testing "forced per-file read throw stays inside the entry"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [{:keys [:repo :sha1 :sha2]}
+      (let [{:keys [repo sha1 sha2]}
             (fx/create-edited-clj-fixture! temp-dir)]
         ;; Every checkout read throws: both sides of the only entry.
         ;; All other code runs for real; only the source read is

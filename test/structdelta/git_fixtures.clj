@@ -221,9 +221,10 @@
   file named bin.dat (bytes [0x00 0xFF 0xFE]). Returns {:repo path
   :sha1 s :sha2 s}.
 
-  Commit 1 records a plain text file so the repository has history;
-  commit 2 contains no changes except the binary add. Git prints
-  `new file mode` for this add (as for any add), plus a
+  Commit 1 records the plain text file a.txt; it is unchanged by
+  commit 2, so it never appears in the range result — commit 1 only
+  needs some history for the second commit to sit on. Git prints
+  `new file mode` for the binary add (as for any add), plus a
   `Binary files ... differ` line, and no hunk headers."
   [dir]
   (create-two-commit-fixture!
@@ -405,7 +406,9 @@
   "Create a git repo in dir with two commits for diff-revision-range
   tests. Returns {:repo path :sha1 s :sha2 sha2}.
 
-  Commit 1 contains src.clj ('(def x 1)') and README.md.
+  Commit 1 contains src.clj ('(def x 1)') and README.md. README.md is
+  unchanged by commit 2, so it never appears in the range result; it
+  exists only to give commit 1 a second file (a realistic repo shape).
   Commit 2 edits src.clj ('(def x 1)' -> '(def x 2)' plus a new
   '(def y 3)') and adds notes.txt (non-Clojure)."
   [dir]

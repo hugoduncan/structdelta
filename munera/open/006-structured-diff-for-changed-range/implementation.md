@@ -281,3 +281,27 @@
   Suite green on both runtimes: 110 tests, 334 assertions.
 - 2026-12-13: test-shaper review (third pass, 3 concurrent facet
   sub-agents over 7df3655~1..a1e381a); added 6 steps to be addressed.
+
+- 2026-12-13: test-shaper third-pass follow-ups completed. (1) Sorted-
+  order invariant pinned in the status-matrix deftest via `sort`
+  equality on the entry-key (`:from` for renames, `:path` otherwise);
+  previously unenforced — AC7 compares two runs of the same code so
+  deterministic-but-unsorted output passed. (2) Forced git-diff-failure
+  redef now matches by content (`some #{"git"}` / `some #{"diff"}`), not
+  `(nth args 2)`. (3) Canonical error-under-`:lines` assertion idiom:
+  full-map equality with path-keyed lookup + count guard; the
+  binary-mod test converted to match. (4) `{:keys [:repo :sha1 :sha2]}`
+  normalised to plain form (6 sites). (5) Fixture docstrings for the
+  incidental files in create-binary-add-fixture! and
+  create-clj-change-fixture! reworded (files kept: they give commit 1
+  history; unchanged by commit 2, so absent from results). (6) The
+  delegation test retitled
+  `changed-files-between-is-a-passthrough-to-the-git-query-succeeds`
+  and commented as an explicit wiring guard. A scoped tests-review sub-
+  agent verified all six changes against source (error strings, redef
+  non-collision, no lost assertions) — one MINOR fixed: `-succeeds`
+  suffix added to the five success-outcome diff-revision-range deftests
+  that lacked it; task-decision references updated. D23 recorded. Gates
+  green: `bb fmt check`, `bb lint` (0/0), `bb test` and `clj -M:test`
+  both 110 tests / 332 assertions, 0 failures/errors. All steps.md
+  items now checked.

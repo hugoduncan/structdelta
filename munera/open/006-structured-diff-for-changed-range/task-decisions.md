@@ -129,7 +129,7 @@ justification. Suitable for later Systura promotion under "decision".
   decoding. `:from`/`:to` remain descriptive identity (D5); `:lines` is
   computed across the two resolved SHAs against the `:to` path only.
   Pinned by
-  `diff-revision-range-renamed-non-clojure-entry-keeps-endpoints-and-lines`.
+  `diff-revision-range-renamed-non-clojure-entry-keeps-endpoints-and-lines-succeeds`.
 - Justification: the per-file invocation and trivial parsing are the
   point of this layer (D4); rename-aware matching was weighed and is out
   of scope for this exploratory tool. The cost is bounded: renames of
@@ -330,9 +330,39 @@ justification. Suitable for later Systura promotion under "decision".
   `benign-mode-re` and `changed-lines-result` docstrings now state the
   rule precisely: a mode header alone does not make a diff benign.
   Pinned by `diff-revision-range-binary-add-non-clojure-entry-gives-
-  error-under-lines` with fixture `fx/create-binary-add-fixture!`.
+  error-under-lines-succeeds` with fixture `fx/create-binary-add-fixture!`.
 - Justification: the binary marker is git's explicit statement that
   content changed but cannot be expressed as line ranges, so it must
   dominate any metadata-only reading of the output. Checking the marker
   before the benign branch keeps D16 and D20 intact while making binary
   adds consistent with binary modifications under `:lines`.
+
+## D23 — Test-shaper third-pass outcomes (review follow-ups)
+
+- Context: third test-shaper review added six steps; all resolved on
+  the test side only, no production change.
+- Decision: (1) The status-matrix deftest now pins the R7 sorted-order
+  invariant with a `(:from (:path))`-keyed `sort` equality — keying by
+  `entries-by-path` keys (`or :path :to`) was rejected because it would
+  not mirror git's actual entry-key sort (`:from` first). (2) The
+  forced git-diff-failure redef matches args by content
+  (`some #{"git"}` and `some #{"diff"}`), not position; `"diff"` cannot
+  collide with listing (`diff-tree`) or checkout invocations.
+  (3) Canonical "error under :lines/:diff" assertion idiom: full-map
+  equality via path-keyed lookup with a count guard (binary-mod test
+  converted to match the binary-add, git-failure and read-failure
+  tests); partial-regex assertions on error wording are not used for
+  these branches. (4) Fixture destructuring normalised to plain
+  `{:keys [repo sha1 sha2]}`. (5) Incidental fixture files (binary-add's
+  a.txt, clj-change's README.md) kept — they give commit 1 history and
+  never appear in range results; docstrings now say so. (6) The facade
+  equivalence test is explicitly a wiring guard: retitled
+  `changed-files-between-is-a-passthrough-to-the-git-query-succeeds`
+  with guidance that a content-equal reimplementation must replace it
+  with entry-shape assertions. Follow-up consistency fixes from the
+  scoped review: `-succeeds` suffix added to all success-outcome
+  `diff-revision-range-*` deftests (naming convention alignment);
+  local name `ks` → `listing-keys`.
+- Justification: each item follows the facet the review named
+  (robustness/consistency/simplicity); none changes behaviour under
+  test.
