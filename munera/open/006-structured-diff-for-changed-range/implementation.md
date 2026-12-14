@@ -328,3 +328,7 @@
   instead of an ambiguous downstream mismatch. Test-only changes;
   gates green: `bb fmt check`, `bb lint` (0/0), `clj -M:test` and
   `bb test` both 110 tests / 329 assertions, 0 failures/errors.
+- 2026-12-13: test-shaper review (fifth pass, 3 concurrent facet
+  sub-agents over b17efd8..1215f95); added 5 steps to be addressed.
+  Non-compliance note: none — all three facets returned; the consistency
+  and robustness runs completed via async delivery, not inline results.
