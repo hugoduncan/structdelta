@@ -230,3 +230,47 @@
       cleanup invariant under test is intact. Assert only that an error
       was returned (non-nil `(:error failed)`); reserve message matching
       for tests of the module that owns the wording.
+
+## Review follow-ups (2026-12-13 test-shaper review, third pass)
+
+- [ ] Pin the sorted-order invariant robustly: after prior passes
+      removed order assertions, no test fails if `changed-files-between`'s
+      deliberate `sort-by entry-key` regresses (AC7 compares two runs of
+      the same code, so unsorted-but-deterministic output passes). Add
+      one order-robust assertion, e.g. in the status-matrix test:
+      `(is (= (map key (:files result)) (sort (map key (:files result))))`
+      with key = the entries-by-path key — this pins the sorted contract,
+      not git's emission order. (Robustness facet)
+
+- [ ] De-couple the forced git-diff-failure redef from positional args:
+      `diff-revision-range-git-diff-failure-gives-error-under-lines-succeeds`
+      forces failure via `(= "diff" (nth args 2))`, assuming production's
+      exact shell call shape; a changed call shape yields an
+      unexplained IndexOutOfBounds or a content-mismatch failure. Match by
+      content instead, e.g. `(some #{"diff"} args)`. (Robustness facet)
+
+- [ ] Unify the "error under :lines" assertion idiom across the three
+      binary/git-failure tests: `...binary-non-clojure-entry...` matches a
+      partial regex (`#"no hunk headers"`) while `...binary-add...` and
+      `...git-diff-failure...` pin full-map/full-string equality. Pick one
+      canonical style so wording drift breaks all or none, and future
+      authors can tell which idiom to copy. (Consistency facet)
+
+- [ ] Normalise fixture-result destructuring in core_test.clj: ~9 sites
+      use `{:keys [repo sha1 sha2]}` vs 5 sites using `{:keys [:repo :sha1
+      :sha2]}` for the identical shape; normalise to the dominant plain
+      form. (Consistency facet)
+
+- [ ] Fix incidental setup/docstring in two fixtures: `create-binary-add-
+      fixture!` docstring says commit 2 has "no changes except" the binary
+      add but does not explain commit 1's filler a.txt;
+      `create-clj-change-fixture!` includes an unasserted README.md with no
+      stated rationale (two deftests rely on its entry count/path set).
+      Reword docstrings or drop the incidental files. (Simplicity facet)
+
+- [ ] Decide and record the intent of
+      `changed-files-between-delegates-to-git-query-succeeds`: it asserts
+      facade ≡ git-level equality, which pins an internal delegation
+      decision rather than public behaviour; a content-equal reimplementation
+      would fail it. Either drop/replace with a content assertion, or retitle
+      it as an explicit wiring guard. (Robustness facet)

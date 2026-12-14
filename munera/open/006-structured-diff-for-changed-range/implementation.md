@@ -279,3 +279,5 @@
   validation nondeterministically; building it in a named def avoids
   that). AC5 asserts only `(is (:error failed))`, not git's wording.
   Suite green on both runtimes: 110 tests, 334 assertions.
+- 2026-12-13: test-shaper review (third pass, 3 concurrent facet
+  sub-agents over 7df3655~1..a1e381a); added 6 steps to be addressed.
