@@ -130,3 +130,11 @@
   second creation to throw. Decisions D15–D17 in task-decisions.md.
   Gates green: `bb fmt check`, `bb lint` (0/0), `clj -M:test` and
   `bb test` both 110 tests / 300 assertions, 0 failures/errors.
+
+- 2026-12-13: implementation review re-run after the D15-D17 follow-ups
+  (3 facets, commits 7df3655..4ada1cf). Simplification and robustness
+  clean; coverage found 2 test-pinning gaps. Added 3 follow-up steps
+  to steps.md (G1 rename-with-edits test, G2 git-failure-branch test,
+  D11 clarification). Note: two of the three delegated facet sub-agents
+  completed but their reports were unrecoverable from session state;
+  both facets were re-applied inline instead.
