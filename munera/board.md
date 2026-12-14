@@ -2,9 +2,10 @@
 
 ## Open
 
+- [ ] 006 - Structured diff for a revision range (`open/006-structured-diff-for-changed-range`)
+
 ## Closed
 
-- [x] 006 - Structured diff for a revision range (`closed/006-structured-diff-for-changed-range`)
 - [x] 005 - List files changed between two revisions (`closed/005-list-files-changed-between-revisions`)
 - [x] 004 - Migrate file and path usage to babashka.fs (`closed/004-migrate-file-usage-to-babashka-fs`)
 - [x] 003 - Shallow checkout of a repository revision (`closed/003-shallow-revision-checkout`)
