@@ -199,3 +199,12 @@
   up front. Both steps marked done. Gates green: `bb fmt check`, `bb
   lint`, `clj -M:test` and `bb test` all pass — 115 tests / 317
   assertions, 0 failures/errors.
+
+- 2026-12-13: fifth implementation review (3 facets; coverage clean —
+  R1-R8/AC1-AC7 all pinned; simplification clean apart from test-side
+  dedup opportunities). Robustness found 1 minor verified empirically:
+  binary-file adds report `{:lines []}` not an error, because `new file
+  mode` matches `benign-mode-re` before the D10 binary branch is
+  reached. Added 3 steps to steps.md (binary-add fix + two test-helper
+  dedups). BOM phantom-form nit noted but out of scope (predates this
+  task's commit range).

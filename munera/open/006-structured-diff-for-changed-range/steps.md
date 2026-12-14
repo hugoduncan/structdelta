@@ -128,3 +128,32 @@
       holds only between checkout and line-range SHAs, not against the
       listing. Cheapest fix: note this in the `diff-revision-range`
       docstring (the structure does not preclude resolving SHAs once later).
+
+## Review follow-ups (2026-12-13 fifth implementation review)
+
+- [ ] Fix binary-file adds silently reporting `{:lines []}` instead of
+      `{:error ...}`: git prints `new file mode` for every added file, so
+      a binary addition's hunk-less output ("new file mode" + "Binary
+      files /dev/null and b/... differ") matches `benign-mode-re` and wins
+      over the D10 no-hunk-header error branch — indistinguishable from
+      "no changes", re-opening the silent-swallow D10 was created to
+      prevent. Verified empirically with real git. Fix: only treat
+      `new file mode`/`deleted file mode` as benign when an empty-blob
+      marker is present (e.g. no `Binary files ... differ` line), or check
+      for the binary marker before the benign branch; add a regression
+      test with a committed binary addition.
+
+- [ ] Deduplicate fixture boilerplate: the identical init-repo/write/add/
+      commit/rev-parse skeleton appears in ~9 builders in git_fixtures.clj
+      plus two private fixtures in core_test.clj (inconsistent with the
+      convention that builders live in git_fixtures.clj). Extract a shared
+      two-commit helper taking per-commit write thunks; move or re-express
+      `create-clj-change-fixture!` and
+      `create-non-clojure-modification-fixture!`. Test-only, ~100 lines.
+
+- [ ] Extract the D13 isolated-temp-area mechanism (UUID-named area
+      outside temp-dir, `create-temp-dir` redef, entries listing, cleanup)
+      into one shared test helper: it is copy-pasted between the AC5 and
+      the D17 leak tests (~8 lines each), so the "leftovers are
+      unambiguously leaks" guarantee has two implementations that can
+      drift. Test-only.
