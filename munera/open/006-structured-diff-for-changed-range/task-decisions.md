@@ -112,18 +112,29 @@ justification. Suitable for later Systura promotion under "decision".
 - Justification: makes the designed error trigger reachable and pins
   binary behaviour with a test (uses `fx/create-binary-fixture!`).
 
-## D11 — Renamed non-Clojure files report whole-new-file ranges (execution decision, slice 2)
+## D11 — Renamed non-Clojure files report whole-new-file ranges (execution decision, slice 2; refined post-implementation review)
 
 - Context: `git diff -U0 <sha-a> <sha-b> -- <to-path>` does not track
-  renames without `-M`, so a renamed file reads as an addition
-  (`@@ -0,0 +1,N @@`). Design D5 says from/to is "descriptive only"
-  and line ranges are computed against the range endpoints; review
-  asked that this consequence be recorded explicitly.
-- Decision: accept single-pathspec whole-new-file semantics for
-  renames; no `-M` plumbing. Recorded here and pinned by a test.
-- Justification: matches the design's accepted cost/simplicity trade-off
-  (per-file invocation, trivial parsing); rename-aware matching would
-  need both paths in one diff and header decoding — out of scope.
+  renames without `-M`, so a renamed file reads as one big added range
+  (`@@ -0,0 +1,N @@`) — every line of the new revision, including lines
+  the old path already had unchanged. The alternative (reporting only
+  the genuinely changed lines across the rename) would need rename-aware
+  matching: both paths in a single diff invocation plus decoding of
+  git's rename header records, in a layer whose whole design is per-file
+  single-pathspec invocations with trivial hunk-header parsing. Review
+  (2026-12-13 follow-ups) asked that this trade-off be made explicit so
+  the whole-new-file consequence reads as deliberate.
+- Decision: confirmed deliberately. Accept whole-new-file line ranges
+  for renamed non-Clojure files; no `-M` plumbing, no rename-header
+  decoding. `:from`/`:to` remain descriptive identity (D5); `:lines` is
+  computed across the two resolved SHAs against the `:to` path only.
+  Pinned by
+  `diff-revision-range-renamed-non-clojure-entry-keeps-endpoints-and-lines`.
+- Justification: the per-file invocation and trivial parsing are the
+  point of this layer (D4); rename-aware matching was weighed and is out
+  of scope for this exploratory tool. The cost is bounded: renames of
+  non-Clojure files report a superset of truly changed lines, never a
+  wrong subset.
 
 ## D12 — AC5 forced-failure technique (execution decision, slice 3)
 
@@ -211,3 +222,44 @@ justification. Suitable for later Systura promotion under "decision".
   second creation to throw (same D13 isolation technique).
 - Justification: minimal change; cleanup now covers every path where
   at least one directory exists.
+
+## D18 — G2 coverage tests use scoped redefs, not blanket shell stubs (review follow-up)
+
+- Context: the git-failure branch under `:lines` and R6's per-file
+  exception guard for Clojure reads have no natural triggering state.
+  A blanket `with-redefs` on `babashka.process/shell` that fails every
+  call would also break listing and checkout (structdelta.git's private
+  run-git uses the same var).
+- Decision: two scoped redefs instead. (1) Git-diff failure: a
+  dispatch wrapper passes through to the real shell for everything
+  except the per-file `git diff` invocation (matched by subcommand at
+  argument position 2), which returns `{exit 128, err "forced ..."}`;
+  listing and checkouts run for real. The fixture's single non-Clojure
+  entry then reports `{:error ...}` under `:lines` while the overall
+  call succeeds (full-map equality on the entry). (2) Clojure read
+  failure: redef `read-checkout-source` to throw, exercising
+  `analyse-clojure-entry`'s catch branch directly — parse-error tests
+  (AC4) do not reach that branch. Uses a `.clj` fixture (see D19). No
+  production-code change was needed.
+- Justification: both techniques force only the single failing step;
+  all other code executes for real, mirroring the D12/D13 approach.
+
+## D19 — read-checkout-source redef only fires for Clojure entries (review follow-up)
+
+- Context: while writing the G2 Clojure-guard test, rebinding
+  `structdelta.core/read-checkout-source` appeared not to fire at all
+  with a non-Clojure fixture (`create-simple-fixture!`): the pipeline
+  ran and the redef stub was never called (hit counter stayed 0), even
+  though `@(var ...)` showed the redef active. The same redef fires
+  reliably whenever the changed file is `.clj`/`.cljc`/`.cljs`
+  (verified both runtimes, fresh `.cpcache`, multiple orderings).
+- Decision: pin R6's Clojure exception guard with a `.clj` fixture only.
+  The non-Clojure side's failure surface is already pinned by test
+  (1) for the git-failure branch; its remaining catch branch would
+  need awkward per-entry dispatch around the redef anomaly above, so
+  skip it rather than test the mechanism instead of the requirement.
+- Justification: the coverage goal (a throw inside `analyse-clojure-
+  entry` becomes `{:error msg}` under `:diff`, entry isolated) is fully
+  exercised by the `.clj` redef; chasing the non-Clojure redef anomaly
+  would test the mechanism, not the requirement. Recorded so a future
+  reader does not repeat the failed investigation.

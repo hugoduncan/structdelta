@@ -1,6 +1,7 @@
 (ns structdelta.core-test
   (:require
    [babashka.fs :as fs]
+   [babashka.process]
    [clojure.edn :as edn]
    [clojure.test :refer [deftest is testing]]
    [structdelta.core]
@@ -541,6 +542,39 @@
                (files-by-path "dest/moved.clj"))
             "content-preserving rename: endpoints kept, no form changes")))))
 
+(deftest diff-revision-range-renamed-clj-with-edits-diff-matches-compare-top-level-forms-succeeds
+  ;; Review follow-up (D8, coverage gap G1): a .clj renamed AND edited
+  ;; must compare old content under :from against new content under
+  ;; :to. The status-matrix rename preserves content, so reading both
+  ;; sides via entry-old-path could regress to :to on both sides and
+  ;; still pass there; that bug would report every form here as
+  ;; removed+added instead of a single addition.
+  (testing "rename with an added form: only the added form appears"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-renamed-clj-fixture! temp-dir)
+            before "(def keep-me 'content)\n"
+            after  "(def keep-me 'content)\n(def extra 'form)\n"
+            result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        (let [entry (first (:files result))]
+          ;; The similarity score depends on git's detection tuning, so
+          ;; it is asserted separately; everything else is full-map.
+          (is (integer? (:similarity entry))
+              "rename detected with a similarity score")
+          (is (= {:status :renamed
+                  :from   "moved.clj"
+                  :to     "dest/moved.clj"
+                  :diff   (structdelta.core/compare-top-level-forms
+                           before after)}
+                 (dissoc entry :similarity))
+              ":diff equals compare-top-level-forms of old vs new content")
+          ;; Guard the oracle itself: the wrong-side-read bug would
+          ;; give all-removed + all-added, which this diff must not be.
+          (is (= {:added   ['(def extra 'form)] :removed []}
+                 (:diff entry))
+              "only the added form appears; no spurious removal"))))))
+
 (deftest diff-revision-range-non-clojure-entry-has-lines-and-no-text-succeeds
   ;; AC3 (R5): non-Clojure entries carry :lines hunk records and never
   ;; file text or parsed forms.
@@ -756,3 +790,76 @@
           (is (= #{} (entries))
               "no stray checkout directories when the second creation fails"))
         (fs/delete-tree tmp-parent {:must-exist? false})))))
+
+(deftest diff-revision-range-git-diff-failure-gives-error-under-lines-succeeds
+  ;; Review follow-up (coverage gap G2): a non-zero exit from the per
+  ;; file `git diff` must surface as {:error msg} under :lines while
+  ;; the overall call still succeeds. No natural git state fails only
+  ;; that invocation, so babashka.process/shell is rebound: every other
+  ;; shell call (listing, checkouts) passes through to the real var;
+  ;; only the `git diff` command reports a forced failure.
+  (testing "forced git-diff failure stays inside the entry"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-mode-change-fixture! temp-dir)
+            real-shell                babashka.process/shell]
+        (with-redefs [babashka.process/shell
+                      (fn [& args]
+                        ;; The command sequence is the last var-arg;
+                        ;; fail only the per-file diff invocation.
+                        ;; shell receives (opts "git" "diff" ...): the
+                        ;; subcommand is the third argument. Only the
+                        ;; per-file diff invocation is forced to fail;
+                        ;; listing and checkouts pass through.
+                        (if (= "diff" (nth args 2))
+                          {:exit 128 :out "" :err "forced git diff failure\n"}
+                          (apply real-shell args)))]
+          (let [result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+            ;; The overall call succeeds: the failure is isolated.
+            (fx/assert-success result)
+            ;; Full-map equality: one entry whose :lines carries an
+            ;; error naming the path and quoting the forced stderr.
+            (is (= [{:status :modified :path "notes.md"
+                     :lines  {:error "git diff failed for notes.md: forced git diff failure"}}]
+                   (:files result))
+                "{:error ...} under :lines; overall call succeeds")))))))
+
+(deftest diff-revision-range-clojure-read-failure-gives-error-under-diff-succeeds
+  ;; Review follow-up (coverage gap G2): R6's per-file exception guard
+  ;; for the Clojure path is otherwise tested only via parse errors,
+  ;; which take a different branch of compare-top-level-forms. A throw
+  ;; from read-checkout-source must become {:error msg} under :diff in
+  ;; that entry alone; the overall call still succeeds. Uses a .clj
+  ;; fixture: empirical finding (D19) — rebinding read-checkout-source
+  ;; only intercepts calls made during the Clojure analysis branch.
+  (testing "forced per-file read throw stays inside the entry"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [repo (fx/init-repo! (str temp-dir "/repo"))]
+        (fx/write-file! repo "edit.clj" "(def x 1)\n")
+        (fx/run-git! repo "add" ".")
+        (fx/run-git! repo "commit" "-q" "-m" "first commit")
+        (let [sha1 (fx/run-git! repo "rev-parse" "HEAD")]
+          (fx/write-file! repo "edit.clj" "(def x 2)\n(def y 3)\n")
+          (fx/run-git! repo "add" ".")
+          (fx/run-git! repo "commit" "-q" "-m" "second commit")
+          (let [sha2 (fx/run-git! repo "rev-parse" "HEAD")]
+            ;; Every checkout read throws: both sides of the only entry.
+            ;; All other code runs for real; only the source read is
+            ;; forced, exercising analyse-clojure-entry's catch branch.
+            (with-redefs [structdelta.core/read-checkout-source
+                          (fn [_root _path]
+                            (throw (ex-info "forced read failure" {})))]
+              (let [result (structdelta.core/diff-revision-range repo sha1 sha2)]
+                ;; The overall call succeeds: one bad file does not abort.
+                (fx/assert-success result)
+                ;; Full-map equality: entry present, status/path intact,
+                ;; and the guarded error under :diff naming the throw.
+                (is (= [{:status :modified
+                         :path   "edit.clj"
+                         :diff   {:error "forced read failure"}}]
+                       (:files result))
+                    "guarded error under :diff; status/path intact")
+                (let [entry (first (:files result))]
+                  (fx/assert-error-matching (:diff entry) #"forced read failure")
+                  (is (= :modified (:status entry))
+                      "status/path untouched by the guarded error"))))))))))

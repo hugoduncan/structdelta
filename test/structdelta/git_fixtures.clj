@@ -285,6 +285,27 @@
       (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
         {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
 
+(defn create-renamed-clj-fixture!
+  "Create a git repo in dir whose second commit renames moved.clj to
+  dest/moved.clj (via git mv) AND edits its content, so the rename is
+  detected with similarity < 100. The status-matrix fixture's rename
+  preserves content and cannot exercise reading both sides under their
+  own names (D8). Returns {:repo path :sha1 s :sha2 sha2}."
+  [dir]
+  (let [repo-dir (init-repo! (str dir "/repo"))]
+    (write-file! repo-dir "moved.clj" "(def keep-me 'content)\n")
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+      (fs/create-dirs (str repo-dir "/dest"))
+      (run-git! repo-dir "mv" "moved.clj" "dest/moved.clj")
+      (write-file! repo-dir "dest/moved.clj"
+                   "(def keep-me 'content)\n(def extra 'form)\n")
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
 (defn create-status-matrix-fixture!
   "Create a git repo in dir whose second commit contains one entry of
   every status matrix case used by the acceptance tests: an edited

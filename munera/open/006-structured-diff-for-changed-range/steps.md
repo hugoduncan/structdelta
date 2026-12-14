@@ -62,14 +62,14 @@
 
 ## Review follow-ups (2026-12-13 post-follow-up implementation review)
 
-- [ ] Add a test pinning D8 in both directions: rename a `.clj` file
+- [x] Add a test pinning D8 in both directions: rename a `.clj` file
       *with* content edits (`git mv moved.clj dest/moved.clj` plus an
       added form) and assert the entry's `:diff` matches
       `compare-top-level-forms` of old vs new content. The existing
       status-matrix rename preserves content, so it cannot catch
       reading both sides via `entry-old-path`. (Coverage gap G1)
 
-- [ ] Pin the `{:error ...}` git-failure branch under `:lines` in
+- [x] Pin the `{:error ...}` git-failure branch under `:lines` in
       `changed-lines-result`: use `with-redefs` on
       `babashka.process/shell` to return a non-zero exit stub and
       assert the entry gets `{:error ... "git diff failed"}` while the
@@ -77,7 +77,7 @@
       R6's per-file exception guards, currently tested only for parse
       errors (AC4). (Coverage gap G2)
 
-- [ ] Decide and record whether line ranges should be whole-file for
+- [x] Decide and record whether line ranges should be whole-file for
       renames: `git diff -U0 -- <to-path>` without `-M` reports the
       renamed file as one big added range (`@@ -0,0 +1,N @@`). D11
       accepted this trade-off but its justification is not obvious

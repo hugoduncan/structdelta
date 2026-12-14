@@ -138,3 +138,19 @@
   D11 clarification). Note: two of the three delegated facet sub-agents
   completed but their reports were unrecoverable from session state;
   both facets were re-applied inline instead.
+
+- 2026-12-13: post-follow-up review items done. G1: new
+  `fx/create-renamed-clj-fixture!` (git mv + content edit) and a test
+  pinning D8 both ways — full-map entry equality against
+  `compare-top-level-forms` of old vs new content plus an oracle guard
+  that only the added form appears. G2: git-diff failure branch pinned
+  via a dispatching redef of `babashka.process/shell` (fails only the
+  per-file `git diff`, everything else passes through); R6's Clojure
+  exception guard pinned by redefining `read-checkout-source` to throw,
+  using a `.clj` fixture — rebinding that var only fires for Clojure
+  entries with non-Clojure fixtures (recorded as D19; the extra
+  non-Clojure throw pin was skipped as awkward machinery). D11 refined
+  in task-decisions.md: whole-new-file ranges for renamed non-Clojure
+  files confirmed deliberate. No production-code changes. Gates green:
+  `bb fmt check`, `bb lint` (0/0), `clj -M:test` and `bb test` both
+  113 tests / 311 assertions, 0 failures/errors.
