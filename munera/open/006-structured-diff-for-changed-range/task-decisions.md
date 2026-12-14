@@ -232,8 +232,10 @@ justification. Suitable for later Systura promotion under "decision".
   run-git uses the same var).
 - Decision: two scoped redefs instead. (1) Git-diff failure: a
   dispatch wrapper passes through to the real shell for everything
-  except the per-file `git diff` invocation (matched by subcommand at
-  argument position 2), which returns `{exit 128, err "forced ..."}`;
+  except the per-file `git diff` invocation (matched by content — any
+  args containing both `"git"` and `"diff"`, not by argument position,
+  so a changed call shape does not silently miss the shim), which
+  returns `{exit 128, err "forced ..."}`;
   listing and checkouts run for real. The fixture's single non-Clojure
   entry then reports `{:error ...}` under `:lines` while the overall
   call succeeds (full-map equality on the entry). (2) Clojure read

@@ -463,7 +463,7 @@
 
 ## Test-shaper review, thirteenth pass (9b9b1d9^..HEAD)
 
-- [ ] De-couple the listing-error regexes in
+- [x] De-couple the listing-error regexes in
       `diff-revision-range-bad-endpoint-revisions-give-listing-errors-
       fails` (core_test.clj ~lines 323-328): it matches `#"revision not
       found"` / `#"abbreviated"`, wordings owned by structdelta.git, so
@@ -471,10 +471,13 @@
       The `(= via-listing via-range)` equality already proves the error;
       replace `fx/assert-error-matching` with a wording-independent
       error-presence check (as done for the facade tests in the fifth-
-      pass follow-ups).
+      pass follow-ups). (Replaced `fx/assert-error-matching` with a
+      wording-independent `(is (:error via-range) ...)` presence check;
+      the equality assertions still pin error content.)
 
-- [ ] Update D18 in task-decisions.md: it describes the git-diff shim as
+- [x] Update D18 in task-decisions.md: it describes the git-diff shim as
       matching the subcommand "at argument position 2", but the implemented
       shim (commit 527d962) deliberately matches by content, not position.
       Align the decision text with the code so a future reader does not
-      restore positional matching. Documentation drift only.
+      restore positional matching. Documentation drift only. (D18 wording
+      aligned with the content-matched shim.)

@@ -459,3 +459,11 @@ assertions). All steps.md items now checked.
   doubles/DI clean (minor gaps below acceptance-criteria scope);
   scope-limitation found one minor cross-module wording coupling. Added
   2 steps to be addressed.
+- 2026-12-14: thirteenth-pass steps done. (1) De-coupled the listing-error
+  regexes: `diff-revision-range-bad-endpoint-revisions-give-listing-errors-
+  fails` now asserts error presence only (`(is (:error via-range) ...)`);
+  the `(= via-listing via-range)` equality still pins content, so no
+  structdelta.git wording is matched here. (2) D18 reworded to describe the
+  git-diff shim as content-matched (any args containing "git" and "diff"),
+  not position-matched. Gates green on both runtimes (`bb fmt check`,
+  `bb lint`, `clj -M:test` and `bb test`: 111 tests, 427 assertions).
