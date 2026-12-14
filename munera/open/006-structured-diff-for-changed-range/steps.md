@@ -518,3 +518,28 @@
       macro taking fail-on-call index; shared fired-count/error/leak
       assertions live in the macro; in-shim redundant count check
       dropped)
+
+## Test-shaper review, seventeenth pass (c3d0106..95701d9)
+
+- [ ] Route the error-presence check in `with-failed-checkout-call`
+      (git_fixtures.clj) through the file's centralised helper family:
+      the macro hand-rolls `(is (:error failed#) ...)` while every
+      other error assertion goes through `assert-error-present`, which
+      wraps the non-map `assert-result-map` guard and reports with a
+      label. Centralising was the point of this refactor, so the new
+      helper must not bypass it; note `assert-error-present` is
+      currently `defn-` (private), so un-hide it or add a thin public
+      wrapper for cross-namespace expansion. Also fix two docstring
+      slips in the same macro: `*fail-on-call*` uses dynamic-var
+      asterisks for a plain macro parameter (no such var exists —
+      misleading next to real vars like `*isolated-temp-area-path*`),
+      and two sentences have dropped words ("call *fail-on-call* first
+      deletes", "exactly fail-on-call shim fires"). (Consistency facet)
+
+- [ ] Fix stale comment in
+      `diff-revision-range-first-checkout-failure-cleans-up-succeeds`
+      (core_test.clj ~line 678): it claims the shim "fails any later
+      call loudly", but after extraction later calls pass through to
+      the real checkout; detection is now via the shared fired-count
+      equality guard. Reword or delete the sentence (the adjacent
+      inline comment already states this correctly). (Robustness facet)

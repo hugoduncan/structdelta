@@ -502,3 +502,9 @@ assertions). All steps.md items now checked.
   docstring) — fixed before commit. Gates green on both runtimes:
   `bb fmt check`, clj-kondo clean, `bb test` and `clj -M:test`:
   112 tests, 431 assertions, 0 failures.
+- 2026-12-14: seventeenth test-shaper review (3 concurrent facet
+  sub-agents over c3d0106..95701d9: simplicity, consistency,
+  robustness/signal-economy). Simplicity's structural findings (macro
+  hides act/assert; bare 1/2 parameter) judged non-material — the
+  extraction was itself a review-directed consolidation. Added
+  2 steps to be addressed.
