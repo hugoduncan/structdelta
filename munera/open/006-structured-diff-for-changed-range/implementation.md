@@ -562,3 +562,9 @@ assertions). All steps.md items now checked.
   discriminator-hazard docstring warning is gone. Gates green:
   `bb fmt check`, `bb lint`, `clj -M:test` (113 tests, 429 assertions),
   `bb test` — 0 failures on both runtimes.
+
+## Code-shaper review, second pass (8b9448d..ba041c5; simplicity,
+consistency, robustness facets via 3 concurrent sub-agents)
+
+- added 4 steps to be addressed. Non-compliance note: none — all three
+  facet sub-agents returned results; no worktree changes by the review.

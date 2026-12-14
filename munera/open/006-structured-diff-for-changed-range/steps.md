@@ -651,3 +651,40 @@
       `with-git-diff-shim`; the one binds-using call site updated —
       the other two already used the no-binds shape.)
 
+
+## Code-shaper review, second pass (8b9448d..ba041c5)
+
+- [ ] Remove the stale `count-box` exclusion and its comment from
+      `.clj-kondo/config.edn`: `count-box` exists nowhere in src/test
+      after ba041c5 replaced the binds slot with dynamic var
+      `*isolated-temp-dir-count*`, and the comment describes a macro
+      parameter that no longer exists. A dead unresolved-symbol
+      exclusion silently suppresses lint on any future symbol of that
+      name. (Simplicity/consistency/robustness facets)
+
+- [ ] Drop the unused `[babashka.process]` require from
+      `test/structdelta/core_test.clj` (~line 4): all direct
+      `with-redefs [babashka.process/shell ...]` sites were replaced by
+      `fx/with-git-diff-shim`; only a comment mentions the namespace.
+      (Consistency facet)
+
+- [ ] Make the hidden precondition of `with-failed-checkout-call`
+      (`test/structdelta/git_fixtures.clj`) explicit: its leak assertion
+      calls `isolated-temp-area-entries`, which NPEs outside a
+      `with-isolated-temp-area` body, after the shim has already run.
+      Add an up-front guard (e.g. check `*isolated-temp-area-path*` with
+      a clear error message), or make the leak check degrade when no
+      area is bound. While in the macro, splice each argument exactly
+      once via a local bind so effectful expressions are not
+      double-evaluated by future callers. (Robustness facet; D25 does
+      not cover this)
+
+- [ ] Align the `with-failed-checkout-call` shape with the file's
+      `with-*` conventions: every other `with-` macro takes a body, but
+      this one hard-codes the production call and post-assertions, so
+      call sites cannot see what runs. Either split mechanism (redef +
+      body) from verification, or rename it to reflect execution +
+      assertion; record whichever choice in task-decisions.md if kept.
+      Also normalise its `(vreset! checked# (inc @checked#))` increment
+      to the file's preferred `vswap!` idiom. (Simplicity + consistency
+      facets)
