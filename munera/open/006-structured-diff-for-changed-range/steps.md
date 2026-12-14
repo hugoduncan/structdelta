@@ -521,7 +521,7 @@
 
 ## Test-shaper review, seventeenth pass (c3d0106..95701d9)
 
-- [ ] Route the error-presence check in `with-failed-checkout-call`
+- [x] Route the error-presence check in `with-failed-checkout-call`
       (git_fixtures.clj) through the file's centralised helper family:
       the macro hand-rolls `(is (:error failed#) ...)` while every
       other error assertion goes through `assert-error-present`, which
@@ -536,7 +536,7 @@
       and two sentences have dropped words ("call *fail-on-call* first
       deletes", "exactly fail-on-call shim fires"). (Consistency facet)
 
-- [ ] Fix stale comment in
+- [x] Fix stale comment in
       `diff-revision-range-first-checkout-failure-cleans-up-succeeds`
       (core_test.clj ~line 678): it claims the shim "fails any later
       call loudly", but after extraction later calls pass through to

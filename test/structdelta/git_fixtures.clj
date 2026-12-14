@@ -33,28 +33,31 @@
     (let [e (:error result)]
       (is (nil? e) (str "expected success but got error: " e)))))
 
-(defn- assert-error-present
+(defn assert-error-present
   "Assert result contains a truthy :error; return its truthiness so
-  callers can guard further checks on it. `label`, when given,
-  identifies the case in the failure message."
+  callers can guard further checks on it. Wraps the non-map
+  assert-result-map guard and reports with a label. `label`, when
+  given, identifies the case in the failure message. Public because
+  cross-namespace test helpers (e.g. with-failed-checkout-call) use
+  it."
   ([result] (assert-error-present result nil))
   ([result label]
-   (let [e (:error result)
-         msg (str "expected an error"
-                  (when label (str " (" label ")"))
-                  " but got success: " result)]
-     (is e msg)
-     e)))
+   (when (assert-result-map result)
+     (let [e (:error result)
+           msg (str "expected an error"
+                    (when label (str " (" label ")"))
+                    " but got success: " result)]
+       (is e msg)
+       e))))
 
 (defn assert-error-matching
   "Assert result contains :error and its message matches pattern."
   [result pattern]
-  (when (assert-result-map result)
-    (let [e (assert-error-present result)]
-      (when e
-        (is (re-find pattern e)
-            (str "expected error matching " pattern
-                 " but got: " e))))))
+  (let [e (assert-error-present result)]
+    (when e
+      (is (re-find pattern e)
+          (str "expected error matching " pattern
+               " but got: " e)))))
 
 (defn assert-error-equals-git
   "Pass-through guard for structdelta.core/changed-files-between: the
@@ -600,14 +603,15 @@
 (defmacro with-failed-checkout-call
   "Test helper for the forced-checkout-failure scenario. Must be called
   inside a with-isolated-temp-area body. Rebinds structdelta.git/
-  checkout-revision with a counting shim: call *fail-on-call* first
+  checkout-revision with a counting shim: call fail-on-call first
   deletes the repo directory (with must-exist? false), so that checkout
   fails on its own; all other calls pass through to the real var. Then
   evaluates structdelta.core/diff-revision-range against repo/sha1/
   sha2 and asserts the shared guards: exactly fail-on-call shim fires
   (an inert redef self-diagnoses instead of failing ambiguously), an
-  error is returned (message wording belongs to another module's
-  contract), and the isolated temp area holds no leaks."
+  error is returned via assert-error-present (message wording belongs
+  to another module's contract), and the isolated temp area holds no
+  leaks."
   [fail-on-call repo sha1 sha2]
   `(let [orig-checkout# structdelta.git/checkout-revision
          checked#       (volatile! 0)
@@ -621,7 +625,6 @@
                            ~repo ~sha1 ~sha2))]
      (is (= ~fail-on-call @checked#)
          "the checkout shim fired exactly for the expected call count")
-     (is (:error failed#)
-         "a failed call returns an error")
+     (assert-error-present failed# "a failed call returns an error")
      (is (= #{} (isolated-temp-area-entries))
          "no stray checkout directories after a failed call")))

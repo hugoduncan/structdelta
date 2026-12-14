@@ -508,3 +508,13 @@ assertions). All steps.md items now checked.
   hides act/assert; bare 1/2 parameter) judged non-material — the
   extraction was itself a review-directed consolidation. Added
   2 steps to be addressed.
+
+## 2026-12-14 seventeenth-pass test-shaper follow-ups (steps done)
+
+- `assert-error-present` is now public and wraps the `assert-result-map`
+  non-map guard; `with-failed-checkout-call` uses it instead of a
+  hand-rolled `(is (:error failed#))`, and its docstring drops the
+  false `*fail-on-call*` dynamic-var asterisks. The stale "fails any
+  later call loudly" comment in the first-checkout test was replaced
+  with the fired-count-guard wording. `bb fmt check`, `bb lint`,
+  `bb test` (112 tests, 0 failures) all green.

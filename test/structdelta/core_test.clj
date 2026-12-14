@@ -675,8 +675,7 @@
   ;; the second is never attempted and dir-b stays nil, exercising the
   ;; finally block's nil-tolerance path. The failure is forced by
   ;; deleting the repo directory just before the first checkout; the
-  ;; shim also fails any later call loudly, so an unexpected second
-  ;; attempt cannot pass unnoticed.
+  ;; shared fired-count guard pins that no second attempt follows.
   (testing "first-checkout failure: error returned, no leak, no second attempt"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-simple-fixture! temp-dir)]
