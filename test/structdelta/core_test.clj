@@ -885,8 +885,8 @@
                 result (structdelta.core/diff-revision-range repo sha1 sha2)]
 
             (fx/assert-success result)
-            ;; Full-map equality over both entries (keep.txt is a third,
-            ;; unrelated modification present too).
+            ;; Full-map equality on each empty-file entry, looked up by
+            ;; path so ordering is irrelevant.
             (let [by-path (zipmap (map #(or (:path %) (:to %)) (:files result))
                                   (:files result))]
               (is (= {:status expected-status :path name :lines []}
@@ -908,7 +908,8 @@
         (fx/assert-success result)
         ;; Full-map equality over both entries: exactly the listing keys
         ;; plus a structural :diff matching compare-top-level-forms; no
-        ;; :lines anywhere.
+        ;; :lines anywhere. The enclosing `testing` block names the
+        ;; property; `is` has no message slot beyond its two forms.
         (is (= [{:status :modified :path "app.cljs"
                  :diff   (structdelta.core/compare-top-level-forms
                           "(defn widget [] :old)\n"
@@ -917,5 +918,4 @@
                  :diff   (structdelta.core/compare-top-level-forms
                           "(def shared 'before)\n"
                           "(def shared 'after)\n")}]
-               (:files result)))
-        "both extensions carry structural diffs, never line ranges"))))
+               (:files result)))))))
