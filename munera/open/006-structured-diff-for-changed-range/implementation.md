@@ -258,3 +258,6 @@
   no longer asserted. Also fixed latent paren imbalance in three tests'
   assertion structure exposed during conversion. `bb fmt check`,
   `bb lint`, `bb test`, and `clj -M:test` all green (116 tests).
+
+- 2026-12-13: test-shaper review (second pass, 3 concurrent facet
+  sub-agents over 572192c..HEAD); added 6 steps to be addressed.
