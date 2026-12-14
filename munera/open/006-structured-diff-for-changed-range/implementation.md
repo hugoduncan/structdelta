@@ -421,3 +421,17 @@ tests, 426 assertions). All steps.md items checked.
   robustness sub-agents disagreed on the JVM `is` return value;
   resolved empirically: both runtimes return the asserted form's value,
   so the helper docstring premise is factually wrong (step filed).
+
+## Tenth-pass follow-ups (docstring premise, failure diagnostics, error-presence helper)
+
+Addressed all three unchecked tenth-pass steps. Reworded
+assert-result-map docstring: `clojure.test/is` returns the asserted
+form's value on both runtimes; the explicit bind-and-return now cites
+implementation-detail independence, not a runtime difference. Added
+facade and git values to assert-error-equals-git's equality failure
+message. Extracted private assert-error-present (truthiness-returning,
+optional label) shared by assert-error-matching and
+assert-error-equals-git; label made an optional parameter matching its
+"when given" docstring. Sub-agent test review approved with only that
+nit; bb fmt/lint, clj -M:test and bb test all green (110 tests, 426
+assertions). All steps.md items now checked.

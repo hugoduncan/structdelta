@@ -8,11 +8,11 @@
 (defn- assert-result-map
   "Assert result is a map; return the truthiness of the check so
   callers can guard with
-  `(when (assert-result-map result) ...)`. The check result is bound
-  and returned explicitly rather than relying on `clojure.test/is`'s
-  return value: on babashka, `is` returns the value of the asserted
-  form, so this contract is only accidentally true if it delegates to
-  `is`. The guard matters because keyword invocation on a non-map
+  `(when (assert-result-map result) ...)`. `clojure.test/is` happens
+  to return the asserted form's value on both supported runtimes
+  (babashka and JVM clj); the result is still bound and returned
+  explicitly so this contract does not depend on that implementation
+  detail. The guard matters because keyword invocation on a non-map
   silently yields nil (e.g. (:error nil)): a regression returning nil
   instead of {:path s :sha s} / {:files [...]} would otherwise pass
   vacuously. Guarding also makes a non-map regression report the guard
@@ -33,12 +33,24 @@
     (let [e (:error result)]
       (is (nil? e) (str "expected success but got error: " e)))))
 
+(defn- assert-error-present
+  "Assert result contains a truthy :error; return its truthiness so
+  callers can guard further checks on it. `label`, when given,
+  identifies the case in the failure message."
+  ([result] (assert-error-present result nil))
+  ([result label]
+   (let [e (:error result)
+         msg (str "expected an error"
+                  (when label (str " (" label ")"))
+                  " but got success: " result)]
+     (is e msg)
+     e)))
+
 (defn assert-error-matching
   "Assert result contains :error and its message matches pattern."
   [result pattern]
   (when (assert-result-map result)
-    (let [e (:error result)]
-      (is e (str "expected error but got success: " result))
+    (let [e (assert-error-present result)]
       (when e
         (is (re-find pattern e)
             (str "expected error matching " pattern
@@ -53,12 +65,11 @@
   even if both layers regressed to the same non-error value."
   [result via-git label]
   (when (assert-result-map result)
-    (let [e (:error result)]
-      (is e (str "an error is reported (" label ") but got success: "
-                 result))
-      (is (= via-git result)
-          (str "facade error equals the git-level error for the same input ("
-               label ")")))))
+    (let [e (assert-error-present result label)]
+      (when e
+        (is (= via-git result)
+            (str "facade error equals the git-level error for the same input ("
+                 label "); facade: " result ", git: " via-git))))))
 
 (defn run-git-result
   "Run git command in dir with hardened environment, continuing on

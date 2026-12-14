@@ -416,7 +416,7 @@
 
 ## Test-shaper review, tenth pass (c1ec758..HEAD scope: e922cf7..HEAD test changes)
 
-- [ ] Correct the `assert-result-map` docstring premise in
+- [x] Correct the `assert-result-map` docstring premise in
       git_fixtures.clj (~lines 8-20): it claims "on babashka, `is`
       returns the value of the asserted form, so this contract is only
       accidentally true if it delegates to `is`". Verified empirically:
@@ -429,14 +429,14 @@
       bound and returned explicitly so the contract does not depend on
       that implementation detail." (Robustness facet)
 
-- [ ] Include the offending values in the `assert-error-equals-git`
+- [x] Include the offending values in the `assert-error-equals-git`
       equality failure message in git_fixtures.clj (~lines 57-59): the
       `(is (= via-git result) ...)` message names only the contract and
       label, while every sibling helper embeds the actual values. A
       mismatch gives no diagnostic data. Append both values, e.g.
       `"; facade: " result ", git: " via-git`. (Consistency facet)
 
-- [ ] Align or centralise the duplicated `:error`-presence assertion in
+- [x] Align or centralise the duplicated `:error`-presence assertion in
       the two error helpers of git_fixtures.clj (`assert-error-matching`
       ~line 41 vs `assert-error-equals-git` ~line 55): identical check,
       drifted message wording (one carries a label, the other does not).
