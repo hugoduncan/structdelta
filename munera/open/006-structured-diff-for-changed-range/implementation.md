@@ -147,9 +147,9 @@
   via a dispatching redef of `babashka.process/shell` (fails only the
   per-file `git diff`, everything else passes through); R6's Clojure
   exception guard pinned by redefining `read-checkout-source` to throw,
-  using a `.clj` fixture — rebinding that var only fires for Clojure
-  entries with non-Clojure fixtures (recorded as D19; the extra
-  non-Clojure throw pin was skipped as awkward machinery). D11 refined
+  using a `.clj` fixture — that var is only called for Clojure entries,
+  so the non-Clojure side has no redef-reachable throw point without
+  awkward machinery (recorded as D19; extra pin skipped). D11 refined
   in task-decisions.md: whole-new-file ranges for renamed non-Clojure
   files confirmed deliberate. No production-code changes. Gates green:
   `bb fmt check`, `bb lint` (0/0), `clj -M:test` and `bb test` both

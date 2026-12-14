@@ -247,19 +247,20 @@ justification. Suitable for later Systura promotion under "decision".
 ## D19 — read-checkout-source redef only fires for Clojure entries (review follow-up)
 
 - Context: while writing the G2 Clojure-guard test, rebinding
-  `structdelta.core/read-checkout-source` appeared not to fire at all
-  with a non-Clojure fixture (`create-simple-fixture!`): the pipeline
-  ran and the redef stub was never called (hit counter stayed 0), even
-  though `@(var ...)` showed the redef active. The same redef fires
-  reliably whenever the changed file is `.clj`/`.cljc`/`.cljs`
-  (verified both runtimes, fresh `.cpcache`, multiple orderings).
-- Decision: pin R6's Clojure exception guard with a `.clj` fixture only.
-  The non-Clojure side's failure surface is already pinned by test
-  (1) for the git-failure branch; its remaining catch branch would
-  need awkward per-entry dispatch around the redef anomaly above, so
-  skip it rather than test the mechanism instead of the requirement.
+  `structdelta.core/read-checkout-source` did not fire with a
+  non-Clojure fixture (`create-simple-fixture!`): the hit counter
+  stayed 0. This is expected, not an anomaly: the per-entry dispatch
+  sends only Clojure entries through `analyse-clojure-entry`, the sole
+  caller of `read-checkout-source`; non-Clojure entries go to
+  `analyse-non-clojure-entry` and never read checkout sources.
+- Decision: pin R6's Clojure exception guard with a `.clj` fixture
+  only. The non-Clojure side's failure surface is already pinned by
+  test (1) for the git-failure branch; its remaining catch branch has
+  no throw point reachable via a redef without awkward per-entry
+  dispatch machinery, so skip it rather than test the mechanism
+  instead of the requirement.
 - Justification: the coverage goal (a throw inside `analyse-clojure-
   entry` becomes `{:error msg}` under `:diff`, entry isolated) is fully
-  exercised by the `.clj` redef; chasing the non-Clojure redef anomaly
-  would test the mechanism, not the requirement. Recorded so a future
-  reader does not repeat the failed investigation.
+  exercised by the `.clj` redef. Recorded so a future reader does not
+  treat the zero hit counter with a non-Clojure fixture as a runtime
+  bug worth investigating.
