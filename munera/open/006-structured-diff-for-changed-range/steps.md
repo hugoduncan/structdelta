@@ -761,7 +761,7 @@
 
 ## Code-shaper review, sixth pass (ba041c5..bf55cc4)
 
-- [ ] Align the misaligned comment block in `with-git-diff-shim`
+- [x] Align the misaligned comment block in `with-git-diff-shim`
       (test/structdelta/git_fixtures.clj ~lines 111-113): the "Record
       the opts map..." comment sits one column left of the adjacent
       `(vswap! fired# inc)` / `(vswap! calls# conj opts#)` forms — left

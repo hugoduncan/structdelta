@@ -108,9 +108,9 @@
                                   (git-diff-command? (next args#)))
                            (do
                              (vswap! fired# inc)
-                            ;; Record the opts map, so callers
-                            ;; inspecting *git-diff-shim-calls* read
-                            ;; env settings directly.
+                             ;; Record the opts map, so callers
+                             ;; inspecting *git-diff-shim-calls* read
+                             ;; env settings directly.
                              (vswap! calls# conj opts#)
                              ;; A nil handler records only and lets the
                              ;; call run for real; a fn replaces the
