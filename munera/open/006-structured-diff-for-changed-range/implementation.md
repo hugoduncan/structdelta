@@ -380,3 +380,5 @@
   review: sound, no blocking issues. Gates green: `bb fmt check`,
   `bb lint` (0 errors), `clj -M:test` and `bb test` both 110 tests /
   384 assertions, 0 failures/errors. All steps.md items checked.
+- 2026-12-13: test-shaper review, seventh pass (c093b68..HEAD; simplicity
+  and robustness facets clean); added 2 steps to be addressed.
