@@ -402,3 +402,14 @@
       macro) used by all three, with the rationale comment moved into
       its docstring. Test-only.
       (Simplicity + Consistency facets; Robustness facet clean.)
+
+## Test-shaper review, ninth pass (e922cf7..HEAD)
+
+- [ ] Make `assert-result-map` return its check result explicitly:
+      bind `(let [map?result (map? result)] ... map?result)` instead of
+      relying on `clojure.test/is`'s return value. On babashka, `is`
+      returns the value of the asserted form, not a boolean; this is
+      currently harmless because `(map? result)` is always boolean, but
+      the docstring's "return the truthiness of the check" contract is
+      then only accidentally true, and broadening the predicate would
+      diverge across the two supported runtimes. (Robustness facet)

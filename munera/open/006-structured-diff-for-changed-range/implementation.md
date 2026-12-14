@@ -405,3 +405,5 @@ lacked; failure messages unchanged for valid inputs. Rationale comment
 moved into the helper docstring. Reviews (code + tests) approved with no
 required fixes; bb fmt/lint, bb test and clj -M:test all green (110
 tests, 426 assertions).
+- 2026-12-13: test-shaper review, ninth pass (e922cf7..HEAD; consistency
+  and simplicity facets clean). Added 1 step to be addressed.
