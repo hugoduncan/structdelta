@@ -497,3 +497,21 @@
       `diff-revision-range-checkout-dirs-cleaned-up-after-failed-checkout-succeeds`
       so an inert redef self-diagnoses, matching the git-diff-failure
       test idiom. (Coverage + doubles/DI facets)
+
+## Test-shaper review, sixteenth pass (e922cf7..HEAD)
+
+- [ ] De-duplicate the two forced-checkout-failure sibling tests in
+      core_test.clj (`...checkout-dirs-cleaned-up-after-failed-checkout-
+      succeeds` and `...first-checkout-failure-cleans-up-succeeds`,
+      ~lines 640-737): they carry ~80% identical scaffolding (isolated
+      temp area, orig-checkout/`checked (volatile! 0)` capture, a
+      with-redefs shim sabotaging call *n* via `fs/delete-tree repo`,
+      plus identical post-assertions), so a change to the forcing or
+      cleanup idiom must be made twice in lockstep. Parameterise a
+      small helper (mirroring `make-isolated-create-temp-dir!`'s
+      precedent) taking the fail-on-call index and the repo path, so
+      each test keeps only its distinctive post-assertions. Also drop
+      one of the two mechanisms pinning "no second attempt" in the
+      first-checkout test (the in-shim `(is (<= @checked 1) ...)`
+      duplicates the post-hoc `(= 1 @checked)` guard). Test-only.
+      (Simplicity facet)

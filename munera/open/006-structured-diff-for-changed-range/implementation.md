@@ -484,3 +484,7 @@ assertions). All steps.md items now checked.
   doubles/scope). No material issues in any facet; only cosmetic nits
   (redundant inline guard, repeated assert-success, stale fixture
   comment) not worth steps. Added 0 steps.
+- 2026-12-14: sixteenth test-shaper review (3 concurrent facet
+  sub-agents over e922cf7..HEAD: simplicity/consistency, robustness,
+  signal/economy). Robustness and signal/economy clean; added
+  1 step to be addressed.
