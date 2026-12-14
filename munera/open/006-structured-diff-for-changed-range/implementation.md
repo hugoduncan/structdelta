@@ -435,3 +435,11 @@ assert-error-equals-git; label made an optional parameter matching its
 "when given" docstring. Sub-agent test review approved with only that
 nit; bb fmt/lint, clj -M:test and bb test all green (110 tests, 426
 assertions). All steps.md items now checked.
+
+## Implementation log
+
+- 2026-12-14: eleventh implementation review (3 facets over
+  9b9b1d9^..HEAD). Coverage and tests clean. Robustness found 1 major:
+  English-locale-dependent output classification in
+  changed-lines-result (binary add may report empty ranges under a
+  translated locale); added 1 step to be addressed.
