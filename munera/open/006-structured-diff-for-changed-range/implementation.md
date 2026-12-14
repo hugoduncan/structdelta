@@ -518,3 +518,6 @@ assertions). All steps.md items now checked.
   later call loudly" comment in the first-checkout test was replaced
   with the fired-count-guard wording. `bb fmt check`, `bb lint`,
   `bb test` (112 tests, 0 failures) all green.
+- 2026-12-14: test-shaper review, eighteenth pass (9b9b1d9^..HEAD;
+  simplicity, consistency, robustness facets via concurrent sub-agents);
+  added 7 steps to be addressed.
