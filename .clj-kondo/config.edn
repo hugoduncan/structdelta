@@ -1,2 +1,5 @@
 {:linters {:unresolved-symbol
-           {:exclude [repo sha1 checkout-dir result]}}}
+           ;; count-box: bound by the with-isolated-temp-area macro's
+           ;; optional binds parameter; clj-kondo cannot resolve
+           ;; macro-introduced bindings.
+           {:exclude [repo sha1 checkout-dir result count-box]}}}

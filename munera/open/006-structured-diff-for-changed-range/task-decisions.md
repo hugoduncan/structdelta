@@ -388,3 +388,38 @@ justification. Suitable for later Systura promotion under "decision".
   English wording the classifiers match on (D22's guarantee depends on
   it). Both are additive to the existing hygiene map and cannot affect
   non-git behaviour.
+
+## D25 — Test-shaper eighth-pass outcomes (review follow-ups)
+
+- Context: eighth test-shaper review added seven steps; all resolved on
+  the test side only, no production change.
+- Decision: (1) The AC5 success-path leak assertion is guarded by a
+  fired-count check: `with-isolated-temp-area` takes one optional binds
+  symbol bound to its internal dir-creation count volatile, and the test
+  asserts `(= 2 @count-box)` before asserting an empty area, so zero
+  created dirs cannot pass vacuously. Babashka precondition discovered
+  while implementing: a `let` binding whose name is a macro parameter
+  fails on sci analysis, and `dir-count#` inside the macro template
+  auto-gensyms per occurrence; both are avoided by taking one explicit
+  gensym in the macro's `let` (verified on bb and clj). (2) Fixture git
+  runners (`run-git-result`, `run-git!`) force LC_ALL/LC_MESSAGES=C, the
+  D24 analogue: fixture tests match git's English stderr wording, which
+  a translated host locale would reword. (3) The two git-diff shell-redef
+  tests share one `fx/with-git-diff-shim` macro in git_fixtures.clj: a
+  content-matched predicate (`git-diff-command?`), a per-call handler
+  receiving the opts map (a nil handler is record-only pass-through, so
+  the locale test still exercises real classification), and dynamic
+  counters for fired-count and captured opts, so a production call-shape
+  change updates one definition.
+  (4) The status-matrix deftest asserts `(fx/assert-success result)`
+  once instead of five times; AC6 (ref resolution) and AC7 (determinism +
+  EDN round-trip) are standalone deftests with their own fixtures, since
+  they make further calls rather than reading one shared result.
+  (5) The redundant error-only
+  `checkout-dir-inside-repo-gives-error` deftest is dropped; its sibling
+  `...-no-side-effects` pins the same contract plus the side-effect
+  guard. (6) `entries-by-path`'s docstring records a stated exception:
+  direct parser-level tests may use positional access on small literal
+  vectors, applied consistently in git_test.clj.
+- Justification: each item follows the facet the review named
+  (robustness/consistency/simplicity); none changes behaviour under test.

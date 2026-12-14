@@ -74,6 +74,61 @@
             (str "facade error equals the git-level error for the same input ("
                  label "); facade: " result ", git: " via-git))))))
 
+(def ^:dynamic *git-diff-shim-fired* (volatile! 0))
+
+(def ^:dynamic *git-diff-shim-calls* (volatile! []))
+
+(defn git-diff-command?
+  "True when a babashka.process/shell invocation's args contain both the
+  git executable and a \"diff\" subcommand — matched by content, not by
+  argument position, so a changed call shape cannot silently mis-match.
+  \"diff\" cannot collide with listing (diff-tree) or checkouts."
+  [args]
+  (and (some #{"git"} args) (some #{"diff"} args)))
+
+(defmacro with-git-diff-shim
+  "Rebind babashka.process/shell around matched calls. A handler that is
+  a fn of one argument (the call's opts map) replaces the call: its
+  return value becomes the result. Handler nil means record-only:
+  matched calls still pass through to the real var. Every unmatched call
+  always passes through. Bindings reset per expansion:
+  *git-diff-shim-fired* counts matched calls (so an under-matching shim
+  self-diagnoses via a positive-count assertion) and
+  *git-diff-shim-calls* collects each matched call's opts map for
+  inspection."
+  [handler & body]
+  `(let [real-shell# babashka.process/shell
+         fired#      (volatile! 0)
+         calls#      (volatile! [])]
+     (binding [*git-diff-shim-fired* fired#
+               *git-diff-shim-calls* calls#]
+       (with-redefs [babashka.process/shell
+                     (fn [& args#]
+                       (let [opts# (first args#)]
+                         (if (and (map? opts#)
+                                  (git-diff-command? (next args#)))
+                           (do
+                             (vreset! fired# (inc @fired#))
+                            ;; Record the opts map, so callers
+                            ;; inspecting *git-diff-shim-calls* read
+                            ;; env settings directly.
+                             (vswap! calls# conj opts#)
+                             ;; A nil handler records only and lets the
+                             ;; call run for real; a fn replaces the
+                             ;; call's result with its return value.
+                             ;; The handler is bound to a local first:
+                             ;; splicing a literal `(nil opts#)` fails to
+                             ;; compile on the JVM even when never taken,
+                             ;; and an `if ~handler` inside the template
+                             ;; would resolve the macro parameter at
+                             ;; expansion time only.
+                             (let [h# ~handler]
+                               (if h#
+                                 (h# opts#)
+                                 (apply real-shell# args#))))
+                           (apply real-shell# args#))))]
+         ~@body))))
+
 (defn run-git-result
   "Run git command in dir with hardened environment, continuing on
   non-zero exit. Returns the result map {:exit n :out s :err s};
@@ -89,7 +144,13 @@
                ;; git's discovery still honours --dir on every case
                ;; tried; a hostile inherited value is out of scope.
                {:dir dir :out :string :err :string :continue true
-                :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
+                :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""
+                      ;; Forced C locale (D24 analogue for fixtures):
+                      ;; test bodies match git's English stderr wording
+                      ;; ("revision not found", "not a symbolic ref");
+                      ;; a translated host locale would fail them on
+                      ;; wording, not contract.
+                      "LC_ALL" "C" "LC_MESSAGES" "C"}}
                "git" args)]
     {:exit exit :out out :err err}))
 
@@ -100,8 +161,11 @@
   [dir & args]
   (let [{:keys [exit out err]}
         (apply process/shell
+               ;; Forced C locale for the same reason as
+               ;; run-git-result (D24 analogue).
                {:dir dir :out :string :err :string
-                :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
+                :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""
+                      "LC_ALL" "C" "LC_MESSAGES" "C"}}
                "git" args)]
     (when-not (zero? exit)
       (throw (ex-info (str "git failed: " (str/join " " args))
@@ -526,7 +590,12 @@
   entries: each entry is keyed by its listing path, or by :to when the
   entry is a rename with no :path. This is the single definition of
   'key' for entry lookup in tests; pair with a count assertion on
-  (:files result) so the zipmap cannot silently collapse duplicates."
+  (:files result) so the zipmap cannot silently collapse duplicates.
+
+  Stated exception: direct parser-level tests (parse-name-status and
+  similar) may use positional access or full-vector equality on a
+  small literal vector, since no repo fixture exists there to key by
+  path."
   [result]
   (zipmap (map #(or (:path %) (:to %)) (:files result))
           (:files result)))
@@ -579,26 +648,42 @@
   created for that call — used to force temp-dir creation failures
   (D17). The area is deleted even if body throws or asserts fail.
 
+  Optional binds: one optional symbol between before-create and body is
+  bound to the macro's internal 1-based dir-creation count volatile, so
+  bodies can assert the redef actually fired (an empty-area leak check
+  alone passes vacuously when no dirs are created). The binds slot must
+  be omitted entirely if a body form starts with a bare symbol, which
+  the discriminator cannot tell apart from a binds symbol.
+
   JVM precondition: fs/create-temp-dir goes to the JVM default temp dir,
   which is cached at startup and ignores java.io.tmpdir writes, so the
   var must be rebound rather than re-pointed."
-  [base-dir before-create & body]
-  `(let [tmp-parent# (str ~base-dir "/../structdelta-fx-tmp-"
-                          (java.util.UUID/randomUUID))
-         dir-count#  (volatile! 0)]
-     (try
-       (do
-         (fs/create-dirs tmp-parent#)
-         (binding [*isolated-temp-area-path* tmp-parent#]
-           (with-redefs [babashka.fs/create-temp-dir
-                         ;; Var-args redef value built outside this form,
-                         ;; so future options args cannot cause an
-                         ;; ArityException; call counting is unchanged.
-                         (make-isolated-create-temp-dir!
-                          tmp-parent# dir-count# ~before-create)]
-             ~@body)))
-       (finally
-         (fs/delete-tree tmp-parent# {:must-exist? false})))))
+  [base-dir before-create & more]
+  (let [[binds body] (if (symbol? (first more))
+                       [(first more) (next more)]
+                       [nil more])
+        ;; A distinct gensym per expansion; note `dir-count#` inside the
+        ;; template would auto-gensym to a NEW symbol at each occurrence,
+        ;; so the body's binding must reference this one explicitly.
+        dir-count (gensym "dir-count")]
+    `(let [tmp-parent# (str ~base-dir "/../structdelta-fx-tmp-"
+                            (java.util.UUID/randomUUID))
+           ~dir-count  (volatile! 0)]
+       (try
+         (do
+           (fs/create-dirs tmp-parent#)
+           (binding [*isolated-temp-area-path* tmp-parent#]
+             (with-redefs [babashka.fs/create-temp-dir
+                           ;; Var-args redef value built outside this form,
+                           ;; so future options args cannot cause an
+                           ;; ArityException; call counting is unchanged.
+                           (make-isolated-create-temp-dir!
+                            tmp-parent# ~dir-count ~before-create)]
+               ~@(if binds
+                   [`(let [~binds ~dir-count] ~@body)]
+                   [`(do ~@body)]))))
+         (finally
+           (fs/delete-tree tmp-parent# {:must-exist? false}))))))
 
 (defmacro with-failed-checkout-call
   "Test helper for the forced-checkout-failure scenario. Must be called

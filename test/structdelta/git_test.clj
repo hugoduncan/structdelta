@@ -155,17 +155,6 @@
         (fx/assert-error-matching result
                                   #"already exists and is not empty")))))
 
-(deftest checkout-dir-inside-repo-gives-error
-  (testing "checkout directory inside source repo gives error"
-    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
-            inside-dir           (str repo "/checkout-inside")
-            result               (structdelta.git/checkout-revision
-                                  repo sha1 inside-dir)]
-
-        (fx/assert-error-matching result
-                                  #"must not be inside the source repository")))))
-
 (deftest checkout-dir-equal-to-repo-gives-error
   (testing "checkout directory equal to source repo gives error"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]

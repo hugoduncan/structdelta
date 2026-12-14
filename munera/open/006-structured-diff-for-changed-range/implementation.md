@@ -521,3 +521,26 @@ assertions). All steps.md items now checked.
 - 2026-12-14: test-shaper review, eighteenth pass (9b9b1d9^..HEAD;
   simplicity, consistency, robustness facets via concurrent sub-agents);
   added 7 steps to be addressed.
+- 2026-12-14: addressed all seven eighth-pass steps (D25). New shared
+  `fx/with-git-diff-shim` macro (content-matched predicate, opts-map
+  handler, dynamic fired/calls counters) replaces both hand-rolled
+  shell redefs; fixture runners force C locale; AC5 success path gains
+  a fired-count guard via an optional binds symbol on
+  `with-isolated-temp-area` (sci workaround: explicit gensym for the
+  counter, since macro-parameter let-bindings fail on babashka and
+  `dir-count#` in a template auto-gensyms per occurrence); status-matrix
+  deftest hoists its shared success assertion and splits AC6/AC7 into
+  standalone deftests; dropped the subsumed error-only
+  checkout-dir-inside-repo test; recorded the parser-level exception in
+  the `entries-by-path` docstring. Gates green: `bb fmt check`,
+  `bb lint`, `clj -M:test` (113 tests, 431 assertions), `bb test` —
+  0 failures on both runtimes.
+- 2026-12-14: scoped review of the eighth-pass changes found one
+  must-fix: `with-git-diff-shim` never passed matched calls through when
+  a fn handler ran, so the locale test's pass-through claim was false.
+  Fixed: nil handler is now record-only pass-through; the handler is
+  bound to a local before the branch because splicing a literal
+  `(nil opts#)` fails JVM compilation and `if ~handler` mis-resolves.
+  Review nit (binds-symbol ambiguity in `with-isolated-temp-area`)
+  documented in the docstring. D25 wording corrected; all gates and both
+  test runtimes green again.

@@ -546,7 +546,7 @@
 
 ## Test-shaper review, eighteenth pass (9b9b1d9^..HEAD)
 
-- [ ] Add a shim-fired guard to the success-path leak assertion in
+- [x] Add a shim-fired guard to the success-path leak assertion in
       `diff-revision-range-checkout-dirs-cleaned-up-after-failed-checkout-succeeds`
       (core_test.clj ~line 660): `(is (= #{} (fx/isolated-temp-area-entries)))`
       passes vacuously if zero temp dirs are created — e.g. production
@@ -556,7 +556,7 @@
       success path, matching the fired-count guards already used by
       `with-failed-checkout-call` and the shell shims. (Robustness facet)
 
-- [ ] Force C locale in the fixture git runners: add `"LC_ALL" "C"`
+- [x] Force C locale in the fixture git runners: add `"LC_ALL" "C"`
       and `"LC_MESSAGES" "C"` to the env maps of `fx/run-git-result`
       and `fx/run-git!` (git_fixtures.clj ~lines 78-106). The D24 fix
       applied only to production's per-file `git diff`, but fixture
@@ -567,7 +567,7 @@
       predate this range; the fix belongs in the fixture helper added
       within it. (Robustness facet)
 
-- [ ] Reduce duplicated shell-redef scaffolding in the two git-diff
+- [x] Reduce duplicated shell-redef scaffolding in the two git-diff
       shim tests (core_test.clj: `diff-revision-range-git-diff-failure-
       gives-error-under-lines-succeeds` ~line 770 and
       `diff-revision-range-git-diff-runs-in-c-locale-succeeds` ~line 818):
@@ -580,14 +580,14 @@
       call-shape change updates one definition. Keep both tests'
       distinct assertions intact. (Consistency facet)
 
-- [ ] Hoist the repeated `(fx/assert-success result)` in
+- [x] Hoist the repeated `(fx/assert-success result)` in
       `diff-revision-range-status-matrix-acceptance-cases-succeeds`
       (core_test.clj ~lines 509-604): it appears verbatim at the top of
       five `testing` blocks over the same immutable `result`; one call
       before the first `testing` block suffices. Keep AC6/AC7's
       per-call asserts for their own results. (Simplicity facet)
 
-- [ ] Split `diff-revision-range-status-matrix-acceptance-cases-succeeds`
+- [x] Split `diff-revision-range-status-matrix-acceptance-cases-succeeds`
       so AC6 (ref resolution) and AC7 (determinism + EDN round-trip)
       become standalone deftests: unlike the per-entry-shape blocks,
       they invoke `diff-revision-range` again with different arguments
@@ -596,13 +596,13 @@
       read-only entry-shape and sorted-order blocks may stay grouped.
       (Simplicity facet)
 
-- [ ] Resolve the two sibling `checkout-dir-inside-repo` deftests in
+- [x] Resolve the two sibling `checkout-dir-inside-repo` deftests in
       git_test.clj (~lines 158 and ~307): one asserts only the error,
       the other asserts the same error plus no side effect — the first
       is subsumed by the second. Drop or merge it so the same contract
       is not pinned twice under near-identical names. (Simplicity facet)
 
-- [ ] Unify the lookup idiom in single-entry git_test assertions:
+- [x] Unify the lookup idiom in single-entry git_test assertions:
       `changed-files-binary-file-modified-succeeds` (~line 670) and
       `parse-name-status-rename-score-boundary-...` (~line 523) use
       positional `(first ...)` / full-vector equality on

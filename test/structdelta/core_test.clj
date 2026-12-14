@@ -507,17 +507,21 @@
               "binary add: error under :lines, not empty ranges"))))))
 
 (deftest diff-revision-range-status-matrix-acceptance-cases-succeeds
-  ;; AC1–AC4, AC6 (R1, R2, R4, R5, R6): every read-only assertion over
-  ;; the full status-matrix fixture. Nothing in this deftest mutates
-  ;; the repo, so all cases share one fixture build and one range call
-  ;; instead of rebuilding them per case.
+  ;; AC1–AC4 (R1, R4, R5, R6): every read-only assertion over the full
+  ;; status-matrix fixture. Nothing in this deftest mutates the repo, so
+  ;; all cases share one fixture build and one range call instead of
+  ;; rebuilding them per case. AC6 and AC7 make further calls and live
+  ;; in their own deftests below.
   (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-    (let [{:keys [repo sha1 sha2 tag branch]} (fx/create-status-matrix-fixture! temp-dir)
+    (let [{:keys [repo sha1 sha2]} (fx/create-status-matrix-fixture! temp-dir)
           result                    (structdelta.core/diff-revision-range repo sha1 sha2)
           by-path                   (fx/entries-by-path result)]
 
+      ;; One shared assertion over the immutable result; the AC6/AC7
+      ;; deftests below assert their own results separately.
+      (fx/assert-success result)
+
       (testing "AC1: modified .clj :diff equals compare-top-level-forms of both contents"
-        (fx/assert-success result)
         ;; Full-map equality against the oracle's output: no extra
         ;; keys can slip in.
         (is (= {:status :modified :path "edit.clj"
@@ -528,7 +532,6 @@
             ":diff must equal the direct compare-top-level-forms result"))
 
       (testing "AC2: added, deleted, and renamed .clj entries carry one-sided or empty diffs"
-        (fx/assert-success result)
         (is (= {:status :added :path "new.clj"
                 :diff   {:added ['(def fresh 7)] :removed []}}
                (by-path "new.clj"))
@@ -546,7 +549,6 @@
             "content-preserving rename: endpoints kept, no form changes"))
 
       (testing "AC3: modified .md entry has exactly one hunk record"
-        (fx/assert-success result)
         ;; Full-map equality: no :diff key, no text keys can slip in.
         (is (= {:status :modified :path "notes.md"
                 :lines  [{:old-start 2 :old-count 1
@@ -556,7 +558,6 @@
 
       (testing "AC4: parse error stays inside the offending entry"
         ;; The overall call succeeds: one bad file does not abort it.
-        (fx/assert-success result)
         (let [entry (by-path "bad.clj")]
           ;; Match the stable side marker and that it is an error at
           ;; all, not rewrite-clj's wording (bad.clj is the "after"
@@ -566,7 +567,6 @@
           (is (= "bad.clj" (:path entry)))))
 
       (testing "the whole matrix appears in one successful result, sorted"
-        (fx/assert-success result)
         ;; Pins the six-entry set so entries-by-path cannot silently
         ;; collapse a duplicate and still satisfy the case assertions.
         (is (= 6 (count (:files result)))
@@ -587,21 +587,40 @@
         (let [listing-keys (map fx/entry-sort-key (:files result))]
           (is (= (sort listing-keys) (vec listing-keys))
               (str ":files carries the sorted listing order; keys: "
-                   (vec listing-keys)))))
+                   (vec listing-keys))))))))
 
-      (testing "AC6: tag on commit 1 and branch at commit 2 give the same result as SHAs"
-        (let [by-refs (structdelta.core/diff-revision-range repo tag branch)]
-          (fx/assert-success by-refs)
-          (is (= (:files result) (:files by-refs))
-              "named refs resolve to the same diff as full SHAs")))
+(deftest diff-revision-range-tag-and-branch-resolve-like-shas-succeeds
+  ;; AC6 (R2), split out of the status-matrix deftest: this case calls
+  ;; diff-revision-range again with named refs instead of SHAs, which
+  ;; the shared-fixture rationale (read-only assertions over one result)
+  ;; does not cover, so it builds its own fixture.
+  (testing "AC6: tag on commit 1 and branch at commit 2 give the same result as SHAs"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2 tag branch]} (fx/create-status-matrix-fixture! temp-dir)
+            by-sha  (structdelta.core/diff-revision-range repo sha1 sha2)
+            by-refs (structdelta.core/diff-revision-range repo tag branch)]
 
-      (testing "AC7: determinism across calls and EDN round-trip"
-        (let [result-b (structdelta.core/diff-revision-range repo sha1 sha2)]
-          (fx/assert-success result-b)
-          (is (= result result-b)
-              "two identical calls produce equal results")
-          (is (= result (-> result pr-str edn/read-string))
-              "result round-trips through pr-str/edn-read-string unchanged"))))))
+        (fx/assert-success by-sha)
+        (fx/assert-success by-refs)
+        (is (= (:files by-sha) (:files by-refs))
+            "named refs resolve to the same diff as full SHAs")))))
+
+(deftest diff-revision-range-determinism-and-edn-round-trip-succeeds
+  ;; AC7, split out of the status-matrix deftest: two calls are compared
+  ;; and round-tripped, which is not a read-only assertion over one
+  ;; shared result, so it builds its own fixture.
+  (testing "AC7: determinism across calls and EDN round-trip"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-status-matrix-fixture! temp-dir)
+            result   (structdelta.core/diff-revision-range repo sha1 sha2)
+            result-b (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        (fx/assert-success result-b)
+        (is (= result result-b)
+            "two identical calls produce equal results")
+        (is (= result (-> result pr-str edn/read-string))
+            "result round-trips through pr-str/edn-read-string unchanged")))))
 
 (deftest diff-revision-range-renamed-clj-with-edits-diff-matches-compare-top-level-forms-succeeds
   ;; Review follow-up (D8, coverage gap G1): a .clj renamed AND edited
@@ -654,10 +673,17 @@
     ;; mask them.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-simple-fixture! temp-dir)]
-        (fx/with-isolated-temp-area temp-dir nil
+        ;; count-box is bound by the macro to its internal dir-creation
+        ;; count, proving create-temp-dir actually fired.
+        (fx/with-isolated-temp-area temp-dir nil count-box
           ;; Successful call: cleanup on the success path.
           (let [ok-result (structdelta.core/diff-revision-range repo sha1 sha2)]
             (fx/assert-success ok-result)
+            ;; Fired guard: two checkout dirs were created, so the
+            ;; empty-area assertion below cannot pass vacuously if
+            ;; production stops using create-temp-dir.
+            (is (= 2 @count-box)
+                "the isolated create-temp-dir redef fired for both checkouts")
             (is (= #{} (fx/isolated-temp-area-entries))
                 "no stray checkout directories after a successful call"))
 
@@ -771,35 +797,25 @@
   ;; Review follow-up (coverage gap G2): a non-zero exit from the per
   ;; file `git diff` must surface as {:error msg} under :lines while
   ;; the overall call still succeeds. No natural git state fails only
-  ;; that invocation, so babashka.process/shell is rebound: every other
-  ;; shell call (listing, checkouts) passes through to the real var;
-  ;; only the `git diff` command reports a forced failure.
+  ;; that invocation, so fx/with-git-diff-shim rebinds
+  ;; babashka.process/shell around a handler for matched calls; every
+  ;; other shell call (listing, checkouts) passes through to the real
+  ;; var. The shim's predicate matches by content (git + "diff"), not
+  ;; argument position, so a changed call shape cannot mis-match.
   (testing "forced git-diff failure stays inside the entry"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [{:keys [repo sha1 sha2]} (fx/create-mode-change-fixture! temp-dir)
-            real-shell                babashka.process/shell
-            diff-fail-calls           (volatile! 0)]
-        (with-redefs [babashka.process/shell
-                      (fn [& args]
-                        ;; Fail only invocations that contain both the
-                        ;; git executable and a "diff" subcommand,
-                        ;; matched by content, not by argument position.
-                        ;; A positional `nth` match would turn any call
-                        ;; shape change into an opaque exception or a
-                        ;; silent mis-match; listing (diff-tree) and
-                        ;; checkouts pass through to the real var.
-                        (if (and (some #{"git"} args)
-                                 (some #{"diff"} args))
-                          (do (vswap! diff-fail-calls inc)
-                              {:exit 128 :out "" :err "forced git diff failure\n"})
-                          (apply real-shell args)))]
+      (let [{:keys [repo sha1 sha2]} (fx/create-mode-change-fixture! temp-dir)]
+        (fx/with-git-diff-shim
+          ;; Handler receives the call's opts map; return value is the
+          ;; forced failure result.
+          (fn [_opts] {:exit 128 :out "" :err "forced git diff failure\n"})
           (let [result (structdelta.core/diff-revision-range repo sha1 sha2)]
 
             ;; The shim must actually have fired: a content-match
             ;; regression that stops matching any call would otherwise
             ;; fail downstream as an ambiguous "expected error, got
             ;; success".
-            (is (pos? @diff-fail-calls)
+            (is (pos? @fx/*git-diff-shim-fired*)
                 "the forced git-diff failure shim matched at least one shell call")
 
             ;; The overall call succeeds: the failure is isolated.
@@ -820,31 +836,24 @@
   ;; wording ("new file mode", "Binary files ... differ"), so the per
   ;; file `git diff` must run under a forced C locale. Setting a
   ;; translated locale on the host is not reproducible across machines,
-  ;; so this pins the guard directly: rebind babashka.process/shell to
-  ;; capture the opts of every git diff invocation and assert the env
-  ;; map carries LC_ALL=C and LC_MESSAGES=C. The real var handles all
-  ;; calls, so behaviour is unchanged.
+  ;; so this pins the guard directly: fx/with-git-diff-shim records the
+  ;; opts of every git diff invocation and the test asserts the env map
+  ;; carries LC_ALL=C and LC_MESSAGES=C. The handler passes through to
+  ;; the real var, so behaviour is unchanged.
   (testing "git diff invocations carry the C locale in their env"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [{:keys [repo sha1 sha2]} (fx/create-binary-add-fixture! temp-dir)
-            real-shell                babashka.process/shell
-            diff-envs                 (volatile! [])]
-        (with-redefs [babashka.process/shell
-                      (fn [& args]
-                        ;; Capture the opts map of git diff invocations
-                        ;; only (content match, not positional). Guard on
-                        ;; a map capture so an under-matching shim surfaces
-                        ;; via the seq guard below, not as opaque nils.
-                        (when (and (map? (first args))
-                                   (some #{"git"} args)
-                                   (some #{"diff"} args))
-                          (vswap! diff-envs conj (first args)))
-                        (apply real-shell args))]
+      (let [{:keys [repo sha1 sha2]} (fx/create-binary-add-fixture! temp-dir)]
+        ;; The shim records each matched call's opts map; the nil handler
+        ;; makes it record-only, so every call still runs for real and
+        ;; behaviour is unchanged. An under-matching shim surfaces via
+        ;; the seq guard below, not as opaque nils.
+        (fx/with-git-diff-shim
+          nil
           (let [result (structdelta.core/diff-revision-range repo sha1 sha2)]
-            (is (seq @diff-envs)
+            (is (seq @fx/*git-diff-shim-calls*)
                 "the locale-capturing shim matched at least one git diff call")
             (fx/assert-success result)
-            (doseq [opts @diff-envs]
+            (doseq [opts @fx/*git-diff-shim-calls*]
               (is (= "C" (get-in opts [:env "LC_ALL"]))
                   "git diff runs with LC_ALL=C so its wording is English")
               (is (= "C" (get-in opts [:env "LC_MESSAGES"]))
