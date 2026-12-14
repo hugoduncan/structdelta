@@ -374,14 +374,14 @@
 
 ## Test-shaper review, seventh pass (c093b68..HEAD)
 
-- [ ] Rename `fx/assert-error-equals-git!` to drop the `!` suffix: its
+- [x] Rename `fx/assert-error-equals-git!` to drop the `!` suffix: its
       siblings in the assertion-helper family (`assert-success`,
       `assert-error-matching`) have no side-effect marker, and the file's
       `!` convention is reserved for observable effects (init-repo!,
       write-file!). Update the four call sites in core_test.clj.
       (Consistency facet)
 
-- [ ] Add a `(map? result)` guard to `assert-error-equals-git!`, matching
+- [x] Add a `(map? result)` guard to `assert-error-equals-git!`, matching
       the sibling `assert-success` convention established in this commit
       range: a non-map `result` currently throws from the keyword
       invocation instead of reporting the failed contract. Guard the

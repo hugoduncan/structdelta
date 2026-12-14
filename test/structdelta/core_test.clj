@@ -280,7 +280,7 @@
             result  (structdelta.core/changed-files-between repo abbrev sha2)
             via-git (structdelta.git/changed-files repo abbrev sha2)]
 
-        (fx/assert-error-equals-git! result via-git "abbreviated SHA")))))
+        (fx/assert-error-equals-git result via-git "abbreviated SHA")))))
 
 (deftest changed-files-between-non-repo-dir-gives-error
   (testing "AC3: non-repository directory returns {:error ...}, no throw"
@@ -291,7 +291,7 @@
                       non-repo "abc" "def")
             via-git  (structdelta.git/changed-files non-repo "abc" "def")]
 
-        (fx/assert-error-equals-git! result via-git "non-repo dir")))))
+        (fx/assert-error-equals-git result via-git "non-repo dir")))))
 
 (deftest changed-files-between-unknown-revision-gives-error
   (testing "AC3: unknown revision in either argument returns {:error ...}"
@@ -305,10 +305,10 @@
             via-git-2 (structdelta.git/changed-files repo sha1 "no-such-ref")]
 
         (testing "bad revision as the first endpoint"
-          (fx/assert-error-equals-git! result-1 via-git-1 "first endpoint"))
+          (fx/assert-error-equals-git result-1 via-git-1 "first endpoint"))
 
         (testing "bad revision as the second endpoint"
-          (fx/assert-error-equals-git! result-2 via-git-2 "second endpoint"))))))
+          (fx/assert-error-equals-git result-2 via-git-2 "second endpoint"))))))
 
 (deftest diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails
   ;; AC6 (R2): unknown revision or abbreviated SHA as either endpoint

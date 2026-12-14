@@ -29,18 +29,25 @@
           (str "expected error matching " pattern
                " but got: " e)))))
 
-(defn assert-error-equals-git!
+(defn assert-error-equals-git
   "Pass-through guard for structdelta.core/changed-files-between: the
   facade must report an error equal to a direct structdelta.git-level
   call on the same inputs. Equivalence (rather than message matching)
   keeps this facade test independent of structdelta.git's error wording;
-  the explicit :error check keeps the 'gives-error' claim self-verifying
+  the map and :error guards keep the 'gives-error' claim self-verifying
   even if both layers regressed to the same non-error value."
   [result via-git label]
-  (is (:error result) (str "an error is reported (" label ")"))
-  (is (= via-git result)
-      (str "facade error equals the git-level error for the same input ("
-           label ")")))
+  (is (map? result)
+      (str "expected a result map but got: " result))
+  ;; Guarded so a non-map regression reports the guard failure alone,
+  ;; instead of also throwing from (:error result).
+  (when (map? result)
+    (let [e (:error result)]
+      (is e (str "an error is reported (" label ") but got success: "
+                 result))
+      (is (= via-git result)
+          (str "facade error equals the git-level error for the same input ("
+               label ")")))))
 
 (defn run-git-result
   "Run git command in dir with hardened environment, continuing on

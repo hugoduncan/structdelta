@@ -382,3 +382,12 @@
   384 assertions, 0 failures/errors. All steps.md items checked.
 - 2026-12-13: test-shaper review, seventh pass (c093b68..HEAD; simplicity
   and robustness facets clean); added 2 steps to be addressed.
+- 2026-12-13: completed seventh-pass follow-ups: (1) renamed
+  `fx/assert-error-equals-git!` to `assert-error-equals-git` (sibling
+  assertion helpers carry no side-effect `!` marker) and updated its 4
+  call sites in core_test.clj; (2) added a `(map? result)` guard to the
+  helper, mirroring `assert-success`, so a non-map regression reports the
+  contract failure instead of throwing from keyword invocation. Sub-agent
+  test review: no issues found. Gates green: `bb fmt check`,
+  `bb lint` (0 errors), `clj -M:test` and `bb test` both 110 tests /
+  388 assertions, 0 failures/errors. All steps.md items checked.
