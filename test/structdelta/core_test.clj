@@ -276,17 +276,11 @@
   (testing "AC2: abbreviated SHA error passes through unchanged"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
-            ;; Pass-through guard: equivalence with a direct git-level
-            ;; call on the same inputs, so rewording structdelta.git's
-            ;; error messages cannot fail this facade test. The :error
-            ;; check keeps the "gives-error" claim self-verifying even
-            ;; if both layers regressed to the same non-error value.
-            result  (structdelta.core/changed-files-between repo (subs sha1 0 7) sha2)
-            via-git (structdelta.git/changed-files repo (subs sha1 0 7) sha2)]
+            abbrev  (subs sha1 0 7)
+            result  (structdelta.core/changed-files-between repo abbrev sha2)
+            via-git (structdelta.git/changed-files repo abbrev sha2)]
 
-        (is (:error result) "an error is reported")
-        (is (= via-git result)
-            "facade error equals the git-level error for the same input")))))
+        (fx/assert-error-equals-git! result via-git "abbreviated SHA")))))
 
 (deftest changed-files-between-non-repo-dir-gives-error
   (testing "AC3: non-repository directory returns {:error ...}, no throw"
@@ -295,39 +289,26 @@
             _        (fs/create-dirs non-repo)
             result   (structdelta.core/changed-files-between
                       non-repo "abc" "def")
-            ;; Pass-through guard: equivalence with a direct git-level
-            ;; call on the same inputs, so rewording structdelta.git's
-            ;; error messages cannot fail this facade test. The :error
-            ;; check keeps the "gives-error" claim self-verifying even
-            ;; if both layers regressed to the same non-error value.
             via-git  (structdelta.git/changed-files non-repo "abc" "def")]
 
-        (is (:error result) "an error is reported")
-        (is (= via-git result)
-            "facade error equals the git-level error for the same input")))))
+        (fx/assert-error-equals-git! result via-git "non-repo dir")))))
 
 (deftest changed-files-between-unknown-revision-gives-error
   (testing "AC3: unknown revision in either argument returns {:error ...}"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)
-            ;; Pass-through guards: equivalence with direct git-level
-            ;; calls on the same inputs, so rewording structdelta.git's
-            ;; error messages cannot fail this facade test. The :error
-            ;; checks keep the "gives-error" claim self-verifying even
-            ;; if both layers regressed to the same non-error value.
-            ;; Each pair is computed once and bound, mirroring the
-            ;; via-git idiom elsewhere.
-            first-bad  (structdelta.core/changed-files-between repo "no-such-ref" sha1)
-            git-first  (structdelta.git/changed-files repo "no-such-ref" sha1)
-            last-bad   (structdelta.core/changed-files-between repo sha1 "no-such-ref")
-            git-last   (structdelta.git/changed-files repo sha1 "no-such-ref")]
 
-        (is (:error first-bad) "an error is reported")
-        (is (= git-first first-bad)
-            "facade error equals the git-level error for the same input")
-        (is (:error last-bad) "reversed position: an error is reported")
-        (is (= git-last last-bad)
-            "same equivalence when the bad revision is the second argument")))))
+            result-1  (structdelta.core/changed-files-between repo "no-such-ref" sha1)
+            via-git-1 (structdelta.git/changed-files repo "no-such-ref" sha1)
+
+            result-2  (structdelta.core/changed-files-between repo sha1 "no-such-ref")
+            via-git-2 (structdelta.git/changed-files repo sha1 "no-such-ref")]
+
+        (testing "bad revision as the first endpoint"
+          (fx/assert-error-equals-git! result-1 via-git-1 "first endpoint"))
+
+        (testing "bad revision as the second endpoint"
+          (fx/assert-error-equals-git! result-2 via-git-2 "second endpoint"))))))
 
 (deftest diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails
   ;; AC6 (R2): unknown revision or abbreviated SHA as either endpoint

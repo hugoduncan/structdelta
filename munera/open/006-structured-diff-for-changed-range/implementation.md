@@ -368,3 +368,15 @@
   checked again.
 - 2026-12-13: test-shaper review, sixth pass (b2ce287..c093b68), three
   facets; robustness clean. Added 3 steps to be addressed.
+- 2026-12-13: completed sixth-pass follow-ups: (1) added
+  `fx/assert-error-equals-git!` helper in git_fixtures.clj and used it
+  in the three `changed-files-between-*` error tests, deleting the
+  near-verbatim pass-through guard comments (rationale moved into the
+  helper docstring); (2) normalised binding names to `result-1` /
+  `via-git-1` / `result-2` / `via-git-2` with per-position `testing`
+  forms in the unknown-revision test; (3) unified failure-message
+  formatting in git_fixtures.clj helpers to plain `str` (including the
+  adjacent `(pr-str head)` straggler found in review). Sub-agent test
+  review: sound, no blocking issues. Gates green: `bb fmt check`,
+  `bb lint` (0 errors), `clj -M:test` and `bb test` both 110 tests /
+  384 assertions, 0 failures/errors. All steps.md items checked.
