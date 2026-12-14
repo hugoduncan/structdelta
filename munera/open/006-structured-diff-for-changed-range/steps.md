@@ -719,7 +719,7 @@
 
 ## Code-shaper review, fourth pass (ba041c5..HEAD)
 
-- [ ] Correct the stale post-assertion comment on the first AC5 test
+- [x] Correct the stale post-assertion comment on the first AC5 test
       (`diff-revision-range-checkout-dirs-cleaned-up-after-failed-checkout-succeeds`,
       core_test.clj ~line 692): it says "Post-assertions (error
       returned, fired-count guard, no leak) live in the macro", but
@@ -731,7 +731,7 @@
       no-leak check live in the macro; the error assertion lives here
       because its label is case-specific"). (Consistency facet)
 
-- [ ] Narrow or re-verify-trigger the project-wide
+- [x] Narrow or re-verify-trigger the project-wide
       `{:unresolved-symbol {:exclude [repo checkout-dir result]}}`
       exclusion in `.clj-kondo/config.edn`: this range removed
       `count-box` and `sha1` precisely because a standing exclusion

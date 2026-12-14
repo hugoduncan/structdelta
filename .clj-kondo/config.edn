@@ -1,5 +1,13 @@
-{:linters {:unresolved-symbol
-           ;; repo/checkout-dir/result: symbols clj-kondo cannot resolve
-           ;; inside with-checkout-fixture's quasi-quoting in
-           ;; git_test.clj; kept as a documented exception.
-           {:exclude [repo checkout-dir result]}}}
+{:config-in-ns {structdelta.git-test
+                {:linters {:unresolved-symbol
+                           ;; repo, checkout-dir, result are bound by
+                           ;; with-checkout-fixture (git_test.clj) via
+                           ;; quasi-quoted let forms; clj-kondo cannot
+                           ;; resolve macro-introduced bindings. Scoped
+                           ;; to this namespace only: a standing
+                           ;; project-wide exclusion would silently
+                           ;; suppress lint on any future unresolved
+                           ;; symbol with one of these common names.
+                           ;; Re-verify when the macro changes: if it
+                           ;; binds resolvable names, remove this entry.
+                           {:exclude [repo checkout-dir result]}}}}}

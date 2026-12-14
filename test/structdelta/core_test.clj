@@ -690,8 +690,9 @@
           ;; checkout starts. The second checkout fails on its own;
           ;; dir-a is a checked-out temp dir outside the repo, so it
           ;; survives to exercise the finally-block cleanup - exactly
-          ;; the R3 path under test. Post-assertions (error returned,
-          ;; fired-count guard, no leak) live in the macro.
+          ;; the R3 path under test. The fired-count guard and the
+          ;; no-leak check live in the macro; the error assertion
+          ;; lives here because its label is case-specific.
           (fx/with-failed-checkout-sabotage 2 repo
             (let [failed-result (structdelta.core/diff-revision-range repo sha1 sha2)]
               ;; Error wording belongs to structdelta.git's checkout
