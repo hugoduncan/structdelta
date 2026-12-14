@@ -264,3 +264,46 @@ justification. Suitable for later Systura promotion under "decision".
   exercised by the `.clj` redef. Recorded so a future reader does not
   treat the zero hit counter with a non-Clojure fixture as a runtime
   bug worth investigating.
+
+## D20 — Empty-file adds/deletes report empty line ranges (review follow-up)
+
+- Context: third implementation review found that adding or deleting
+  an *empty* file produces a diff carrying `new file mode` /
+  `deleted file mode` lines and no hunk headers, which hit the D10
+  "no hunk headers in non-empty output" error branch. A zero-line
+  change alters no ranges; reporting an error conflates it with binary
+  changes. (The D16 benign case keys on `old mode`, which only pure
+  mode changes print.) Verified end-to-end with real git fixtures.
+- Decision: extend the benign hunk-less condition in
+  `changed-lines-result` to recognise empty-blob endpoint diffs: the
+  line patterns `^old mode \d+$`, `^new file mode \d+$` and
+  `^deleted file mode \d+$` (renamed var `benign-mode-re`) with no hunk
+  headers yield `{:lines []}`. Written as one anchored pattern per
+  case: an equivalent grouped alternation (`^(?:old|new|deleted) mode
+  \d+$`) silently fails to match on this toolchain's regex engine
+  (verified on both bb and clj) — a comment in the source warns future
+  editors not to collapse it. Pinned by
+  `diff-revision-range-empty-file-add-and-delete-report-empty-lines-
+  succeeds`. Test-fixture note: one fixture per case, because git's
+  rename detection pairs any two identical empty blobs as a
+  similarity-100 rename even when other files change in the same
+  commit.
+- Justification: consistent with D16's principle — output that provably
+  changes no lines reports `{:lines []}`; `{:error ...}` stays reserved
+  for output that genuinely cannot yield ranges (binary). The added/
+  deleted file-mode headers are exact, unambiguous markers of the
+  zero-line case.
+
+## D21 — .cljs/.cljc dispatch pinned with a dedicated fixture (review follow-up)
+
+- Context: R4 lists `.clj`, `.cljc` and `.cljs`; every Clojure-side test
+  used a `.clj` file, so narrowing `clojure-extensions` to `#{"clj"}`
+  or mis-dispatching the other two extensions to the line-range branch
+  would pass the whole suite.
+- Decision: add `fx/create-cljs-cljc-fixture!` (one edited `.cljs` and
+  one edited `.cljc`) and a test asserting full-map entries with
+  structural `:diff` equal to `compare-top-level-forms` of old vs new
+  content, and no `:lines`. No production-code change was needed; the
+  dispatch already covers all three extensions.
+- Justification: cheapest fixture that pins both untested extensions on
+  the structural path in one call.

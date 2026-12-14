@@ -87,7 +87,7 @@
 
 ## Review follow-ups (2026-12-13 third implementation review)
 
-- [ ] Fix spurious `{:error ...}` under `:lines` for empty-file adds/deletes:
+- [x] Fix spurious `{:error ...}` under `:lines` for empty-file adds/deletes:
       adding or deleting an *empty* file produces a diff with `new file mode`
       / `deleted file mode` lines and no hunks, which hits the D10
       "no hunk headers in non-empty output" error branch. Verified end-to-end:
@@ -98,7 +98,7 @@
       `new file mode`/`deleted file mode` with empty blobs (the D16 mode-only
       case requires `old mode` and does not cover this), and add regression
       tests for added-empty and deleted-empty non-Clojure files.
-- [ ] Pin `.cljc`/`.cljs` dispatch (R4): every Clojure-side test uses a `.clj`
+- [x] Pin `.cljc`/`.cljs` dispatch (R4): every Clojure-side test uses a `.clj`
       file, so narrowing `clojure-extensions` to `#{"clj"}` or mis-dispatching
       `.cljc` to the line-range branch would pass the whole suite. Add one
       fixture entry with a changed `.cljc` (or `.cljs`) asserting a structural

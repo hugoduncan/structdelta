@@ -306,6 +306,57 @@
       (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
         {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
 
+(defn create-empty-file-fixture!
+  "Create a git repo in dir whose second commit makes one empty-blob
+  change only: `op` :add creates name with empty content, :delete
+  removes an existing empty file. One entry per commit keeps git's
+  rename detection from pairing the two identical empty blobs into a
+  similarity-100 rename (it does so even when other files change in the
+  same commit — verified empirically). Both diffs print `new file mode` /
+  `deleted file mode` with an empty-blob endpoint and no hunk headers.
+  Returns {:repo path :sha1 s :sha2 sha2}."
+  [dir op name]
+  (let [repo-dir (init-repo! (str dir "/repo"))]
+    ;; Commit 1: a non-empty file plus, for the delete case, an empty one.
+    (write-file! repo-dir "keep.txt" "l1\n")
+    (when (= :delete op)
+      (write-file! repo-dir name ""))
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+      ;; Commit 2: the single empty-blob change, plus a content edit so
+      ;; the commit is not empty.
+      (when (= :add op)
+        (write-file! repo-dir name ""))
+      (write-file! repo-dir "keep.txt" "l1\nl2\n")
+      (when (= :delete op)
+        (run-git! repo-dir "rm" "-q" name))
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
+(defn create-cljs-cljc-fixture!
+  "Create a git repo in dir whose second commit adds one form to a
+  changed.cljs and changes one form in a .cljc file, so both
+  non-`.clj` Clojure extensions dispatch to the structural :diff
+  branch (R4). Returns {:repo path :sha1 s :sha2 sha2}."
+  [dir]
+  (let [repo-dir (init-repo! (str dir "/repo"))]
+    ;; Commit 1: one cljs and one cljc file.
+    (write-file! repo-dir "app.cljs" "(defn widget [] :old)\n")
+    (write-file! repo-dir "shared.cljc" "(def shared 'before)\n")
+    (run-git! repo-dir "add" ".")
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+      ;; Commit 2: edit both Clojure-family files.
+      (write-file! repo-dir "app.cljs" "(defn widget [] :old)\n(def extra 'added)\n")
+      (write-file! repo-dir "shared.cljc" "(def shared 'after)\n")
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
+        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+
 (defn create-status-matrix-fixture!
   "Create a git repo in dir whose second commit contains one entry of
   every status matrix case used by the acceptance tests: an edited

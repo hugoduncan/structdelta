@@ -199,16 +199,23 @@
   [entry]
   (contains? clojure-extensions (fs/extension (entry-new-path entry))))
 
-(def ^:private mode-only-re
-  #"(?m)^old mode \d+$")
+(def ^:private benign-mode-re
+  "Matches a diff whose only change is file-level metadata that alters
+  no lines: a pure mode change (`old mode`) or an empty-blob add/delete
+  (empty `new file`/`deleted file`, zero-line endpoint). Written as one
+  explicit line pattern per case; an anchored alternation like
+  `(?:old|new|deleted) mode` silently fails to match on this toolchain
+  (verified on bb and clj), so do not collapse these."
+  #"(?m)^old mode \d+$|^new file mode \d+$|^deleted file mode \d+$")
 
 (defn- changed-lines-result
   "Run git diff -U0 in repo-path for one path and parse the hunk
   headers. Returns {:lines [...]} with
   {:old-start :old-count :new-start :new-count} records (omitted
   counts default to 1), or {:error msg} when git fails or a header
-  cannot be parsed. A pure mode change (chmod, no content change)
-  reports {:lines []}: it changes no lines. Never throws."
+  cannot be parsed. A pure mode change (chmod) and an empty-file
+  add/delete each report {:lines []}: they change no lines. Never
+  throws."
   [repo-path sha-a sha-b path]
   (try
     ;; The `:(literal)` magic prefix stops git from interpreting the
@@ -237,12 +244,15 @@
                             :new-count (parse-long (or nc "1"))}))
                        lines)]
           (cond
-            ;; A pure mode change prints "old mode"/"new mode" lines and
-            ;; no hunks: it changes no content, so report no ranges
-            ;; rather than an error (D16). Mode-only with content
-            ;; changes still falls through to hunk parsing.
+            ;; Benign hunk-less diffs change no content, so report no
+            ;; ranges rather than an error: a pure mode change prints
+            ;; "old mode" lines (D16), and an empty-file add/delete
+            ;; prints "new file mode"/"deleted file mode" against an
+            ;; empty blob (`index 0000000..<empty>` or the reverse).
+            ;; Both cases carry a mode line and no hunks. A mode change
+            ;; plus content changes still falls through to hunk parsing.
             (and (not-any? header? lines)
-                 (re-find mode-only-re (str out)))
+                 (re-find benign-mode-re (str out)))
             {:lines []}
 
             ;; A non-empty diff with no parsable hunk header (e.g. a

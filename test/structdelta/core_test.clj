@@ -863,3 +863,59 @@
                   (fx/assert-error-matching (:diff entry) #"forced read failure")
                   (is (= :modified (:status entry))
                       "status/path untouched by the guarded error"))))))))))
+
+(deftest diff-revision-range-empty-file-add-and-delete-report-empty-lines-succeeds
+  ;; Review follow-up (third review, robustness): adding or deleting an
+  ;; *empty* file prints "new file mode"/"deleted file mode" against an
+  ;; empty blob with no hunk headers. A zero-line change alters no
+  ;; ranges, so both entries must report {:lines []}, not the D10
+  ;; no-hunk-header error (which is reserved for output that genuinely
+  ;; cannot yield ranges, e.g. binary changes).
+  (testing "added-empty and deleted-empty entries yield empty :lines"
+    ;; One fixture per case: a commit holding both an added and a
+    ;; deleted empty file lets git pair the two identical empty blobs as
+    ;; a rename, hiding the individual add/delete diffs under test.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (doseq [[op name expected-status]
+              [[:add    "new-empty.txt" :added]
+               [:delete "gone-empty.txt" :deleted]]]
+        (testing (str "empty " (if (= op :add) "add" "delete") " file")
+          (let [{:keys [repo sha1 sha2]}
+                (fx/create-empty-file-fixture! temp-dir op name)
+                result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+            (fx/assert-success result)
+            ;; Full-map equality over both entries (keep.txt is a third,
+            ;; unrelated modification present too).
+            (let [by-path (zipmap (map #(or (:path %) (:to %)) (:files result))
+                                  (:files result))]
+              (is (= {:status expected-status :path name :lines []}
+                     (by-path name))
+                  "empty-blob add/delete reports no ranges and no error"))))))))
+
+(deftest diff-revision-range-cljs-and-cljc-entries-get-structural-diff-succeeds
+  ;; Review follow-up (R4 dispatch): every Clojure-side test used a
+  ;; .clj file, so narrowing clojure-extensions to #{"clj"} or
+  ;; mis-dispatching .cljc/.cljs to the line-range branch would pass
+  ;; the suite. One entry each pins both extensions on the structural
+  ;; :diff path: :diff present (compare-top-level-forms result), no
+  ;; :lines key.
+  (testing ".cljs and .cljc edits dispatch to structural :diff"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-cljs-cljc-fixture! temp-dir)
+            result                    (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        ;; Full-map equality over both entries: exactly the listing keys
+        ;; plus a structural :diff matching compare-top-level-forms; no
+        ;; :lines anywhere.
+        (is (= [{:status :modified :path "app.cljs"
+                 :diff   (structdelta.core/compare-top-level-forms
+                          "(defn widget [] :old)\n"
+                          "(defn widget [] :old)\n(def extra 'added)\n")}
+                {:status :modified :path "shared.cljc"
+                 :diff   (structdelta.core/compare-top-level-forms
+                          "(def shared 'before)\n"
+                          "(def shared 'after)\n")}]
+               (:files result)))
+        "both extensions carry structural diffs, never line ranges"))))

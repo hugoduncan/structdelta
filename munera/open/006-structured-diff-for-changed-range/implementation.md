@@ -162,3 +162,16 @@
   recognise empty-blob endpoint diffs; verified end-to-end). Added 2 steps
   to steps.md. Prior follow-ups (G1/G2) confirmed genuinely closed; suite
   green under bb and clj (113 tests, 311 assertions).
+
+- 2026-12-13: third-review follow-ups done. (1) Empty-file adds/deletes
+  now report `{:lines []}`: `benign-mode-re` recognises `new file mode`
+  / `deleted file mode` alongside `old mode`; written as one anchored
+  pattern per case because an equivalent grouped alternation silently
+  fails on this toolchain's regex engine (root-caused with reduced
+  patterns on both bb and clj — recorded as D20). New fixture
+  `fx/create-empty-file-fixture!` builds one case per repo: git pairs
+  two identical empty blobs as a rename even amid other changes. (2) New
+  fixture `fx/create-cljs-cljc-fixture!` plus a test pinning `.cljs`/
+  `.cljc` dispatch to structural `:diff` (D21). Both steps.md items
+  marked done. Gates green: `bb fmt check`, `bb lint`, `clj -M:test` and
+  `bb test` all pass — 115 tests / 317 assertions, 0 failures/errors.
