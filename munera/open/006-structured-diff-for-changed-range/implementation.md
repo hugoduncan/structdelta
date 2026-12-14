@@ -305,3 +305,6 @@
   green: `bb fmt check`, `bb lint` (0/0), `bb test` and `clj -M:test`
   both 110 tests / 332 assertions, 0 failures/errors. All steps.md
   items now checked.
+
+- 2026-12-13: test-shaper review (fourth pass, 3 concurrent facet
+  sub-agents over a1e381a..b17efd8); added 4 steps to be addressed.
