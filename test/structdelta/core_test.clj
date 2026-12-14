@@ -327,8 +327,7 @@
                 :let [via-range (structdelta.core/diff-revision-range repo bad sha1)
                       via-listing (structdelta.core/changed-files-between repo bad sha1)]]
           (testing label
-            (is (:error via-range)
-                "listing error passes through as an {:error ...} map")
+            (fx/assert-error-present via-range label)
             ;; Either endpoint position; error ≡ the listing's error.
             (is (= via-listing via-range)
                 "range error passes through unchanged from changed-files-between")
@@ -673,16 +672,16 @@
     ;; mask them.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-simple-fixture! temp-dir)]
-        ;; count-box is bound by the macro to its internal dir-creation
-        ;; count, proving create-temp-dir actually fired.
-        (fx/with-isolated-temp-area temp-dir nil count-box
+        ;; *isolated-temp-dir-count* tracks the dir-creation count,
+        ;; proving create-temp-dir actually fired.
+        (fx/with-isolated-temp-area temp-dir nil
           ;; Successful call: cleanup on the success path.
           (let [ok-result (structdelta.core/diff-revision-range repo sha1 sha2)]
             (fx/assert-success ok-result)
             ;; Fired guard: two checkout dirs were created, so the
             ;; empty-area assertion below cannot pass vacuously if
             ;; production stops using create-temp-dir.
-            (is (= 2 @count-box)
+            (is (= 2 @fx/*isolated-temp-dir-count*)
                 "the isolated create-temp-dir redef fired for both checkouts")
             (is (= #{} (fx/isolated-temp-area-entries))
                 "no stray checkout directories after a successful call"))

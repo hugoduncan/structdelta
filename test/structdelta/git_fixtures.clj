@@ -64,15 +64,14 @@
   facade must report an error equal to a direct structdelta.git-level
   call on the same inputs. Equivalence (rather than message matching)
   keeps this facade test independent of structdelta.git's error wording;
-  the map and :error guards keep the 'gives-error' claim self-verifying
-  even if both layers regressed to the same non-error value."
+  assert-error-present already applies the map and :error guards, so a
+  non-map regression reports the guard failure alone."
   [result via-git label]
-  (when (assert-result-map result)
-    (let [e (assert-error-present result label)]
-      (when e
-        (is (= via-git result)
-            (str "facade error equals the git-level error for the same input ("
-                 label "); facade: " result ", git: " via-git))))))
+  (let [e (assert-error-present result label)]
+    (when e
+      (is (= via-git result)
+          (str "facade error equals the git-level error for the same input ("
+               label "); facade: " result ", git: " via-git)))))
 
 (def ^:dynamic *git-diff-shim-fired* (volatile! 0))
 
@@ -612,6 +611,8 @@
 
 (def ^:dynamic *isolated-temp-area-path* nil)
 
+(def ^:dynamic *isolated-temp-dir-count* (volatile! 0))
+
 (defn isolated-temp-area-entries
   "Set of entry names in the current isolated temp area (D13/D17).
   Call this inside a with-isolated-temp-area body to detect leftover
@@ -643,47 +644,35 @@
   base-dir itself, so the caller's own cleanup cannot mask leaks — and
   rebinds babashka.fs/create-temp-dir to create numbered dirs there via
   a counting wrapper. During body, *isolated-temp-area-path* is bound;
-  call isolated-temp-area-entries to detect leftover entries. When
-  before-create (a fn of the 1-based call index) throws, no dir is
-  created for that call — used to force temp-dir creation failures
-  (D17). The area is deleted even if body throws or asserts fail.
-
-  Optional binds: one optional symbol between before-create and body is
-  bound to the macro's internal 1-based dir-creation count volatile, so
-  bodies can assert the redef actually fired (an empty-area leak check
-  alone passes vacuously when no dirs are created). The binds slot must
-  be omitted entirely if a body form starts with a bare symbol, which
-  the discriminator cannot tell apart from a binds symbol.
+  call isolated-temp-area-entries to detect leftover entries. Bodies
+  that need proof the redef fired read *isolated-temp-dir-count* (a
+  volatile holding the 1-based dir-creation count), mirroring the
+  dynamic-var idiom of with-git-diff-shim; callers that do not need it
+  simply ignore it. When before-create (a fn of the 1-based call index)
+  throws, no dir is created for that call — used to force temp-dir
+  creation failures (D17). The area is deleted even if body throws or
+  asserts fail.
 
   JVM precondition: fs/create-temp-dir goes to the JVM default temp dir,
   which is cached at startup and ignores java.io.tmpdir writes, so the
   var must be rebound rather than re-pointed."
-  [base-dir before-create & more]
-  (let [[binds body] (if (symbol? (first more))
-                       [(first more) (next more)]
-                       [nil more])
-        ;; A distinct gensym per expansion; note `dir-count#` inside the
-        ;; template would auto-gensym to a NEW symbol at each occurrence,
-        ;; so the body's binding must reference this one explicitly.
-        dir-count (gensym "dir-count")]
-    `(let [tmp-parent# (str ~base-dir "/../structdelta-fx-tmp-"
-                            (java.util.UUID/randomUUID))
-           ~dir-count  (volatile! 0)]
-       (try
-         (do
-           (fs/create-dirs tmp-parent#)
-           (binding [*isolated-temp-area-path* tmp-parent#]
-             (with-redefs [babashka.fs/create-temp-dir
-                           ;; Var-args redef value built outside this form,
-                           ;; so future options args cannot cause an
-                           ;; ArityException; call counting is unchanged.
-                           (make-isolated-create-temp-dir!
-                            tmp-parent# ~dir-count ~before-create)]
-               ~@(if binds
-                   [`(let [~binds ~dir-count] ~@body)]
-                   [`(do ~@body)]))))
-         (finally
-           (fs/delete-tree tmp-parent# {:must-exist? false}))))))
+  [base-dir before-create & body]
+  `(let [tmp-parent# (str ~base-dir "/../structdelta-fx-tmp-"
+                          (java.util.UUID/randomUUID))]
+     (try
+       (do
+         (fs/create-dirs tmp-parent#)
+         (binding [*isolated-temp-area-path* tmp-parent#
+                   *isolated-temp-dir-count* (volatile! 0)]
+           (with-redefs [babashka.fs/create-temp-dir
+                         ;; Var-args redef value built outside this form,
+                         ;; so future options args cannot cause an
+                         ;; ArityException; call counting is unchanged.
+                         (make-isolated-create-temp-dir!
+                          tmp-parent# *isolated-temp-dir-count* ~before-create)]
+             ~@body)))
+       (finally
+         (fs/delete-tree tmp-parent# {:must-exist? false})))))
 
 (defmacro with-failed-checkout-call
   "Test helper for the forced-checkout-failure scenario. Must be called

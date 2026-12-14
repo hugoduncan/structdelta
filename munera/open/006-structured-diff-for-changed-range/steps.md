@@ -613,7 +613,7 @@
 
 ## Code-shaper review, first pass (8b9448d..ef9da75)
 
-- [ ] Route the raw `(is (:error via-range) ...)` in
+- [x] Route the raw `(is (:error via-range) ...)` in
       `diff-revision-range-unknown-or-abbreviated-...` (core_test.clj
       ~line 330) through `fx/assert-error-present`: this commit range
       made that helper public for exactly this purpose, yet the call
@@ -622,15 +622,20 @@
       invocation instead of reporting the failed contract. Also correct
       the assertion message — it says "listing error passes through"
       but tests `via-range`, not `via-listing`. (Consistency facet)
+      (Routed through `fx/assert-error-present` with the per-case label;
+      bare `is` and misleading message removed.)
 
-- [ ] Remove the redundant outer `(when (assert-result-map result) ...)`
+- [x] Remove the redundant outer `(when (assert-result-map result) ...)`
       guard from `assert-error-equals-git` (git_fixtures.clj ~line 70):
       it now calls the internally-guarded `assert-error-present`, so a
       non-map result reports the map-guard failure twice. The eighth
       pass unified this convention for `assert-error-matching`; apply
       the same to this helper. (Consistency facet)
+      (Outer guard removed; helper now binds e from
+      `assert-error-present` and guards on it, matching
+      `assert-error-matching`.)
 
-- [ ] Replace the positional heuristic in `with-isolated-temp-area`'s
+- [x] Replace the positional heuristic in `with-isolated-temp-area`'s
       optional binds slot with an unambiguous API: e.g. always bind
       the count volatile (callers that do not need it simply ignore
       it), or accept a leading `{:binds [sym]}` map. The current
@@ -641,4 +646,8 @@
       uses dynamic vars; `with-isolated-temp-area` uses positional
       binds) so future authors copy one idiom, not two. (Simplicity +
       Consistency facets)
+      (Binds slot removed; count exposed via dynamic var
+      `*isolated-temp-dir-count*`, bound per expansion, mirroring
+      `with-git-diff-shim`; the one binds-using call site updated —
+      the other two already used the no-binds shape.)
 

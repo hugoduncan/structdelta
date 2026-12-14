@@ -548,3 +548,17 @@ assertions). All steps.md items now checked.
 ## Code-shaper review (2026-12-14, 8b9448d..ef9da75)
 
 - added 3 steps to be addressed (consistency: error-assertion bypass, double map-guard; simplicity/consistency: binds-slot heuristic)
+- addressed the three code-shaper follow-up steps (test-only).
+  The raw `is` in the AC6 bad-endpoint test now goes through
+  `fx/assert-error-present` with the per-case label;
+  `assert-error-equals-git` dropped its redundant outer
+  `assert-result-map` guard so a non-map result reports once, matching
+  `assert-error-matching`; `with-isolated-temp-area` lost the
+  positional binds slot and now exposes its dir-creation count via the
+  dynamic var `*isolated-temp-dir-count*` (bound per expansion),
+  unifying the shim-internals idiom with `with-git-diff-shim`: the
+  AC5 fired-count guard reads it; the other two call sites already
+  used the no-binds shape and are unchanged. The stale
+  discriminator-hazard docstring warning is gone. Gates green:
+  `bb fmt check`, `bb lint`, `clj -M:test` (113 tests, 429 assertions),
+  `bb test` — 0 failures on both runtimes.
