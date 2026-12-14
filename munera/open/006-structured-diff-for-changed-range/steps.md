@@ -131,7 +131,7 @@
 
 ## Review follow-ups (2026-12-13 fifth implementation review)
 
-- [ ] Fix binary-file adds silently reporting `{:lines []}` instead of
+- [x] Fix binary-file adds silently reporting `{:lines []}` instead of
       `{:error ...}`: git prints `new file mode` for every added file, so
       a binary addition's hunk-less output ("new file mode" + "Binary
       files /dev/null and b/... differ") matches `benign-mode-re` and wins
@@ -143,7 +143,7 @@
       for the binary marker before the benign branch; add a regression
       test with a committed binary addition.
 
-- [ ] Deduplicate fixture boilerplate: the identical init-repo/write/add/
+- [x] Deduplicate fixture boilerplate: the identical init-repo/write/add/
       commit/rev-parse skeleton appears in ~9 builders in git_fixtures.clj
       plus two private fixtures in core_test.clj (inconsistent with the
       convention that builders live in git_fixtures.clj). Extract a shared
@@ -151,7 +151,7 @@
       `create-clj-change-fixture!` and
       `create-non-clojure-modification-fixture!`. Test-only, ~100 lines.
 
-- [ ] Extract the D13 isolated-temp-area mechanism (UUID-named area
+- [x] Extract the D13 isolated-temp-area mechanism (UUID-named area
       outside temp-dir, `create-temp-dir` redef, entries listing, cleanup)
       into one shared test helper: it is copy-pasted between the AC5 and
       the D17 leak tests (~8 lines each), so the "leftovers are

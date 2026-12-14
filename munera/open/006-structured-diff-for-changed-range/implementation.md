@@ -208,3 +208,29 @@
   reached. Added 3 steps to steps.md (binary-add fix + two test-helper
   dedups). BOM phantom-form nit noted but out of scope (predates this
   task's commit range).
+
+- 2026-12-13: fifth-review follow-ups done (two sub-agents, then
+  scoped code + tests reviews via the review skills; both approved).
+  (1) Binary adds now report `{:error ...}` under `:lines`: a binary
+  add prints `new file mode` plus git's "Binary files ... differ" line
+  with no hunks, which previously matched `benign-mode-re` and reported
+  `{:lines []}`. The benign branch is now guarded by absence of the
+  binary marker (D22); new fixture `fx/create-binary-add-fixture!` and
+  a full-map regression test pin it. Reviewer verified all four diff
+  shapes against real git (binary add/mod, chmod, empty-blob).
+  (2) Fixture boilerplate deduped: shared `fx/create-two-commit-fixture!`
+  two-commit builder (per-commit write thunks, optional post hook;
+  `[thunk false]` skips the automatic `git add .` for the mode-change
+  fixture's staged chmod); ~10 fixtures re-expressed on it. The two
+  private core_test builders moved to git_fixtures.clj, and three
+  inline in-test repo skeletons extracted into new fixtures.
+  (3) D13 isolated-temp-area mechanism extracted into
+  `fx/with-isolated-temp-area` + `isolated-temp-area-entries`, shared
+  by the AC5 and D17 tests; cleanup now runs in a finally block.
+  Tests review confirmed semantic equivalence fixture-by-fixture vs
+  HEAD (assertions preserved) and no new mocks; two confirmed docstring
+  nits fixed afterwards. `create-divergent-fixture!` deliberately left
+  as-is: its branch fork does not fit the linear two-commit shape.
+  Gates green: `bb fmt check`, `bb lint` (0/0), `clj -M:test` and
+  `bb test` both 116 tests / 319 assertions, 0 failures/errors. All
+  steps.md items now checked.

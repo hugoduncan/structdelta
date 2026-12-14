@@ -84,21 +84,43 @@
   (run-git! dir "config" "diff.renames" "true")
   dir)
 
+(defn create-two-commit-fixture!
+  "Create a hermetic git repo in dir (via init-repo!) with two commits.
+  Each commit is described by a thunk `(fn [repo-dir] ...)` that arranges
+  the working tree for that commit: writing files, staging renames or
+  deletions with git mv/rm, anything else short of `git add` and
+  `git commit`. The helper runs `git add .` (unless the thunk's entry
+  is `[thunk false]`, for thunks that stage everything themselves, such
+  as update-index --chmod) and `git commit -q -m` around each thunk and
+  captures both SHAs.
+
+  Returns {:repo path :sha1 s :sha2 sha2}. If `post` (a function of this
+  map) is given, it runs after both commits — use it for tags and
+  branches — and its return map is merged into the result."
+  [dir commit-1 commit-2 & [post]]
+  (let [[thunk-1 add-1?] (if (vector? commit-1) commit-1 [commit-1 true])
+        [thunk-2 add-2?] (if (vector? commit-2) commit-2 [commit-2 true])
+        repo-dir         (init-repo! (str dir "/repo"))]
+    (thunk-1 repo-dir)
+    (when add-1? (run-git! repo-dir "add" "."))
+    (run-git! repo-dir "commit" "-q" "-m" "first commit")
+    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
+      (thunk-2 repo-dir)
+      (when add-2? (run-git! repo-dir "add" "."))
+      (run-git! repo-dir "commit" "-q" "-m" "second commit")
+      (let [sha2  (run-git! repo-dir "rev-parse" "HEAD")
+            fixture {:repo repo-dir :sha1 sha1 :sha2 sha2}]
+        (if post (merge fixture (post fixture)) fixture)))))
+
 (defn create-simple-fixture!
   "Create a git repo in dir with two commits touching one file.
   Returns {:repo path :sha1 s :sha2 sha2}. Commit 1 has file.txt with
   'version 1'; commit 2 has file.txt with 'version 2'."
   [dir]
-  (let [repo-dir (init-repo! (str dir "/repo"))]
-    (write-file! repo-dir "file.txt" "version 1\n")
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      (write-file! repo-dir "file.txt" "version 2\n")
-      (run-git! repo-dir "add" ".")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+  (create-two-commit-fixture!
+   dir
+   #(write-file! % "file.txt" "version 1\n")
+   #(write-file! % "file.txt" "version 2\n")))
 
 (defn create-changed-files-fixture!
   "Create a git repo in dir with two commits for changed-files tests.
@@ -113,33 +135,30 @@
 
   A tag v1.0 is placed on commit 1."
   [dir]
-  (let [repo-dir (init-repo! (str dir "/repo"))]
-    ;; First commit
-    (write-file! repo-dir "keep.txt" "keep me\n")
-    (write-file! repo-dir "change.txt" "version 1\n")
-    (write-file! repo-dir "gone.txt" "to be deleted\n")
-    (write-file! repo-dir "my file.txt" "space in name\n")
-    (write-file! repo-dir "added.txt" "temporary addition\n")
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      ;; Second commit: content-preserving renames
-      (fs/create-dirs (str repo-dir "/kept"))
-      (run-git! repo-dir "mv" "keep.txt" "kept/file.txt")
-      ;; The non-ASCII name is passed as a git argument, so its
-      ;; encoding follows the platform native charset (JVM:
-      ;; sun.jnu.encoding), not the UTF-8 writer charset above. This
-      ;; suite assumes a UTF-8 native encoding (precondition).
-      (run-git! repo-dir "mv" "my file.txt" "wörld.txt")
-      (run-git! repo-dir "rm" "-q" "added.txt" "gone.txt")
-      (write-file! repo-dir "change.txt" "version 2\n")
-      ;; notes.md is a non-Clojure file added in this commit.
-      (write-file! repo-dir "notes.md" "# notes\n")
-      (run-git! repo-dir "add" ".")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        (run-git! repo-dir "tag" "v1.0" sha1)
-        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+  (create-two-commit-fixture!
+   dir
+   ;; First commit
+   #(do (write-file! % "keep.txt" "keep me\n")
+        (write-file! % "change.txt" "version 1\n")
+        (write-file! % "gone.txt" "to be deleted\n")
+        (write-file! % "my file.txt" "space in name\n")
+        (write-file! % "added.txt" "temporary addition\n"))
+   ;; Second commit: content-preserving renames
+   (fn [repo-dir]
+     (fs/create-dirs (str repo-dir "/kept"))
+     (run-git! repo-dir "mv" "keep.txt" "kept/file.txt")
+     ;; The non-ASCII name is passed as a git argument, so its
+     ;; encoding follows the platform native charset (JVM:
+     ;; sun.jnu.encoding), not the UTF-8 writer charset above. This
+     ;; suite assumes a UTF-8 native encoding (precondition).
+     (run-git! repo-dir "mv" "my file.txt" "wörld.txt")
+     (run-git! repo-dir "rm" "-q" "added.txt" "gone.txt")
+     (write-file! repo-dir "change.txt" "version 2\n")
+     ;; notes.md is a non-Clojure file added in this commit.
+     (write-file! repo-dir "notes.md" "# notes\n"))
+   (fn [fixture]
+     (run-git! (:repo fixture) "tag" "v1.0" (:sha1 fixture))
+     {})))
 
 (defn create-divergent-fixture!
   "Create a git repo whose history forks: the base commit is the common
@@ -192,16 +211,25 @@
   Commit 1 has bin.dat containing bytes [0x00 0xFF 0xFE]; commit 2
   modifies it to [0x01 0xFF]."
   [dir]
-  (let [repo-dir (init-repo! (str dir "/repo"))]
-    (write-binary-file! repo-dir "bin.dat" [0x00 0xFF 0xFE])
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      (write-binary-file! repo-dir "bin.dat" [0x01 0xFF])
-      (run-git! repo-dir "add" ".")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+  (create-two-commit-fixture!
+   dir
+   #(write-binary-file! % "bin.dat" [0x00 0xFF 0xFE])
+   #(write-binary-file! % "bin.dat" [0x01 0xFF])))
+
+(defn create-binary-add-fixture!
+  "Create a git repo in dir whose second commit adds ONLY a binary
+  file named bin.dat (bytes [0x00 0xFF 0xFE]). Returns {:repo path
+  :sha1 s :sha2 s}.
+
+  Commit 1 records a plain text file so the repository has history;
+  commit 2 contains no changes except the binary add. Git prints
+  `new file mode` for this add (as for any add), plus a
+  `Binary files ... differ` line, and no hunk headers."
+  [dir]
+  (create-two-commit-fixture!
+   dir
+   #(write-file! % "a.txt" "hello\n")
+   #(write-binary-file! % "bin.dat" [0x00 0xFF 0xFE])))
 
 (defn nul-tokens
   "Split -z output into NUL-delimited tokens, stripping only the
@@ -254,18 +282,12 @@
   glob metacharacters) and :colon.txt (starts with ':'). Both change
   on line 2. Returns {:repo path :sha1 s :sha2 sha2}."
   [dir]
-  (let [repo-dir (init-repo! (str dir "/repo"))]
-    (write-file! repo-dir "star*.txt" "l1\nl2\n")
-    (write-file! repo-dir ":colon.txt" "l1\nl2\n")
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      (write-file! repo-dir "star*.txt" "l1\nL2-changed\n")
-      (write-file! repo-dir ":colon.txt" "l1\nL2-changed\n")
-      (run-git! repo-dir "add" ".")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+  (create-two-commit-fixture!
+   dir
+   #(do (write-file! % "star*.txt" "l1\nl2\n")
+        (write-file! % ":colon.txt" "l1\nl2\n"))
+   #(do (write-file! % "star*.txt" "l1\nL2-changed\n")
+        (write-file! % ":colon.txt" "l1\nL2-changed\n"))))
 
 (defn create-mode-change-fixture!
   "Create a git repo in dir with two commits that change only the file
@@ -274,16 +296,13 @@
   working-tree permission support. Returns {:repo path :sha1 s
   :sha2 sha2}."
   [dir]
-  (let [repo-dir (init-repo! (str dir "/repo"))]
-    (write-file! repo-dir "notes.md" "l1\n")
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      ;; Mode-only change: no content edit, only the executable bit.
-      (run-git! repo-dir "update-index" "--chmod=+x" "notes.md")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+  (create-two-commit-fixture!
+   dir
+   #(write-file! % "notes.md" "l1\n")
+   ;; Mode-only change: no content edit, only the executable bit. The
+   ;; change is staged inside the thunk, so the helper skips git add.
+   [(fn [repo-dir]
+      (run-git! repo-dir "update-index" "--chmod=+x" "notes.md")) false]))
 
 (defn create-renamed-clj-fixture!
   "Create a git repo in dir whose second commit renames moved.clj to
@@ -292,19 +311,14 @@
   preserves content and cannot exercise reading both sides under their
   own names (D8). Returns {:repo path :sha1 s :sha2 sha2}."
   [dir]
-  (let [repo-dir (init-repo! (str dir "/repo"))]
-    (write-file! repo-dir "moved.clj" "(def keep-me 'content)\n")
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      (fs/create-dirs (str repo-dir "/dest"))
-      (run-git! repo-dir "mv" "moved.clj" "dest/moved.clj")
-      (write-file! repo-dir "dest/moved.clj"
-                   "(def keep-me 'content)\n(def extra 'form)\n")
-      (run-git! repo-dir "add" ".")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+  (create-two-commit-fixture!
+   dir
+   #(write-file! % "moved.clj" "(def keep-me 'content)\n")
+   (fn [repo-dir]
+     (fs/create-dirs (str repo-dir "/dest"))
+     (run-git! repo-dir "mv" "moved.clj" "dest/moved.clj")
+     (write-file! repo-dir "dest/moved.clj"
+                  "(def keep-me 'content)\n(def extra 'form)\n"))))
 
 (defn create-empty-file-fixture!
   "Create a git repo in dir whose second commit makes one empty-blob
@@ -316,25 +330,21 @@
   `deleted file mode` with an empty-blob endpoint and no hunk headers.
   Returns {:repo path :sha1 s :sha2 sha2}."
   [dir op name]
-  (let [repo-dir (init-repo! (str dir "/repo"))]
-    ;; Commit 1: a non-empty file plus, for the delete case, an empty one.
-    (write-file! repo-dir "keep.txt" "l1\n")
-    (when (= :delete op)
-      (write-file! repo-dir name ""))
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      ;; Commit 2: the single empty-blob change, plus a content edit so
-      ;; the commit is not empty.
-      (when (= :add op)
-        (write-file! repo-dir name ""))
-      (write-file! repo-dir "keep.txt" "l1\nl2\n")
-      (when (= :delete op)
-        (run-git! repo-dir "rm" "-q" name))
-      (run-git! repo-dir "add" ".")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+  (create-two-commit-fixture!
+   dir
+   ;; Commit 1: a non-empty file plus, for the delete case, an empty one.
+   (fn [repo-dir]
+     (write-file! repo-dir "keep.txt" "l1\n")
+     (when (= :delete op)
+       (write-file! repo-dir name "")))
+   ;; Commit 2: the single empty-blob change, plus a content edit so
+   ;; the commit is not empty.
+   (fn [repo-dir]
+     (when (= :add op)
+       (write-file! repo-dir name ""))
+     (write-file! repo-dir "keep.txt" "l1\nl2\n")
+     (when (= :delete op)
+       (run-git! repo-dir "rm" "-q" name)))))
 
 (defn create-cljs-cljc-fixture!
   "Create a git repo in dir whose second commit adds one form to a
@@ -342,20 +352,14 @@
   non-`.clj` Clojure extensions dispatch to the structural :diff
   branch (R4). Returns {:repo path :sha1 s :sha2 sha2}."
   [dir]
-  (let [repo-dir (init-repo! (str dir "/repo"))]
-    ;; Commit 1: one cljs and one cljc file.
-    (write-file! repo-dir "app.cljs" "(defn widget [] :old)\n")
-    (write-file! repo-dir "shared.cljc" "(def shared 'before)\n")
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      ;; Commit 2: edit both Clojure-family files.
-      (write-file! repo-dir "app.cljs" "(defn widget [] :old)\n(def extra 'added)\n")
-      (write-file! repo-dir "shared.cljc" "(def shared 'after)\n")
-      (run-git! repo-dir "add" ".")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        {:repo repo-dir :sha1 sha1 :sha2 sha2}))))
+  (create-two-commit-fixture!
+   dir
+   ;; Commit 1: one cljs and one cljc file.
+   #(do (write-file! % "app.cljs" "(defn widget [] :old)\n")
+        (write-file! % "shared.cljc" "(def shared 'before)\n"))
+   ;; Commit 2: edit both Clojure-family files.
+   #(do (write-file! % "app.cljs" "(defn widget [] :old)\n(def extra 'added)\n")
+        (write-file! % "shared.cljc" "(def shared 'after)\n"))))
 
 (defn create-status-matrix-fixture!
   "Create a git repo in dir whose second commit contains one entry of
@@ -367,32 +371,134 @@
   second-tip at commit 2. Returns {:repo :sha1 :sha2 :tag :branch}.
   Hermiticity comes from init-repo!."
   [dir]
-  (let [repo-dir (init-repo! (str dir "/repo"))]
-    ;; Commit 1: one file per matrix case, plus a non-Clojure file.
-    (write-file! repo-dir "edit.clj" "(def x 1)\n")
-    (write-file! repo-dir "gone.clj" "(def gone 42)\n")
-    (write-file! repo-dir "moved.clj" "(def keep-me 'content)\n")
-    (write-file! repo-dir "bad.clj" "(def ok 1)\n")
-    (write-file! repo-dir "notes.md" "l1\nl2\n")
-    (run-git! repo-dir "add" ".")
-    (run-git! repo-dir "commit" "-q" "-m" "first commit")
-    (let [sha1 (run-git! repo-dir "rev-parse" "HEAD")]
-      ;; Commit 2: the full status matrix.
-      (write-file! repo-dir "edit.clj" "(def x 2)\n(def added 'form)\n")
-      (write-file! repo-dir "new.clj" "(def fresh 7)\n")
-      (run-git! repo-dir "rm" "-q" "gone.clj")
-      ;; git mv refuses a missing destination directory.
-      (fs/create-dirs (str repo-dir "/dest"))
-      (run-git! repo-dir "mv" "moved.clj" "dest/moved.clj")
-      (write-file! repo-dir "bad.clj" "(def broken (\n")
-      (write-file! repo-dir "notes.md" "l1\nL2-changed\n")
-      (run-git! repo-dir "add" ".")
-      (run-git! repo-dir "commit" "-q" "-m" "second commit")
-      (let [sha2 (run-git! repo-dir "rev-parse" "HEAD")]
-        (run-git! repo-dir "tag" "v1.0" sha1)
-        (run-git! repo-dir "branch" "second-tip" sha2)
-        {:repo   repo-dir
-         :sha1   sha1
-         :sha2   sha2
-         :tag    "v1.0"
-         :branch "second-tip"}))))
+  (create-two-commit-fixture!
+   dir
+   ;; Commit 1: one file per matrix case, plus a non-Clojure file.
+   #(do (write-file! % "edit.clj" "(def x 1)\n")
+        (write-file! % "gone.clj" "(def gone 42)\n")
+        (write-file! % "moved.clj" "(def keep-me 'content)\n")
+        (write-file! % "bad.clj" "(def ok 1)\n")
+        (write-file! % "notes.md" "l1\nl2\n"))
+   ;; Commit 2: the full status matrix.
+   (fn [repo-dir]
+     (write-file! repo-dir "edit.clj" "(def x 2)\n(def added 'form)\n")
+     (write-file! repo-dir "new.clj" "(def fresh 7)\n")
+     (run-git! repo-dir "rm" "-q" "gone.clj")
+     ;; git mv refuses a missing destination directory.
+     (fs/create-dirs (str repo-dir "/dest"))
+     (run-git! repo-dir "mv" "moved.clj" "dest/moved.clj")
+     (write-file! repo-dir "bad.clj" "(def broken (\n")
+     (write-file! repo-dir "notes.md" "l1\nL2-changed\n"))
+   (fn [fixture]
+     (let [{:keys [repo sha1 sha2]} fixture]
+       (run-git! repo "tag" "v1.0" sha1)
+       (run-git! repo "branch" "second-tip" sha2)
+       {:tag "v1.0" :branch "second-tip"}))))
+
+(defn create-clj-change-fixture!
+  "Create a git repo in dir with two commits for diff-revision-range
+  tests. Returns {:repo path :sha1 s :sha2 sha2}.
+
+  Commit 1 contains src.clj ('(def x 1)') and README.md.
+  Commit 2 edits src.clj ('(def x 1)' -> '(def x 2)' plus a new
+  '(def y 3)') and adds notes.txt (non-Clojure)."
+  [dir]
+  (create-two-commit-fixture!
+   dir
+   #(do (write-file! % "src.clj" "(def x 1)\n")
+        (write-file! % "README.md" "# readme\n"))
+   #(do (write-file! % "src.clj" "(def x 2)\n(def y 3)\n")
+        (write-file! % "notes.txt" "note\n"))))
+
+(defn create-non-clojure-modification-fixture!
+  ;; A repo with one non-Clojure modification and one Clojure edit, so
+  ;; line-range expectations cannot be confused by another file's hunks.
+  "Create a git repo in dir with two commits for diff-revision-range
+  tests. Returns {:repo path :sha1 s :sha2 sha2}.
+
+  Commit 1 contains notes.md (l1..l5) and src.clj ('(def x 1)').
+  Commit 2 edits notes.md line 2 only (l2 -> L2, plus a pure
+  single-line insertion after l3 whose omitted count is the default
+  1), and src.clj ('(def x 1)' -> '(def x 2)') so the range also has
+  a Clojure entry."
+  [dir]
+  (create-two-commit-fixture!
+   dir
+   #(do (write-file! % "notes.md" "l1\nl2\nl3\nl4\nl5\n")
+        (write-file! % "src.clj" "(def x 1)\n"))
+   #(do (write-file! % "notes.md" "l1\nL2\nl3\nnew\nl4\nl5\n")
+        (write-file! % "src.clj" "(def x 2)\n"))))
+
+(defn create-deleted-non-clojure-fixture!
+  "Create a git repo in dir whose second commit deletes the only file.
+  Returns {:repo path :sha1 s :sha2 sha2}."
+  [dir]
+  (create-two-commit-fixture!
+   dir
+   #(write-file! % "gone.md" "x\ny\nz\n")
+   #(run-git! % "rm" "-q" "gone.md")))
+
+(defn create-renamed-non-clojure-fixture!
+  "Create a git repo in dir whose second commit renames notes.md to
+  renamed.md with a content edit (via git mv). Returns {:repo path
+  :sha1 s :sha2 sha2}."
+  [dir]
+  (create-two-commit-fixture!
+   dir
+   #(write-file! % "notes.md" "l1\n")
+   (fn [repo-dir]
+     (run-git! repo-dir "mv" "notes.md" "renamed.md")
+     (write-file! repo-dir "renamed.md" "l1\nL2\n"))))
+
+(defn create-edited-clj-fixture!
+  "Create a git repo in dir with two commits that each edit one .clj
+  file named edit.clj. Returns {:repo path :sha1 s :sha2 sha2}."
+  [dir]
+  (create-two-commit-fixture!
+   dir
+   #(write-file! % "edit.clj" "(def x 1)\n")
+   #(write-file! % "edit.clj" "(def x 2)\n(def y 3)\n")))
+
+(def ^:dynamic *isolated-temp-area-path* nil)
+
+(defn isolated-temp-area-entries
+  "Set of entry names in the current isolated temp area (D13/D17).
+  Call this inside a with-isolated-temp-area body to detect leftover
+  entries: leftovers in the area are unambiguously leaks. Undefined
+  (NPE) outside such a body."
+  []
+  (set (seq (.list (java.io.File. *isolated-temp-area-path*)))))
+
+(defmacro with-isolated-temp-area
+  "Test helper for the isolated temp area mechanism (D13/D17). Creates a
+  UUID-named area under base-dir's parent — deliberately outside
+  base-dir itself, so the caller's own cleanup cannot mask leaks — and
+  rebinds babashka.fs/create-temp-dir to create numbered dirs there via
+  a counting wrapper. During body, *isolated-temp-area-path* is bound;
+  call isolated-temp-area-entries to detect leftover entries. When
+  before-create (a fn of the 1-based call index) throws, no dir is
+  created for that call — used to force temp-dir creation failures
+  (D17). The area is deleted even if body throws or asserts fail.
+
+  JVM precondition: fs/create-temp-dir goes to the JVM default temp dir,
+  which is cached at startup and ignores java.io.tmpdir writes, so the
+  var must be rebound rather than re-pointed."
+  [base-dir before-create & body]
+  `(let [tmp-parent# (str ~base-dir "/../structdelta-fx-tmp-"
+                          (java.util.UUID/randomUUID))
+         dir-count#  (volatile! 0)]
+     (try
+       (do
+         (fs/create-dirs tmp-parent#)
+         (binding [*isolated-temp-area-path* tmp-parent#]
+           (with-redefs [babashka.fs/create-temp-dir
+                         (fn []
+                           (let [i#   (vswap! dir-count# inc)
+                                 hook# ~before-create]
+                             (when hook# (hook# i#))
+                             (let [dir# (str tmp-parent# "/checkout-" i#)]
+                               (fs/create-dirs dir#)
+                               dir#)))]
+             ~@body)))
+       (finally
+         (fs/delete-tree tmp-parent# {:must-exist? false})))))

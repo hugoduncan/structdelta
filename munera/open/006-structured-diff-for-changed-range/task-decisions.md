@@ -309,3 +309,30 @@ justification. Suitable for later Systura promotion under "decision".
   dispatch already covers all three extensions.
 - Justification: cheapest fixture that pins both untested extensions on
   the structural path in one call.
+
+## D22 — Binary adds are never benign, despite their mode header (review follow-up)
+
+- Context: adding a non-empty binary file produces a diff with no
+  hunk headers but carrying `new file mode`, plus git's
+  `Binary files /dev/null and b/bin.dat differ` marker. The D20 benign
+  branch matched the mode header first, so a binary add reported
+  `{:lines []}` — indistinguishable from a real empty-file add/delete
+  (D20) instead of the D10 error that binary modifications already
+  produce. Verified with real git: the add-case diff prints exactly a
+  `diff --git` line, `new file mode`, an index line and the binary
+  marker, in that order.
+- Decision: in `changed-lines-result`, guard the benign branch with
+  `(not (str/includes? out "Binary files"))`, so any hunk-less diff
+  containing git's binary marker falls to the D10 error branch
+  (`{:error "no hunk headers in diff output for ..."}`) regardless of
+  mode headers. `old mode` (D16) and genuine empty-blob
+  add/delete (D20, no binary marker) still report `{:lines []}`. The
+  `benign-mode-re` and `changed-lines-result` docstrings now state the
+  rule precisely: a mode header alone does not make a diff benign.
+  Pinned by `diff-revision-range-binary-add-non-clojure-entry-gives-
+  error-under-lines` with fixture `fx/create-binary-add-fixture!`.
+- Justification: the binary marker is git's explicit statement that
+  content changed but cannot be expressed as line ranges, so it must
+  dominate any metadata-only reading of the output. Checking the marker
+  before the benign branch keeps D16 and D20 intact while making binary
+  adds consistent with binary modifications under `:lines`.

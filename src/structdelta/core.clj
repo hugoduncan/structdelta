@@ -200,11 +200,16 @@
   (contains? clojure-extensions (fs/extension (entry-new-path entry))))
 
 (def ^:private benign-mode-re
-  "Matches a diff whose only change is file-level metadata that alters
-  no lines: a pure mode change (`old mode`) or an empty-blob add/delete
-  (empty `new file`/`deleted file`, zero-line endpoint). One anchored
+  "Matches the mode header git prints for a file-level metadata change:
+  a pure mode change (`old mode`) or an add/delete against an empty
+  blob (`new file`/`deleted file`, zero-line endpoint). One anchored
   alternation; the alternatives must each match git's full label, so a
-  bare `new` alternative cannot work (git prints `new file mode`)."
+  bare `new` alternative cannot work (git prints `new file mode`).
+  Matching this pattern alone does NOT make a diff benign: adding a
+  non-empty binary file also prints `new file mode`, plus a
+  `Binary files ... differ` line. Callers must therefore exclude any
+  output containing the binary marker before treating a mode header as
+  benign."
   #"(?m)^(?:old|new file|deleted file) mode \d+$")
 
 (defn- changed-lines-result
@@ -213,8 +218,10 @@
   {:old-start :old-count :new-start :new-count} records (omitted
   counts default to 1), or {:error msg} when git fails or a header
   cannot be parsed. A pure mode change (chmod) and an empty-file
-  add/delete each report {:lines []}: they change no lines. Never
-  throws."
+  add/delete each report {:lines []}: they change no lines. A diff
+  containing git's binary marker line (`Binary files ... differ`) is
+  always an error, even when it also carries a `new file`/`deleted
+  file` mode header, as adding a binary file does. Never throws."
   [repo-path sha-a sha-b path]
   (try
     ;; The `:(literal)` magic prefix stops git from interpreting the
@@ -250,14 +257,20 @@
             ;; empty blob (`index 0000000..<empty>` or the reverse).
             ;; Both cases carry a mode line and no hunks. A mode change
             ;; plus content changes still falls through to hunk parsing.
+            ;; The binary marker blocks this branch: adding a non-empty
+            ;; binary file also prints "new file mode" (D22), so any
+            ;; output containing "Binary files" must fall to the error
+            ;; branch below rather than report empty ranges.
             (and (not-any? header? lines)
+                 (not (str/includes? (str out) "Binary files"))
                  (re-find benign-mode-re (str out)))
             {:lines []}
 
             ;; A non-empty diff with no parsable hunk header (e.g. a
-            ;; binary change, which prints "Binary files ... differ"
-            ;; with no @@ lines) cannot yield line ranges; surface it
-            ;; as an error instead of silently reporting none (R6).
+            ;; binary change — modification or add, which prints
+            ;; "Binary files ... differ" with no @@ lines) cannot yield
+            ;; line ranges; surface it as an error instead of silently
+            ;; reporting none (R6).
             (and (seq out) (not-any? header? lines))
             {:error (str "no hunk headers in diff output for " path)}
 
