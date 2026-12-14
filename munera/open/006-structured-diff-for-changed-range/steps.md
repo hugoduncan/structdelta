@@ -481,3 +481,19 @@
       Align the decision text with the code so a future reader does not
       restore positional matching. Documentation drift only. (D18 wording
       aligned with the content-matched shim.)
+
+## Test-shaper review, fourteenth pass (7df3655..HEAD)
+
+- [ ] Pin the first-checkout-failure branch of `diff-revision-range`
+      (src/structdelta/core.clj `(when-not (:error ca) ...)` guard): the
+      forced-failure test only covers the *second* checkout failing. A
+      first-checkout failure skips the second checkout entirely and
+      leaves dir-b nil, so the `finally` cleanup's nil-tolerance path is
+      unexercised. Add a sibling test (same redef technique, fail on
+      call 1) asserting `{:error ...}` is returned, the isolated temp
+      area is empty afterwards, and the second checkout is not
+      attempted. Also add the shim-fired guard (`(is (= 2 @checked))`
+      or similar) to
+      `diff-revision-range-checkout-dirs-cleaned-up-after-failed-checkout-succeeds`
+      so an inert redef self-diagnoses, matching the git-diff-failure
+      test idiom. (Coverage + doubles/DI facets)
