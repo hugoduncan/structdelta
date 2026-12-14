@@ -811,6 +811,38 @@
                      (by-path "notes.md"))
                   "{:error ...} under :lines; overall call succeeds"))))))))
 
+(deftest diff-revision-range-git-diff-runs-in-c-locale-succeeds
+  ;; Review follow-up (D24): output classification keys on English git
+  ;; wording ("new file mode", "Binary files ... differ"), so the per
+  ;; file `git diff` must run under a forced C locale. Setting a
+  ;; translated locale on the host is not reproducible across machines,
+  ;; so this pins the guard directly: rebind babashka.process/shell to
+  ;; capture the opts of every git diff invocation and assert the env
+  ;; map carries LC_ALL=C and LC_MESSAGES=C. The real var handles all
+  ;; calls, so behaviour is unchanged.
+  (testing "git diff invocations carry the C locale in their env"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-binary-add-fixture! temp-dir)
+            real-shell                babashka.process/shell
+            diff-envs                 (volatile! [])]
+        (with-redefs [babashka.process/shell
+                      (fn [& args]
+                        ;; Capture the opts map of git diff invocations
+                        ;; only (content match, not positional).
+                        (when (and (some #{"git"} args)
+                                   (some #{"diff"} args))
+                          (vswap! diff-envs conj (first args)))
+                        (apply real-shell args))]
+          (let [result (structdelta.core/diff-revision-range repo sha1 sha2)]
+            (is (seq @diff-envs)
+                "the locale-capturing shim matched at least one git diff call")
+            (fx/assert-success result)
+            (doseq [opts @diff-envs]
+              (is (= "C" (get-in opts [:env "LC_ALL"]))
+                  "git diff runs with LC_ALL=C so its wording is English")
+              (is (= "C" (get-in opts [:env "LC_MESSAGES"]))
+                  "git diff runs with LC_MESSAGES=C as a belt-and-braces locale guard"))))))))
+
 (deftest diff-revision-range-clojure-read-failure-gives-error-under-diff-succeeds
   ;; Review follow-up (coverage gap G2): R6's per-file exception guard
   ;; for the Clojure path is otherwise tested only via parse errors,

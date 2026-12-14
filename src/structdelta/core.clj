@@ -229,11 +229,15 @@
     ;; starting with `:` would otherwise silently match other files or
     ;; be mis-parsed (D15). Same environment hygiene as structdelta.git's
     ;; private run-git: trimmed output, GIT_CONFIG_* cleared, continue on
-    ;; non-zero exit (D4 accepts this duplication).
+    ;; non-zero exit (D4 accepts this duplication). The locale is forced
+    ;; to C as well (D24): the classification below keys on English git
+    ;; wording ("new file mode", "Binary files ... differ"), which a
+    ;; translated locale can reword and silently break.
     (let [{:keys [exit out err]}
           (process/shell
            {:dir repo-path :out :string :err :string :continue true
-            :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
+            :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""
+                  "LC_ALL" "C" "LC_MESSAGES" "C"}}
            "git" "diff" "-U0" sha-a sha-b "--" (str ":(literal)" path))]
       (if-not (zero? exit)
         {:error (str "git diff failed for " path ": " (str/trim err))}

@@ -443,3 +443,10 @@ assertions). All steps.md items now checked.
   English-locale-dependent output classification in
   changed-lines-result (binary add may report empty ranges under a
   translated locale); added 1 step to be addressed.
+- 2026-12-14: eleventh-pass step done. Forced C locale for the per-file
+  git diff in changed-lines-result (LC_ALL=C, LC_MESSAGES=C in the env
+  map; D24). Locale pinning via host locale is not portable, so pinned
+  at unit level: rebinding babashka.process/shell captures each git
+  diff opts map and asserts the locale keys
+  (diff-revision-range-git-diff-runs-in-c-locale-succeeds). Gates green
+  on both runtimes (111 tests, 431 assertions).

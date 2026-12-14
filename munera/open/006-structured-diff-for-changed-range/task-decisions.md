@@ -366,3 +366,23 @@ justification. Suitable for later Systura promotion under "decision".
 - Justification: each item follows the facet the review named
   (robustness/consistency/simplicity); none changes behaviour under
   test.
+
+## D24 — git diff runs under a forced C locale (review follow-up)
+
+- Context: output classification in `changed-lines-result` keys on
+  English git wording (`benign-mode-re`, the `"Binary files"` guard),
+  but the env map only cleared `GIT_CONFIG_*`. Under a translated
+  locale a binary add can lose its binary-marker match and fall into
+  the benign branch, reporting `{:lines []}` — the wrong-data outcome
+  D22 prevents.
+- Decision: force `"LC_ALL" "C"` and `"LC_MESSAGES" "C"` in the env map
+  of the per-file `git diff` invocation. Pinned with a unit-level test
+  that rebinds `babashka.process/shell`, captures the opts, and asserts
+  the locale keys — setting a translated locale on arbitrary hosts is
+  not reproducible or portable as a test.
+- Justification: LC_ALL overrides every per-category LC_* variable, so
+  it alone suffices; LC_MESSAGES is set too because git has been
+  observed to read it for some messages. C locale guarantees the exact
+  English wording the classifiers match on (D22's guarantee depends on
+  it). Both are additive to the existing hygiene map and cannot affect
+  non-git behaviour.

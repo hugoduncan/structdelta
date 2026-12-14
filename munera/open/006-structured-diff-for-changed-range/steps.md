@@ -447,7 +447,7 @@
 
 ## Implementation review, eleventh pass (9b9b1d9^..HEAD)
 
-- [ ] Force C locale for the `git diff` invocation in
+- [x] Force C locale for the `git diff` invocation in
       `changed-lines-result` (core.clj): output classification keys on
       English git wording (`benign-mode-re`, the `"Binary files"` guard)
       while the env map only clears `GIT_CONFIG_*`. Under a translated
@@ -456,4 +456,7 @@
       `"LC_ALL" "C"` (and ideally `"LC_MESSAGES" "C"`) to the env map,
       record the decision in task-decisions.md, and pin it with a test
       that sets a translated locale on the host if reproducible, else
-      document the guard. (Robustness facet)
+      document the guard. (Robustness facet) (D24: LC_ALL/LC_MESSAGES=C
+      added; pinned by shim-captured opts test `diff-revision-range-git-
+      diff-runs-in-c-locale-succeeds` since host locale forcing is not
+      portable)
