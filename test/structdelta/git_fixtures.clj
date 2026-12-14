@@ -38,8 +38,8 @@
   callers can guard further checks on it. Wraps the non-map
   assert-result-map guard and reports with a label. `label`, when
   given, identifies the case in the failure message. Public because
-  cross-namespace test helpers (e.g. with-failed-checkout-sabotage) use
-  it."
+  tests in other namespaces (e.g. structdelta.core-test) call it
+  directly."
   ([result] (assert-error-present result nil))
   ([result label]
    (when (assert-result-map result)

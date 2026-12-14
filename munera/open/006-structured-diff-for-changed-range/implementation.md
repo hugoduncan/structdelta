@@ -617,3 +617,6 @@ consistency, robustness facets via 3 concurrent sub-agents)
 
 - Simplicity and robustness clean. Added 1 step to be addressed
   (stale assert-error-present docstring example).
+
+## Code-shaper fifth-pass follow-ups
+- Fixed stale `assert-error-present` docstring example: the public rationale now names tests in other namespaces (e.g. structdelta.core-test) calling it directly, replacing the with-failed-checkout-sabotage reference that D26 made false. Docstring-only change; gates re-run green (bb fmt check, bb lint, clj -M:test, bb test).

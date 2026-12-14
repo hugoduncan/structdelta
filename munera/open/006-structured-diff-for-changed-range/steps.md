@@ -747,7 +747,7 @@
 
 ## Code-shaper review, fifth pass (ba041c5..da363a2)
 
-- [ ] Fix the stale example in `assert-error-present`'s docstring
+- [x] Fix the stale example in `assert-error-present`'s docstring
       (test/structdelta/git_fixtures.clj ~lines 41-43): it says "Public
       because cross-namespace test helpers (e.g.
       with-failed-checkout-sabotage) use it", but the D26 reshape moved
