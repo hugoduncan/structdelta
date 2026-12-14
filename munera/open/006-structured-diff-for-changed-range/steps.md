@@ -705,6 +705,8 @@
       comment to state the remaining three symbols and their source;
       re-run `bb lint` and `bb fmt check`. (Consistency + robustness
       facets, independently)
+      (Verified: clj-kondo flags nothing for `sha1`; exclusion removed,
+      comment corrected to the remaining three symbols; fmt/lint/test green.)
 
 - [ ] Change `(vreset! fired# (inc @fired#))` in `with-git-diff-shim`
       (git_fixtures.clj ~line 110) to `(vswap! fired# inc)`: the same
@@ -713,3 +715,4 @@
       `vreset!/inc` form elsewhere, so the two new shim macros use
       different idioms. Mechanical; no semantic change. (Consistency
       facet)
+      (Changed to `(vswap! fired# inc)`; fmt/lint/test green.)

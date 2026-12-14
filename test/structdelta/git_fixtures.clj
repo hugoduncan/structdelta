@@ -107,7 +107,7 @@
                          (if (and (map? opts#)
                                   (git-diff-command? (next args#)))
                            (do
-                             (vreset! fired# (inc @fired#))
+                             (vswap! fired# inc)
                             ;; Record the opts map, so callers
                             ;; inspecting *git-diff-shim-calls* read
                             ;; env settings directly.

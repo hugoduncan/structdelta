@@ -1,6 +1,5 @@
 {:linters {:unresolved-symbol
-           ;; repo/sha1/checkout-dir/result: symbols clj-kondo cannot
-           ;; resolve inside test forms; kept as a documented exception.
-           ;; (The stale count-box exclusion was removed: the binds
-           ;; parameter it described no longer exists.)
-           {:exclude [repo sha1 checkout-dir result]}}}
+           ;; repo/checkout-dir/result: symbols clj-kondo cannot resolve
+           ;; inside with-checkout-fixture's quasi-quoting in
+           ;; git_test.clj; kept as a documented exception.
+           {:exclude [repo checkout-dir result]}}}

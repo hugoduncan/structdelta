@@ -596,3 +596,7 @@ consistency, robustness facets via 3 concurrent sub-agents)
   Simplicity clean. Added 2 steps to be addressed (stale sha1 kondo
   exclusion — confirmed by two facets; residual vreset! idiom in
   with-git-diff-shim).
+
+## Code-shaper third-pass follow-ups
+- Removed stale `sha1` from clj-kondo unresolved-symbol exclusion; verified empirically that only repo/checkout-dir/result are flagged (source: with-checkout-fixture quasi-quoting). Corrected comment accordingly.
+- Normalised `with-git-diff-shim` counter to `(vswap! fired# inc)`, matching the file's preferred idiom.
