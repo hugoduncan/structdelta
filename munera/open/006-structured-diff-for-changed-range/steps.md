@@ -611,3 +611,34 @@
       results a stated exception in the `entries-by-path` docstring is
       acceptable, but apply it consistently or convert. (Consistency facet)
 
+## Code-shaper review, first pass (8b9448d..ef9da75)
+
+- [ ] Route the raw `(is (:error via-range) ...)` in
+      `diff-revision-range-unknown-or-abbreviated-...` (core_test.clj
+      ~line 330) through `fx/assert-error-present`: this commit range
+      made that helper public for exactly this purpose, yet the call
+      site introduced by the thirteenth pass still uses a bare `is`.
+      A non-map `via-range` would currently throw from the keyword
+      invocation instead of reporting the failed contract. Also correct
+      the assertion message — it says "listing error passes through"
+      but tests `via-range`, not `via-listing`. (Consistency facet)
+
+- [ ] Remove the redundant outer `(when (assert-result-map result) ...)`
+      guard from `assert-error-equals-git` (git_fixtures.clj ~line 70):
+      it now calls the internally-guarded `assert-error-present`, so a
+      non-map result reports the map-guard failure twice. The eighth
+      pass unified this convention for `assert-error-matching`; apply
+      the same to this helper. (Consistency facet)
+
+- [ ] Replace the positional heuristic in `with-isolated-temp-area`'s
+      optional binds slot with an unambiguous API: e.g. always bind
+      the count volatile (callers that do not need it simply ignore
+      it), or accept a leading `{:binds [sym]}` map. The current
+      `(symbol? (first more))` discriminator silently misparses when
+      a body form starts with a bare symbol — a risk the docstring
+      must warn about rather than paper over. Also unify the two
+      mechanisms for exposing shim internals (`with-git-diff-shim`
+      uses dynamic vars; `with-isolated-temp-area` uses positional
+      binds) so future authors copy one idiom, not two. (Simplicity +
+      Consistency facets)
+

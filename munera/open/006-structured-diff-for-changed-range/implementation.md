@@ -544,3 +544,7 @@ assertions). All steps.md items now checked.
   Review nit (binds-symbol ambiguity in `with-isolated-temp-area`)
   documented in the docstring. D25 wording corrected; all gates and both
   test runtimes green again.
+
+## Code-shaper review (2026-12-14, 8b9448d..ef9da75)
+
+- added 3 steps to be addressed (consistency: error-assertion bypass, double map-guard; simplicity/consistency: binds-slot heuristic)
