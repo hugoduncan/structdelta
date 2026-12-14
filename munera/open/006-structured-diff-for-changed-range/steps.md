@@ -696,7 +696,7 @@
 
 ## Code-shaper review, third pass (8b9448d..ce58cb3)
 
-- [ ] Remove the stale `sha1` entry from the unresolved-symbol
+- [x] Remove the stale `sha1` entry from the unresolved-symbol
       exclusion in `.clj-kondo/config.edn`: verified empirically that
       current clj-kondo flags only `repo`, `checkout-dir`, and `result`
       (all from with-checkout-fixture's quasi-quoting); excluding
@@ -708,7 +708,7 @@
       (Verified: clj-kondo flags nothing for `sha1`; exclusion removed,
       comment corrected to the remaining three symbols; fmt/lint/test green.)
 
-- [ ] Change `(vreset! fired# (inc @fired#))` in `with-git-diff-shim`
+- [x] Change `(vreset! fired# (inc @fired#))` in `with-git-diff-shim`
       (git_fixtures.clj ~line 110) to `(vswap! fired# inc)`: the same
       range's other shim declares "`vswap!` is this file's preferred
       counter idiom" and D26 normalised the identical
