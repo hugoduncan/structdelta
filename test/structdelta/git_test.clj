@@ -607,8 +607,9 @@
 
         (fx/assert-success result)
         (is (vector? (:files result)))
-        ;; Entry key is :from for renames, :path otherwise.
-        (is (= (sort-by #(or (:from %) (:path %)) (:files result))
+        ;; Entry key comes from fx/entry-sort-key: :from for renames,
+        ;; :path otherwise.
+        (is (= (sort-by fx/entry-sort-key (:files result))
                (:files result)))))))
 
 (deftest changed-files-divergent-branches-tree-to-tree-succeeds

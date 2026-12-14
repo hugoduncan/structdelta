@@ -478,6 +478,16 @@
   (zipmap (map #(or (:path %) (:to %)) (:files result))
           (:files result)))
 
+(defn entry-sort-key
+  "Sort key for diff-revision-range / changed-files-between entries,
+  mirroring structdelta.git's internal entry-key: :from before :path.
+  Note the deliberate precedence difference from entries-by-path: sort
+  prefers :from (rename source) while lookup prefers :path/:to. This
+  is the single definition of 'order' for tests asserting the sorted
+  listing contract."
+  [entry]
+  (or (:from entry) (:path entry)))
+
 (def ^:dynamic *isolated-temp-area-path* nil)
 
 (defn isolated-temp-area-entries

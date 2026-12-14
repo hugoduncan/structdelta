@@ -277,7 +277,7 @@
 
 ## Test-shaper review, fourth pass (a1e381a..b17efd8)
 
-- [ ] Extract the entry sort key into a shared fixture helper (e.g.
+- [x] Extract the entry sort key into a shared fixture helper (e.g.
       `entry-sort-key` in git_fixtures.clj next to `entries-by-path`,
       documenting its intentional precedence difference: `:from` before
       `:path` for sort vs `:path`/`:to` for lookup). Replace the inline
@@ -288,20 +288,20 @@
       message including the listing keys, so an ordering violation names
       the out-of-order entries. (Consistency + Robustness facets)
 
-- [ ] Convert `diff-revision-range-renamed-non-clojure-entry-keeps-endpoints-and-lines-succeeds`
+- [x] Convert `diff-revision-range-renamed-non-clojure-entry-keeps-endpoints-and-lines-succeeds`
       (~lines 428-453) to the canonical full-map equality idiom used by
       its normalised siblings: one full-map assertion against the
       path-keyed lookup with `(dissoc entry :similarity)` for the
       nondeterministic field; drop the select-keys fragments and the
       redundant `contains?` check. (Consistency facet)
 
-- [ ] Drop the leftover redundant `(is (not (contains? entry :diff)))` in
+- [x] Drop the leftover redundant `(is (not (contains? entry :diff)))` in
       `diff-revision-range-deleted-non-clojure-entry-has-empty-new-count-succeeds`
       (~line 425): full-map equality already excludes an extra `:diff`;
       the binary tests converted from this belt-and-braces style.
       (Consistency facet)
 
-- [ ] Add a shim-fired guard to
+- [x] Add a shim-fired guard to
       `diff-revision-range-git-diff-failure-gives-error-under-lines-succeeds`
       (~lines 779-780): count matched calls in the forced-failure redef
       (e.g. `volatile!`) and assert it is positive after the call, so a

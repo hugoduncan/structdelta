@@ -421,9 +421,8 @@
                   :lines   [{:old-start 1 :old-count 3
                              :new-start 0 :new-count 0}]}
                  entry)
-              "deletion hunk: full old span, zero new span")
-          (is (not (contains? entry :diff))
-              "no :diff on a non-Clojure entry"))))))
+              ;; Full-map equality; excludes any extra :diff key.
+              "deletion hunk: full old span, zero new span"))))))
 
 (deftest diff-revision-range-renamed-non-clojure-entry-keeps-endpoints-and-lines-succeeds
   ;; A rename plus content edit keeps :from/:to; git diff <sha-a>
@@ -436,21 +435,18 @@
             result (structdelta.core/diff-revision-range repo sha1 sha2)]
 
         (fx/assert-success result)
-        (is (= 1 (count (:files result)))
-            "rename detection gives one entry, not delete+add")
+        ;; The similarity score depends on git's detection tuning, so
+        ;; it is dissoc'd out; everything else is full-map equality.
         (let [entry ((fx/entries-by-path result) "renamed.md")]
-          (is (= {:status :renamed :from "notes.md" :to "renamed.md"}
-                 (select-keys entry [:status :from :to]))
-              "rename identity from the listing")
-          ;; git diff against two endpoints does not track renames,
-          ;; so the new path reads as a whole new file: one hunk
-          ;; covering every line of the newer revision.
-          (is (= [{:old-start 0 :old-count 0
-                   :new-start 1 :new-count 2}]
-                 (:lines entry))
-              ":lines computed across the range endpoints")
-          (is (not (contains? entry :diff))
-              "no :diff on a non-Clojure entry"))))))
+          (is (= {:status :renamed :from "notes.md" :to "renamed.md"
+                  :lines  [{:old-start 0 :old-count 0
+                            :new-start 1 :new-count 2}]}
+                 (dissoc entry :similarity))
+              ;; git diff against two endpoints does not track renames,
+              ;; so the new path reads as a whole new file: one hunk
+              ;; covering every line of the newer revision. Full-map
+              ;; equality also excludes any extra :diff key.
+              "rename endpoints plus whole-file :lines; no file text"))))))
 
 (deftest diff-revision-range-binary-non-clojure-entry-gives-error-under-lines-succeeds
   ;; A binary change produces "Binary files ... differ" with no hunk
@@ -575,12 +571,14 @@
         ;; (:from for renames, :path otherwise). This pins the sorted
         ;; invariant itself, not git's emission order: AC7 only
         ;; compares two runs of the same code, so deterministic but
-        ;; unsorted output would pass there. The key mirrors
-        ;; structdelta.git's entry-key (:from for renames, :path
-        ;; otherwise), the sort contract diff-revision-range inherits.
-        (let [listing-keys (map #(or (:from %) (:path %)) (:files result))]
+        ;; unsorted output would pass there. The key comes from
+        ;; fx/entry-sort-key (mirroring structdelta.git's entry-key),
+        ;; so a violation names the out-of-order entries in the
+        ;; failure message.
+        (let [listing-keys (map fx/entry-sort-key (:files result))]
           (is (= (sort listing-keys) (vec listing-keys))
-              ":files carries the sorted listing order")))
+              (str ":files carries the sorted listing order; keys: "
+                   (vec listing-keys)))))
 
       (testing "AC6: tag on commit 1 and branch at commit 2 give the same result as SHAs"
         (let [by-refs (structdelta.core/diff-revision-range repo tag branch)]
@@ -766,7 +764,8 @@
   (testing "forced git-diff failure stays inside the entry"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-mode-change-fixture! temp-dir)
-            real-shell                babashka.process/shell]
+            real-shell                babashka.process/shell
+            diff-fail-calls           (volatile! 0)]
         (with-redefs [babashka.process/shell
                       (fn [& args]
                         ;; Fail only invocations that contain both the
@@ -778,9 +777,17 @@
                         ;; checkouts pass through to the real var.
                         (if (and (some #{"git"} args)
                                  (some #{"diff"} args))
-                          {:exit 128 :out "" :err "forced git diff failure\n"}
+                          (do (vswap! diff-fail-calls inc)
+                              {:exit 128 :out "" :err "forced git diff failure\n"})
                           (apply real-shell args)))]
           (let [result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+            ;; The shim must actually have fired: a content-match
+            ;; regression that stops matching any call would otherwise
+            ;; fail downstream as an ambiguous "expected error, got
+            ;; success".
+            (is (pos? @diff-fail-calls)
+                "the forced git-diff failure shim matched at least one shell call")
 
             ;; The overall call succeeds: the failure is isolated.
             (fx/assert-success result)

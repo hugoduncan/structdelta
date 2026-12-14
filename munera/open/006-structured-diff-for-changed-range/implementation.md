@@ -308,3 +308,23 @@
 
 - 2026-12-13: test-shaper review (fourth pass, 3 concurrent facet
   sub-agents over a1e381a..b17efd8); added 4 steps to be addressed.
+- 2026-12-13: test-shaper fourth-pass follow-ups completed (4 steps).
+  (1) `fx/entry-sort-key` added next to `entries-by-path` in
+  git_fixtures.clj, documenting the intentional precedence difference
+  (:from-before-:path for sort vs :path/:to for lookup); both inline
+  keys (core_test status-matrix sort assertion, git_test changed-files
+  sort assertion) replaced with it. The core_test sort failure message
+  now embeds the listing keys, so a violation names the out-of-order
+  entries. (2) Renamed non-Clojure deftest converted to the canonical
+  full-map equality idiom: one `is` against `(dissoc entry
+  :similarity)` on the path-keyed lookup; select-keys fragments and the
+  redundant contains? check dropped; count assertion dropped (implied by
+  single-entry full-map equality). (3) Redundant
+  `(is (not (contains? entry :diff)))` removed from the deleted-
+  non-Clojure deftest; full-map equality already excludes an extra
+  :diff (comment notes this). (4) git-diff-failure redef now counts
+  matched calls in a `volatile!`; a positive count is asserted first,
+  so a content-match regression fails with "the shim did not fire"
+  instead of an ambiguous downstream mismatch. Test-only changes;
+  gates green: `bb fmt check`, `bb lint` (0/0), `clj -M:test` and
+  `bb test` both 110 tests / 329 assertions, 0 failures/errors.
