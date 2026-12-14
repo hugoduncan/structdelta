@@ -626,3 +626,13 @@ consistency, robustness facets via 3 concurrent sub-agents)
 
 - Simplicity and robustness clean. Added 1 step to be addressed
   (misaligned comment block in with-git-diff-shim).
+- 2026-12-14: code-shaper review, fourth pass (simplicity, consistency,
+  robustness facets via concurrent sub-agents over 8b9448d..HEAD).
+  Consistency and robustness clean (robustness verified shims and locale
+  guard by sabotage experiments in a temp copy; the two latent risks it
+  noted — over-matching shim predicate, project-wide kondo exclusion —
+  are not material today and predate/are out of this range's scope).
+  Added 1 step to be addressed (false public-rationale docstring claim
+  on `assert-error-present`). The duplicated hardened-env map between
+  the two fixture git runners was re-raised but is a settled prior-pass
+  decision; not re-added.

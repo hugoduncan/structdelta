@@ -717,6 +717,18 @@
       facet)
       (Changed to `(vswap! fired# inc)`; fmt/lint/test green.)
 
+## Code-shaper review, fourth pass (8b9448d..HEAD)
+
+- [ ] Fix the false public-rationale docstring on `assert-error-present`
+      (git_fixtures.clj): it says "Public because cross-namespace test
+      helpers (e.g. with-failed-checkout-sabotage) use it", but that
+      macro contains no reference to the helper and lives in the same
+      namespace; the genuine cross-namespace consumers are
+      core_test.clj's direct `fx/assert-error-present` calls. Cite the
+      actual callers, so a future reader does not look for a
+      nonexistent coupling when deciding whether the function can be
+      made private again. (Simplicity facet)
+
 ## Code-shaper review, fourth pass (ba041c5..HEAD)
 
 - [x] Correct the stale post-assertion comment on the first AC5 test
