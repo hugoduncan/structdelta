@@ -719,7 +719,7 @@
 
 ## Code-shaper review, fourth pass (8b9448d..HEAD)
 
-- [ ] Fix the false public-rationale docstring on `assert-error-present`
+- [x] Fix the false public-rationale docstring on `assert-error-present`
       (git_fixtures.clj): it says "Public because cross-namespace test
       helpers (e.g. with-failed-checkout-sabotage) use it", but that
       macro contains no reference to the helper and lives in the same
@@ -728,6 +728,8 @@
       actual callers, so a future reader does not look for a
       nonexistent coupling when deciding whether the function can be
       made private again. (Simplicity facet)
+      (Fixed in bf55cc4; same fix as the fifth-pass step below, which
+      was recorded first.)
 
 ## Code-shaper review, fourth pass (ba041c5..HEAD)
 
