@@ -8,16 +8,22 @@
 (defn- assert-result-map
   "Assert result is a map; return the truthiness of the check so
   callers can guard with
-  `(when (assert-result-map result) ...)`. The guard matters because
-  keyword invocation on a non-map silently yields nil (e.g. (:error
-  nil)): a regression returning nil instead of {:path s :sha s} /
-  {:files [...]} would otherwise pass vacuously. Guarding also makes a
-  non-map regression report the guard failure alone, instead of also
-  throwing from (:error result). Used by every assertion helper in this
-  file so the convention has one definition."
+  `(when (assert-result-map result) ...)`. The check result is bound
+  and returned explicitly rather than relying on `clojure.test/is`'s
+  return value: on babashka, `is` returns the value of the asserted
+  form, so this contract is only accidentally true if it delegates to
+  `is`. The guard matters because keyword invocation on a non-map
+  silently yields nil (e.g. (:error nil)): a regression returning nil
+  instead of {:path s :sha s} / {:files [...]} would otherwise pass
+  vacuously. Guarding also makes a non-map regression report the guard
+  failure alone, instead of also throwing from (:error result). Used by
+  every assertion helper in this file so the convention has one
+  definition."
   [result]
-  (is (map? result)
-      (str "expected a result map but got: " result)))
+  (let [map?result (map? result)]
+    (is map?result
+        (str "expected a result map but got: " result))
+    map?result))
 
 (defn assert-success
   "Assert result is a map with no :error. Includes the offending value

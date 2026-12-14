@@ -407,3 +407,12 @@ required fixes; bb fmt/lint, bb test and clj -M:test all green (110
 tests, 426 assertions).
 - 2026-12-13: test-shaper review, ninth pass (e922cf7..HEAD; consistency
   and simplicity facets clean). Added 1 step to be addressed.
+
+## Explicit check-result in assert-result-map (test-shaper review, ninth pass)
+
+assert-result-map now binds `(let [map?result (map? result)] ...)` and
+returns it explicitly instead of relying on `clojure.test/is`'s return
+value (on babashka `is` returns the asserted form's value, so the
+docstring contract was only accidentally true). Callers unchanged.
+Reviews approved; bb fmt/lint, bb test and clj -M:test green (110
+tests, 426 assertions). All steps.md items checked.
