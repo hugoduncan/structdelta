@@ -470,3 +470,12 @@ assertions). All steps.md items now checked.
 - 2026-12-14: fourteenth review (test-shaper skill; 3 concurrent facet
   sub-agents over 7df3655..HEAD: clarity/signal, coverage, doubles/DI).
   No material issues; added 1 step to be addressed.
+- 2026-12-14: fourteenth-pass step done. Pinned the first-checkout-
+  failure branch: new test `diff-revision-range-first-checkout-failure-
+  cleans-up-succeeds` redefines checkout-revision to delete the repo
+  before call 1, then asserts error return, empty isolated temp area,
+  and no second checkout attempt (inline `(is (<= @checked 1))` guard
+  plus final `(= 1 @checked)` shim-fired guard). Added the matching
+  shim-fired guard `(= 2 @checked)` to the existing second-checkout
+  AC5 test. Gates green on both runtimes (`bb fmt check`, `bb lint`,
+  `clj -M:test` and `bb test`: 112 tests, 432 assertions).

@@ -677,13 +677,60 @@
                                 (structdelta.core/diff-revision-range repo sha1 sha2))]
 
             ;; The forced failure really happened after a real
-            ;; checkout: assert only that an error came back. The
-            ;; message wording belongs to another module's contract,
-            ;; so it is not matched here.
+            ;; checkout: the shim fired on exactly two calls. Without
+            ;; this guard, an inert redef would give an ambiguous
+            ;; "expected error, got success" failure downstream.
+            (is (= 2 @checked)
+                "the checkout shim fired for both endpoints")
+            ;; Assert only that an error came back. The message wording
+            ;; belongs to another module's contract, so it is not
+            ;; matched here.
             (is (:error failed)
                 "a failed call returns an error"))
           (is (= #{} (fx/isolated-temp-area-entries))
               "no stray checkout directories after a failed call"))))))
+
+(deftest diff-revision-range-first-checkout-failure-cleans-up-succeeds
+  ;; Review follow-up (fourteenth pass): the sibling AC5 test covers
+  ;; only a *second* checkout failure. When the *first* checkout fails,
+  ;; the second is never attempted and dir-b stays nil, exercising the
+  ;; finally block's nil-tolerance path. The failure is forced by
+  ;; deleting the repo directory just before the first checkout; the
+  ;; shim also fails any later call loudly, so an unexpected second
+  ;; attempt cannot pass unnoticed.
+  (testing "first-checkout failure: error returned, no leak, no second attempt"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-simple-fixture! temp-dir)]
+        ;; Isolated temp area (D13/D17): leftover entries are
+        ;; unambiguously leaks.
+        (fx/with-isolated-temp-area temp-dir nil
+          (let [orig-checkout structdelta.git/checkout-revision
+                checked       (volatile! 0)
+                failed        (with-redefs [structdelta.git/checkout-revision
+                                            (fn [& args]
+                                              (when (= 1 (vreset! checked (inc @checked)))
+                                                (fs/delete-tree repo {:must-exist? false}))
+                                              ;; Only the first call is
+                                              ;; sabotaged; any later call
+                                              ;; must not happen at all.
+                                              (is (<= @checked 1)
+                                                  "second checkout must not be attempted after a first-checkout failure")
+                                              (apply orig-checkout args))]
+                                (structdelta.core/diff-revision-range repo sha1 sha2))]
+
+            ;; The shim fired exactly once: the forced failure really
+            ;; happened, and no second checkout was attempted. Without
+            ;; this guard an inert redef would give an ambiguous
+            ;; "expected error, got success" failure downstream.
+            (is (= 1 @checked)
+                "the checkout shim fired only for the first endpoint")
+            ;; Assert only that an error came back; the message wording
+            ;; belongs to another module's contract, so it is not
+            ;; matched here.
+            (is (:error failed)
+                "a failed call returns an error"))
+          (is (= #{} (fx/isolated-temp-area-entries))
+              "no stray checkout directories after a first-checkout failure"))))))
 
 (deftest diff-revision-range-wildcard-and-colon-filenames-are-literal-succeeds
   ;; Review follow-up (D15): the pathspec is passed as :(literal)<path>

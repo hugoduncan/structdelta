@@ -484,7 +484,7 @@
 
 ## Test-shaper review, fourteenth pass (7df3655..HEAD)
 
-- [ ] Pin the first-checkout-failure branch of `diff-revision-range`
+- [x] Pin the first-checkout-failure branch of `diff-revision-range`
       (src/structdelta/core.clj `(when-not (:error ca) ...)` guard): the
       forced-failure test only covers the *second* checkout failing. A
       first-checkout failure skips the second checkout entirely and
