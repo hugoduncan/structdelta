@@ -600,3 +600,10 @@ consistency, robustness facets via 3 concurrent sub-agents)
 ## Code-shaper third-pass follow-ups
 - Removed stale `sha1` from clj-kondo unresolved-symbol exclusion; verified empirically that only repo/checkout-dir/result are flagged (source: with-checkout-fixture quasi-quoting). Corrected comment accordingly.
 - Normalised `with-git-diff-shim` counter to `(vswap! fired# inc)`, matching the file's preferred idiom.
+
+## Code-shaper review, fourth pass (ba041c5..HEAD; simplicity,
+consistency, robustness facets via 3 concurrent sub-agents)
+
+- Simplicity clean. Added 2 steps to be addressed (stale post-assertion
+  comment on the first AC5 test; unbounded-scope kondo unresolved-symbol
+  exclusion).

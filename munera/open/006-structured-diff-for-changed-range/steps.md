@@ -716,3 +716,31 @@
       different idioms. Mechanical; no semantic change. (Consistency
       facet)
       (Changed to `(vswap! fired# inc)`; fmt/lint/test green.)
+
+## Code-shaper review, fourth pass (ba041c5..HEAD)
+
+- [ ] Correct the stale post-assertion comment on the first AC5 test
+      (`diff-revision-range-checkout-dirs-cleaned-up-after-failed-checkout-succeeds`,
+      core_test.clj ~line 692): it says "Post-assertions (error
+      returned, fired-count guard, no leak) live in the macro", but
+      after the `with-failed-checkout-sabotage` reshape the error
+      assertion moved to the caller's body via
+      `fx/assert-error-present`; the macro now holds only the
+      fired-count and no-leak checks. Reword so it matches both the
+      macro and the code directly below (e.g. "fired-count guard and
+      no-leak check live in the macro; the error assertion lives here
+      because its label is case-specific"). (Consistency facet)
+
+- [ ] Narrow or re-verify-trigger the project-wide
+      `{:unresolved-symbol {:exclude [repo checkout-dir result]}}`
+      exclusion in `.clj-kondo/config.edn`: this range removed
+      `count-box` and `sha1` precisely because a standing exclusion
+      silently suppresses lint on any future symbol of that name, yet
+      the three survivors — including the very common names `result`
+      and `repo` — keep an unbounded project-wide scope for a cause
+      local to `with-checkout-fixture`'s quasi-quoting in git_test.clj.
+      Prefer scoping (clj-kondo inline-config or macro hook limited to
+      that file/context) or eliminating the need (bind/quote resolvable
+      names); if the exclusion must stay global, add a re-verify
+      comment tying its necessity to `with-checkout-fixture` so it
+      cannot ossify into the next stale-entry hazard. (Robustness facet)
