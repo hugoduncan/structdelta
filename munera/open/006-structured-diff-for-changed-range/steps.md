@@ -390,7 +390,7 @@
 
 ## Test-shaper review, eighth pass (c093b68..HEAD)
 
-- [ ] Unify the map-guard convention across the three assertion helpers
+- [x] Unify the map-guard convention across the three assertion helpers
       in git_fixtures.clj (`assert-success`, `assert-error-matching`,
       `assert-error-equals-git`): the `(is (map? result) ...)` check,
       its verbatim guard comment, and the `(when (map? result) ...)`

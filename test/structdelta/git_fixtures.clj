@@ -5,29 +5,38 @@
             [clojure.string :as str]
             [clojure.test :refer [is]]))
 
-(defn assert-success
-  "Assert result is a map with no :error. Includes the offending value
-  on failure. The map guard matters because (:error nil) is nil: a
-  regression returning nil instead of {:path s :sha s} / {:files [...]}
-  would otherwise pass vacuously."
+(defn- assert-result-map
+  "Assert result is a map; return the truthiness of the check so
+  callers can guard with
+  `(when (assert-result-map result) ...)`. The guard matters because
+  keyword invocation on a non-map silently yields nil (e.g. (:error
+  nil)): a regression returning nil instead of {:path s :sha s} /
+  {:files [...]} would otherwise pass vacuously. Guarding also makes a
+  non-map regression report the guard failure alone, instead of also
+  throwing from (:error result). Used by every assertion helper in this
+  file so the convention has one definition."
   [result]
   (is (map? result)
-      (str "expected a result map but got: " result))
-  ;; Guarded so a non-map regression reports the guard failure alone,
-  ;; instead of also throwing from (:error result).
-  (when (map? result)
+      (str "expected a result map but got: " result)))
+
+(defn assert-success
+  "Assert result is a map with no :error. Includes the offending value
+  on failure."
+  [result]
+  (when (assert-result-map result)
     (let [e (:error result)]
       (is (nil? e) (str "expected success but got error: " e)))))
 
 (defn assert-error-matching
   "Assert result contains :error and its message matches pattern."
   [result pattern]
-  (let [e (:error result)]
-    (is e (str "expected error but got success: " result))
-    (when e
-      (is (re-find pattern e)
-          (str "expected error matching " pattern
-               " but got: " e)))))
+  (when (assert-result-map result)
+    (let [e (:error result)]
+      (is e (str "expected error but got success: " result))
+      (when e
+        (is (re-find pattern e)
+            (str "expected error matching " pattern
+                 " but got: " e))))))
 
 (defn assert-error-equals-git
   "Pass-through guard for structdelta.core/changed-files-between: the
@@ -37,11 +46,7 @@
   the map and :error guards keep the 'gives-error' claim self-verifying
   even if both layers regressed to the same non-error value."
   [result via-git label]
-  (is (map? result)
-      (str "expected a result map but got: " result))
-  ;; Guarded so a non-map regression reports the guard failure alone,
-  ;; instead of also throwing from (:error result).
-  (when (map? result)
+  (when (assert-result-map result)
     (let [e (:error result)]
       (is e (str "an error is reported (" label ") but got success: "
                  result))

@@ -395,3 +395,13 @@
   consistency, robustness facets via sub-agents). Robustness clean. Added
   1 step to be addressed (map-guard convention duplicated in two of three
   assertion helpers; assert-error-matching unguarded).
+
+## Assertion-helper map guard (test-shaper review, eighth pass)
+
+Extracted private `assert-result-map` in git_fixtures.clj: one shared
+map guard used by assert-success, assert-error-matching and
+assert-error-equals-git. assert-error-matching gains the guard it
+lacked; failure messages unchanged for valid inputs. Rationale comment
+moved into the helper docstring. Reviews (code + tests) approved with no
+required fixes; bb fmt/lint, bb test and clj -M:test all green (110
+tests, 426 assertions).
