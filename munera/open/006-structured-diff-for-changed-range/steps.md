@@ -103,3 +103,28 @@
       `.cljc` to the line-range branch would pass the whole suite. Add one
       fixture entry with a changed `.cljc` (or `.cljs`) asserting a structural
       `:diff`.
+
+## Review follow-ups (2026-12-13 fourth implementation review)
+
+- [ ] Correct the false "toolchain" claim about grouped regex alternation in
+      `benign-mode-re`: the docstring (and D20's justification) says an
+      anchored alternation like `(?:old|new|deleted) mode` "silently fails to
+      match on this toolchain (verified on bb and clj)". The reviewer
+      reproduced the *correct* grouped form `#"(?m)^(?:old|new file|deleted
+      file) mode \d+$"` matching all three cases on both `clj -M` and `bb`,
+      and correctly rejecting `index ... 100644`. The original failure was a
+      pattern-shape bug (git prints "new **file** mode", so a bare `new`
+      alternative cannot match), not an engine quirk. Either collapse the
+      three patterns into one verified grouped pattern, or keep them and fix
+      the docstring to state the real hazard. Update D20's wording either
+      way; re-run `bb fmt check`, `bb lint`, and both test runtimes.
+- [ ] Qualify the "never throws"/safety comments in `diff-revision-range`
+      against mid-call ref movement: revisions are resolved at several
+      points (listing inside `changed-files-between`, then again per
+      endpoint inside each `checkout-revision`). With full-SHA inputs this
+      is harmless; with a branch or tag name that moves mid-call, the
+      listed file set can describe different commits than the checkouts and
+      line-range diffs. The design's claim that results "cannot drift"
+      holds only between checkout and line-range SHAs, not against the
+      listing. Cheapest fix: note this in the `diff-revision-range`
+      docstring (the structure does not preclude resolving SHAs once later).

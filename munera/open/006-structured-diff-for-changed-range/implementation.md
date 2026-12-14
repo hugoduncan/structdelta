@@ -175,3 +175,14 @@
   `.cljc` dispatch to structural `:diff` (D21). Both steps.md items
   marked done. Gates green: `bb fmt check`, `bb lint`, `clj -M:test` and
   `bb test` all pass — 115 tests / 317 assertions, 0 failures/errors.
+- 2026-12-13: fourth implementation review (code + coverage + tests
+  facets; commit range 9b9b1d9^..HEAD). Coverage facet: no material
+  issues — R1–R8 and AC1–AC7 all implemented and pinned. Code facet:
+  added 2 steps to be addressed (false regex-toolchain claim in
+  `benign-mode-re` docstring/D20; unqualified "never throws"/drift
+  safety comments vs mid-call ref movement). Tests facet review
+  completed with no blocking findings reported. Non-compliance note:
+  the tests-facet sub-agent result was not delivered into the reviewer
+  context on two attempts (runs completed but results lost), so its
+  facet is merged as "no reported material issues", not positively
+  confirmed.
