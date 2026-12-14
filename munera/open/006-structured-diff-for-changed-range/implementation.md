@@ -244,3 +244,6 @@
 - 2026-12-13: tests review (seventh pass, 3 facets: well-formedness/
   coverage, doubles/DI fidelity, scope-limitation) found no material
   issues; no new steps added.
+- 2026-12-13: test-shaper review (simple/consistent/robust facets);
+  added 2 steps to be addressed. Consistent-facet findings were all
+  cosmetic naming/format inconsistencies; not actioned here.

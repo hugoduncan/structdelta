@@ -157,3 +157,27 @@
       the D17 leak tests (~8 lines each), so the "leftovers are
       unambiguously leaks" guarantee has two implementations that can
       drift. Test-only.
+
+## Review follow-ups (2026-12-13 test-shaper review)
+
+- [ ] Fix wildcard cross-talk test so it actually pins D15 for the
+      glob half: in `create-tricky-names-fixture!`, both files change
+      on the same line, so a naive unescaped `git diff -- star*.txt`
+      still emits exactly the one asserted hunk — removing the
+      `:(literal)` pathspec from production code would not fail this
+      test for `star*.txt`. Give the two files different line-change
+      patterns (e.g. change lines 3 and 5 in one) so a glob-
+      interpreting pathspec merges hunks or picks up wrong counts,
+      making the assertion falsifiable against the regression; update
+      the test's claimed enforcement comment accordingly.
+
+- [ ] Remove order-fragile full-vector equality on multi-entry
+      fixtures: `diff-revision-range-wildcard-and-colon-filenames-are-
+      literal-succeeds` and
+      `diff-revision-range-modified-non-clojure-entry-has-hunk-headers-
+      only` (and, lesser, the binary-add and cljs/cljc tests) assert
+      exact positional equality on `(:files result)`; git's listing
+      order is an implementation detail that can vary by version, and
+      a failure then prints two full maps with no contract signal. Use
+      the path-keyed lookup pattern (`zipmap` per entry plus a
+      `count` assertion) already established in neighbouring tests.
