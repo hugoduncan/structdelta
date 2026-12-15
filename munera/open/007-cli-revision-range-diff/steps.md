@@ -100,3 +100,16 @@
       Refresh the one-line status (implementation + follow-ups
       complete; pending close) so the bootloader reflects current
       state
+
+## Review follow-ups (implementation review, pass 4)
+
+- [ ] `run` reads `(System/getProperty "user.dir")` inline, forcing
+      ~30 lines of test-only injection machinery (`with-repo-root-seam`
+      macro, `*repo-root-seam-dir*` dynamic var, volatile recorder,
+      capture-once dance). Add an optional 4th argument to `run` for the
+      discovery directory (defaulting to `(System/getProperty
+      "user.dir")`) so tests can call `(run args out err repo)` directly
+      — no redefs, no macro, no dynamic var. Keep one focused test that
+      pins the default-arity behaviour (R2 wiring via real `user.dir`);
+      delete or repurpose the near-tautological
+      `success-uses-only-the-injected-repo-root`
