@@ -34,3 +34,7 @@
 ## Follow-up pass 6
 
 - Fixed the mechanism claim in systura/decisions/structdelta/decisions/D-07-cli-failure-reporting.md: revision-resolution failures are now described as arriving via the {:error msg} value from diff-revision-range, distinct from the pre-delegation arg-count and repo-discovery checks. Outcome (never surface as exceptions) unchanged.
+
+## Implementation review pass 7
+
+- Three facets reviewed (correctness/coverage, simplification, docs consistency); correctness and simplification clean; added 1 step to be addressed (stale state.md follow-up count)
