@@ -8,7 +8,7 @@ Revision: 2
 
 **Alternatives:** Full stack traces on failure; fine-grained exit codes per failure class; structured diagnostics emitted on standard output; relying on platform exception behaviour for expected failures.
 
-**Chosen alternative:** Exactly one line on standard error prefixed `structdelta:`, nothing on standard output, and exit status 0 (success) or 1 (any handled failure) only. Handled failures (wrong argument count, not inside a git repository, unresolvable revisions) are detected explicitly before delegating to the library, so they never surface as exceptions; unexpected internal errors may still throw.
+**Chosen alternative:** Exactly one line on standard error prefixed `structdelta:`, nothing on standard output, and exit status 0 (success) or 1 (any handled failure) only. Handled failures never surface as exceptions: wrong argument count and repository discovery are checked before delegating to the library, and revision-resolution failures come back as an `{:error msg}` value from `diff-revision-range` and are reported through that value. Unexpected internal errors may still throw.
 
 **Rationale:** Failures at the command line are expected user errors with low consequence, so the simplest handling is justified; stack traces add noise without value. Exit-status granularity of zero/non-zero is fixed by the task requirements scope, and fine-grained codes were explicitly deferred. Task 007 replaced single-file mode with revision-range diffing: the former deterministic non-regular-file pre-check (`.isFile`) was removed with that mode; handled failures are now argument-count and repository/revision-resolution checks.
 

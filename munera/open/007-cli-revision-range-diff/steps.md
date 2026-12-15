@@ -128,7 +128,7 @@
 
 ## Review follow-ups (implementation review, pass 6)
 
-- [ ] Fix the mechanism claim in Systura D-07 (Revision 2):
+- [x] Fix the mechanism claim in Systura D-07 (Revision 2):
       `systura/decisions/structdelta/decisions/D-07-cli-failure-reporting.md`
       says handled failures (wrong argument count, not inside a git
       repository, unresolvable revisions) are "detected explicitly before

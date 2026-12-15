@@ -29,3 +29,8 @@
 - implementation review pass 5: correctness/coverage and docs/Systura facets clean; simplification facet found cli.clj missing trailing newline (fixed directly) and writer-pair duplication in the user.dir oracle test — added 1 step to be addressed
 - follow-up pass 5 done: simplified the writer-pair duplication in `default-discovery-directory-is-user-dir` — explicit-user.dir call site now reuses `run-cli`; default-arity call site uses a local capture helper; oracle comparison unchanged. Gates re-verified green: clj -M:test (110 tests), bb test, bb fmt check, bb lint
 - implementation review pass 6: correctness/coverage and simplification facets clean; docs facet found stale mechanism claim in Systura D-07 (Revision 2) — added 1 step to be addressed. Two minor optional findings not actioned (dir-is-a-file edge message unreachable via real CLI; X2 covered at helper level per design fallback)
+
+
+## Follow-up pass 6
+
+- Fixed the mechanism claim in systura/decisions/structdelta/decisions/D-07-cli-failure-reporting.md: revision-resolution failures are now described as arriving via the {:error msg} value from diff-revision-range, distinct from the pre-delegation arg-count and repo-discovery checks. Outcome (never surface as exceptions) unchanged.
