@@ -120,7 +120,7 @@
       (dropped by commit aaaef7a; every other source file ends with a
       newline and `bb fmt check` does not catch this). Fixed directly in
       review pass 5.
-- [ ] Simplify the duplicated writer-pair setup in
+- [x] Simplify the duplicated writer-pair setup in
       `default-discovery-directory-is-user-dir` (`cli_test.clj`): extract a
       local capture helper (e.g. a `(fn [] [(StringWriter.) (StringWriter.)])`
       pair factory reusing the `run-cli` pattern) so each of the two arity

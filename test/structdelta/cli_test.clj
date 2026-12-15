@@ -88,17 +88,21 @@
   ;; repo, and never depends on where the suite happens to run from.
   (testing "calling run without a dir behaves as if given user.dir"
     (let [user-dir (System/getProperty "user.dir")
-          out1 (java.io.StringWriter.)
-          err1 (java.io.StringWriter.)
-          s1 (structdelta.cli/run ["HEAD~1" "HEAD"] out1 err1)
-          out2 (java.io.StringWriter.)
-          err2 (java.io.StringWriter.)
-          s2 (structdelta.cli/run ["HEAD~1" "HEAD"] out2 err2 user-dir)]
-      (is (= s2 s1))
-      (is (= (.toString out2) (.toString out1)))
+          args ["HEAD~1" "HEAD"]
+          capture-default-arity
+          (fn []
+            (let [out (java.io.StringWriter.)
+                  err (java.io.StringWriter.)]
+              {:status (structdelta.cli/run args out err)
+               :out (.toString out)
+               :err (.toString err)}))
+          r1 (capture-default-arity)
+          r2 (run-cli args user-dir)]
+      (is (= (:status r1) (:status r2)))
+      (is (= (:out r1) (:out r2)))
       ;; The not-a-repo error can only appear when discovery genuinely
       ;; misses; an explicit same-directory call rules that out.
-      (is (= (.toString err2) (.toString err1))))))
+      (is (= (:err r1) (:err r2))))))
 
 (deftest repo-root-discovery
   ;; Direct coverage of structdelta.git/repo-root: repo root,
