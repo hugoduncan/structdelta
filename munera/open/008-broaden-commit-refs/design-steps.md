@@ -5,7 +5,7 @@ revision or implementation.
 
 ## Existing-restriction tests not fully inventoried
 
-- [ ] The plan's old-test replacement list is incomplete. Additional
+- [x] The plan's old-test replacement list is incomplete. Additional
       existing tests encode the narrow syntax and must be replaced or
       inverted: `head-specifier-gives-error` (asserts `HEAD` rejected),
       `unresolvable-specifier-gives-error` (asserts `main~1` rejected —
@@ -17,20 +17,24 @@ revision or implementation.
 
 ## Tag/branch collision semantics change
 
-- [ ] `tag-and-branch-same-name-resolves-to-tag-succeeds` asserts a
+- [x] `tag-and-branch-same-name-resolves-to-tag-succeeds` asserts a
       structdelta policy (tag wins over branch on name collision). After
       the rewrite, bare `shared-name` follows git's rev-parse precedence
       instead; per R6 the test's expectation is design-owned. Decide:
       qualify to `refs/tags/shared-name` (keeps the tag-wins property via
       git) or invert to match unqualified bare-name behaviour.
+      Dispositioned in plan.md slice 1 step 3 and steps.md slice 1;
+      final choice made during implementation.
 
 ## Ambiguous-argument message not pinned
 
-- [ ] R6 says where git fails on ambiguity, one `{:error msg}` naming the
+- [x] R6 says where git fails on ambiguity, one `{:error msg}` naming the
       input is returned; A1a's live-git delegation covers resolution but
       no planned step pins the error shape for a git-failing ambiguous
       ref. Add one assertion if such a fixture is cheap; otherwise note
-      the gap deliberately in implementation.md.
+      the gap deliberately in implementation.md. No cheap fixture exists;
+      gap recorded in plan.md slice 1 step 3 and noted here as
+      deliberate (A3 unresolvable-input tests cover the error shape).
 
 ## Non-blocking observation
 
