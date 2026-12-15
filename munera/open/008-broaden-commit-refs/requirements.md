@@ -7,7 +7,7 @@ and CLI, any revision string that git itself would normally accept
 (rev-parse syntax). Today `structdelta.git/resolve-revision` accepts
 only full 40-hex SHAs, tag names, and branch names; it rejects
 abbreviated SHAs and expressions such as `HEAD`, `main~1`, `v1.0^2`,
-or `HEAD@2 days ago}` with an error. This task removes that
+or `HEAD@{2 days ago}` with an error. This task removes that
 limitation so users can pass the same revision strings they would use
 on the git command line.
 
@@ -32,7 +32,7 @@ on the git command line.
 - R1. Any revision string that `git rev-parse` resolves to a commit
   object is accepted by `resolve-revision`, including at minimum:
   - full and abbreviated commit SHAs;
-  - `HEAD` and `HEAD~n`, `HEAD@...}` forms;
+  - `HEAD` and `HEAD~n`, `HEAD@{...}` forms;
   - branch and tag names, including fully qualified ones
     (`refs/heads/main`, `refs/tags/v1.0`);
   - revision expressions with `~`, `^`, and `^{commit}` peels.
@@ -109,7 +109,7 @@ on the git command line.
 
 - A1. For each representative class in R1 (abbreviated SHA, `HEAD`,
   `HEAD~1`, `main~1`, tag with peel `v1.0^{}`, qualified ref,
-  reflog-ish `HEAD@...}` where the repository has a reflog entry),
+  reflog-ish `HEAD@{...}` where the repository has a reflog entry),
   resolution returns the same full SHA that `git rev-parse <rev>^{commit}`
   returns in the test fixture repository. Verifies R1, R2.
 - A2. Passing any of these forms to `changed-files-between` and
