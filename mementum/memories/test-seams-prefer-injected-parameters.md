@@ -1,0 +1,5 @@
+💡 Prefer an injected parameter seam over JVM-wide state or with-redefs stubbing
+
+`System/setProperty "user.dir"` is JVM-global and unreliable when concurrent agent sessions share a host (007: setProperty was abandoned mid-task); `with-redefs` seams force extra machinery (stub vars, recorders) into the test namespace. The converged design: give the entry function an optional trailing parameter for the environmental input (e.g. `run` takes `dir`, defaulting to `(System/getProperty "user.dir")` only in the real caller). Tests inject fixture values directly — no global mutation, no stub layer, and the default-arity path stays pinned with a deterministic oracle (compare the defaulted call against an explicit injection on any host).
+
+Recorded as 007 decision D9 after four seam iterations. For any future cwd/env-dependent CLI surface, reach for this before redef-based seams.
