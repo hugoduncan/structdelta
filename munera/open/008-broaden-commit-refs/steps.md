@@ -36,13 +36,21 @@
       wording-only updates to `unknown-revision-gives-error`,
       `changed-files-unknown-revision-gives-error`,
       `changed-files-tree-named-tag-gives-error`) and `core_test.clj`
-      (`changed-files-between-abbreviated-sha-gives-error`)
+      (`changed-files-between-abbreviated-sha-gives-error`;
+      `diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails`
+      — abbreviated-SHA case becomes a success expectation, unresolvable
+      case kept for the error path)
+- [ ] Grep sweep during replacement: search `abbrev` in addition to
+      "revision not found" / "not accepted", so abbreviated-SHA
+      assertions without the old error phrases are caught
 - [ ] `clj -M:test` green
 
 ## Slice 2: CLI end-to-end and documentation sweep
 
-- [ ] A2 CLI tests: broadened forms give exit 0, one diff identical to
-      full-SHA equivalent; unresolvable revision gives one
+- [ ] A2 CLI tests: broadened forms give exit 0, one diff asserted equal
+      to the CLI result of passing both endpoint full SHAs (direct
+      equality, per A2's "results identical"); unresolvable revision
+      gives one
       `structdelta:`-prefixed stderr line, empty stdout, exit 1;
       option-looking inputs fail the same way (A3 at CLI); update the
       pinned `revision not found: no-such-ref` match in

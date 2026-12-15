@@ -45,21 +45,26 @@ peel fails per R3). The remaining findings are small but actionable.
 
 ### core_test abbreviated-SHA coverage missing from inventory
 
-- [ ] `diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails`
+- [x] `diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails`
       (`core_test.clj`, ~line 312) uses an abbreviated SHA as a bad endpoint
       and asserts both endpoints error. It is not in the plan's old-test
       inventory (slice 1 step 3) nor the implementation.md grep note, but
       after broadening it must become a success expectation. Add it to the
       replacement list; re-grep `abbrev` (not only "revision not found" /
       "not accepted") as part of the sweep so this class is caught.
+      Dispositioned: added to the plan.md slice 1 step 3 inventory and the
+      steps.md slice 1 replacement item; the implementation.md note now
+      prescribes grepping `abbrev` in addition to the earlier phrases.
 
 ### A2 identical-to-full-SHA equivalence not explicit in step text
 
-- [ ] The steps.md slice 2 CLI item says "identical to full-SHA equivalent"
+- [x] The steps.md slice 2 CLI item says "identical to full-SHA equivalent"
       but no planned step states the comparison mechanism (assert equality
       with the EDN result of passing both endpoint full SHAs). Pin it in
       implementation.md when writing the test so A2's "results identical"
       is checked directly, not just re-observed.
+      Dispositioned: comparison mechanism pinned in implementation.md and
+      referenced from plan.md slice 2 step 1.
 
 ## Non-blocking observation
 

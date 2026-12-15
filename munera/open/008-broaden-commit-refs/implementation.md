@@ -22,3 +22,14 @@
   preferred) and record it here. Stale narrow-syntax text lives in
   `git.clj` namespace doc, lines ~73-75/104-108/292-296, `core.clj:172`,
   README usage section (~line 35).
+- plan-review follow-up, second pass (2026-12-15): both remaining
+  design-steps.md items dispositioned in plan.md/steps.md; boxes ticked.
+  Notes for implementation:
+  - Grep sweep must include `abbrev` (e.g. `core_test.clj:312`,
+    `diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails`
+    uses an abbreviated SHA as a bad endpoint and currently asserts both
+    endpoints error — rework so the abbreviated case becomes a success
+    expectation, keeping an unresolvable input for the error path).
+  - A2 "results identical" is checked directly: the test must assert
+    equality of CLI/library results between the broadened revision and
+    the equivalent full-SHA run, not merely observe exit codes.

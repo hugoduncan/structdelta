@@ -51,8 +51,9 @@ Steps:
    assertions) with acceptance tests per design Test strategy.
 
    Complete inventory of existing tests matching the narrow syntax
-   (grep for "revision not found" / "not accepted" across all test
-   namespaces before editing):
+   (grep for `abbrev` and for "revision not found" / "not accepted"
+   across all test namespaces before editing — grep `abbrev` catches
+   abbreviated-SHA assertions that do not carry the old error phrases):
    - `git_test.clj`: `unknown-revision-gives-error` (all-zeros SHA —
      stays an error; only the message wording changes),
      `abbreviated-sha-gives-error` and
@@ -65,7 +66,12 @@ Steps:
      wording only), `changed-files-tree-named-tag-gives-error` (error
      stays per R3 peel; wording only).
    - `core_test.clj`: `changed-files-between-abbreviated-sha-gives-error`
-     becomes a pass-through success test.
+     becomes a pass-through success test;
+     `diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails`
+     (~line 312) uses an abbreviated SHA as a bad endpoint and asserts both
+     endpoints error — after broadening, rework it so the abbreviated-SHA
+     case becomes a success expectation (identical result to passing the
+     full SHA), keeping an unresolvable-input case for the error path.
    - `cli_test.clj`: `failure-bad-revision` pins
      `#"revision not found: no-such-ref"` in stderr; must be updated to
      the new error wording (slice 2 step 1 owns this file).
@@ -113,7 +119,9 @@ summarising error message (git stderr not passed through).
 Steps:
 
 1. Add/extend `cli_test.clj` coverage (A2/A3): broadened forms produce
-   one diff on stdout with exit 0, identical to the equivalent full SHA;
+   one diff on stdout with exit 0, identical to the equivalent full SHA
+   (asserted directly: CLI result for the broadened revision equals the
+   CLI result of passing both endpoint full SHAs);
    unresolvable revision gives one stderr line prefixed `structdelta:`,
    empty stdout, exit 1; option-looking inputs fail the same way. Update
    the pinned `#"revision not found: no-such-ref"` match in
