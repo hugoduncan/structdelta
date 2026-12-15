@@ -33,3 +33,11 @@
   - A2 "results identical" is checked directly: the test must assert
     equality of CLI/library results between the broadened revision and
     the equivalent full-SHA run, not merely observe exit codes.
+- plan review (2026-12-15, third pass): no new actionable feedback.
+  Re-verified independently against live sources: old-test inventory in
+  plan slice 1 step 3 matches greps of git_test/core_test/cli_test;
+  stale narrow-syntax text list matches src/ and README; all A1-A6 map
+  to concrete steps. Observation only: bb.edn task docs contain no
+  restricted-syntax assertion, so that sweep item will be a no-op
+  confirmation. Plan is implementation-ready; further plan reviews have
+  diminishing returns.
