@@ -107,6 +107,18 @@
                          revision)}
             {:error (str "revision not found: " revision)}))))))
 
+(defn repo-root
+  "Return the git repository root for dir as a string, or nil when dir
+  is not inside a git repository. Uses run-git, so spawn options and
+  environment neutralisation stay in one place. Never throws on a
+  non-zero git exit."
+  [dir]
+  (let [r (run-git dir "rev-parse" "--show-toplevel")]
+    ;; run-git trims :out, so a successful rev-parse yields the root
+    ;; path directly.
+    (when (git-ok? r)
+      (:out r))))
+
 (defn- repo-or-error
   "Return nil when repo-path is a git repository, else an
   {:error msg} map."

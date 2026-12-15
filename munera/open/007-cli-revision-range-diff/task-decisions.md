@@ -10,7 +10,7 @@ Decisions made during this task, suitable for later Systura modelling.
   `structdelta.git`'s public API for a single consumer; spawn options
   duplicated from `run-git` (documented in code comment).
 - revisit condition: extract to `structdelta.git` if a second consumer
-  appears.
+  appears. Superseded by D7: extracted in the follow-up pass.
 
 ## D2. Spawn-option duplication over reuse (from design)
 
@@ -52,3 +52,18 @@ Decisions made during this task, suitable for later Systura modelling.
   files changed in this pass.
 - rationale: slices 1–2 delivered the behaviour and tests; docs were
   the only remaining functional gap per design's Scope of change.
+
+## D7. Repository discovery extracted to structdelta.git (follow-up pass)
+
+- decision: the D1 revisit condition is met, so repository root
+  discovery is now the public `structdelta.git/repo-root` (built on
+  the private `run-git`); `structdelta.cli` calls it and no longer
+  defines its own helper. D2's spawn-option duplication is thereby
+  removed: one definition of `:continue true` and the GIT_CONFIG_*
+  neutralisation remains, inside `run-git`.
+- rationale: cli's repo-root was a near-sibling of the private
+  `repo-or-error` and duplicated run-git's spawn options; extracting
+  to structdelta.git resolves both follow-ups with one change instead
+  of recording a deferral. Public (not private) so tests can stub it
+  at the same seam via with-redefs, keeping the D3 test-seam
+  decision intact.
