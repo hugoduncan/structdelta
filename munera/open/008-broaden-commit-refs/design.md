@@ -114,8 +114,8 @@ Notes on the pieces:
   result equals live `git rev-parse <rev>^{commit}` output in the same
   fixture (A1, A2).
 - Ambiguity: fixture constructs an explicit collision; expected outcome
-  is taken from live git in the same test run (A1a; see noted ambiguity
-  below on the final pinning form).
+  is taken from live git in the same test run (A1a, human-ruled
+  sufficient — no skip-with-reason logic needed).
 - Ruled classes: uppercase full SHA equals lowercase result; sha256
   fixture with skip-with-reason when the runtime git lacks
   `--object-format=sha256`; remote-tracking ref equals its target in a
@@ -128,13 +128,10 @@ Notes on the pieces:
 
 ## Noted but not blocking
 
-- **A1a pinning form.** The last requirements question (whether "match
-  live git in the same test run" is sufficient for ambiguity, versus
-  skip-with-reason pinning) is still unanswered by the human. The design
-  does not depend on the answer: the implementation delegates entirely
-  to git either way; only the assertion style of one test class may
-  differ. Implementation will default to the delegation pattern (match
-  live git in the same run) and can be switched if the ruling says so.
+- **A1a pinning form — resolved.** The human ruled that "matches live
+  git in the same test run" is sufficient for A1a; no pinned outcome or
+  skip-with-reason logic is needed for ambiguity cases. This matches the
+  design's default, so the delegation assertion style stands as written.
 - **Error wording is deliberately loose here.** "cannot resolve
   revision: <input>" meets R3/A3 as written; the exact phrasing is a
   task-internal detail fixed during implementation, since tests pin it.
