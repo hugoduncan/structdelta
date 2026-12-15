@@ -140,6 +140,6 @@
 
 ## Review follow-ups (implementation review, pass 7)
 
-- [ ] Refresh the stale task 007 line in `mementum/state.md`: it says
+- [x] Refresh the stale task 007 line in `mementum/state.md`: it says
       "all follow-up passes (1–4) complete", but passes 5 and 6 have
       since landed; update so the bootloader reflects current state

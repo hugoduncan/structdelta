@@ -38,3 +38,7 @@
 ## Implementation review pass 7
 
 - Three facets reviewed (correctness/coverage, simplification, docs consistency); correctness and simplification clean; added 1 step to be addressed (stale state.md follow-up count)
+
+## Follow-up pass 7
+
+- Refreshed the stale task 007 line in mementum/state.md: follow-up count updated from "1–4" to "1–7" complete, pending close.
