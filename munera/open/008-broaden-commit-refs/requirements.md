@@ -36,9 +36,10 @@ on the git command line.
   - branch and tag names, including fully qualified ones
     (`refs/heads/main`, `refs/tags/v1.0`);
   - revision expressions with `~`, `^`, and `^{commit}` peels.
-- R2. Resolution still returns a full 40-hex commit SHA on success
-  (`{:sha s}`), so all downstream behaviour (checkout, diff-tree,
-  line ranges) is unchanged.
+- R2. Resolution still returns a full-length hex commit SHA for the
+  repository's hash algorithm on success (40-hex by default, 64-hex in
+  sha256 repositories), so all downstream behaviour (checkout,
+  diff-tree, line ranges) is unchanged.
 - R3. A revision that git cannot resolve, or that resolves to a
   non-commit object (e.g. a tag pointing at a tree — currently
   rejected by the `^{commit}` peel), returns `{:error msg}`, per R2's
@@ -173,6 +174,11 @@ against actual git output guard this.
   may be unclear; the design must choose between passing git's stderr
   through and a summarising message. Trade-off noted for design; both
   satisfy R3 as long as the offending input appears in the message.
+  If git's diagnostics pass through, they are translated by locale;
+  tests that pin expected text may pin C locale, but the production
+  path does not pin locale — it follows the ambient environment.
+  Message-text stability is a test concern only, not an acceptance
+  requirement on production behaviour.
 - Keeping the dedicated abbreviated-SHA error removed (R3/R7) vs.
   users' existing scripts matching that message: no compatibility
   promise exists (early stage), so removal wins.
