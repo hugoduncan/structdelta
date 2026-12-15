@@ -69,7 +69,7 @@
 
 ## Review follow-ups (implementation review, pass 3)
 
-- [ ] `repo-root-discovery` in `cli_test.clj` compares
+- [x] `repo-root-discovery` in `cli_test.clj` compares
       `structdelta.git/repo-root` against itself: the "oracle" value
       `root` is produced by `fixture-repo-root`, which is the same
       function under test. The comment claims it compares "against
@@ -80,7 +80,7 @@
       equivalent existing helper), or drop the comment's oracle claim
       and rename the test to reflect what it actually pins (idempotent
       resolution from root, subdirectory, and non-repo)
-- [ ] `with-repo-root-seam` in `cli_test.clj` discards its argument
+- [x] `with-repo-root-seam` in `cli_test.clj` discards its argument
       (`(fn [_dir#] root#)`), so no test verifies that `run` passes
       the expected cwd to discovery. A regression that handed
       discovery a hardcoded or wrong directory would still pass every
@@ -90,12 +90,12 @@
       `success-revision-range-in-repo`) that it equals
       `(System/getProperty "user.dir")`, so R2's end-to-end wiring is
       pinned without flaky `user.dir` manipulation
-- [ ] `munera/board.md` has no Open entry for task 007 even though
+- [x] `munera/board.md` has no Open entry for task 007 even though
       the task dir sits under `munera/open/`; the Munera protocol
       treats the board as the authoritative view of active tasks. Add
       `- [ ] 007 - CLI revision-range diff (open/007-cli-revision-range-diff)`
       under Open, or close the task and move it to `closed/`
-- [ ] `mementum/state.md` still describes task 007 as "open in final
+- [x] `mementum/state.md` still describes task 007 as "open in final
       docs/artifacts slice, near done" after follow-up pass 2 landed.
       Refresh the one-line status (implementation + follow-ups
       complete; pending close) so the bootloader reflects current

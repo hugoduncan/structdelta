@@ -8,6 +8,9 @@
    [structdelta.git]
    [structdelta.git-fixtures :as fx]))
 
+(def ^:dynamic *repo-root-seam-dir* nil)
+;; Consumed by success-revision-range-in-repo to pin R2 wiring.
+
 (defn- run-cli
   "Call structdelta.cli/run with args; returns {:status n :out s :err s}."
   [args]
@@ -38,28 +41,49 @@
   only cwd-dependent call is repo-root, so injecting its result keeps
   every other path under test. Real repo-root behaviour (repo root,
   subdirectory, non-repo) is covered separately by the direct
-  #'structdelta.git/repo-root tests below."
+  #'structdelta.git/repo-root tests below; repo-root-discovery also
+  serves as the independent check of this seam's fidelity via a direct
+  git oracle.
+
+  The directory argument that run passes to discovery is recorded in
+  *repo-root-seam-dir* so a test can assert correct cwd wiring."
   [dir & body]
-  `(with-redefs [structdelta.git/repo-root
-                 ;; The let binds before the redef takes effect, so
-                 ;; this calls the real repo-root; nil means "treated
-                 ;; as not inside a repository".
-                 (let [root# (fixture-repo-root ~dir)]
-                   (fn [_dir#] root#))]
-     ~@body))
+  `(let [recorded-dir# (volatile! nil)]
+     (with-redefs [structdelta.git/repo-root
+                   ;; The let binds before the redef takes effect, so
+                   ;; this calls the real repo-root; nil means "treated
+                   ;; as not inside a repository".
+                   (let [root# (fixture-repo-root ~dir)]
+                     (fn [dir#]
+                       (vreset! recorded-dir# dir#)
+                       root#))]
+       (binding [*repo-root-seam-dir* recorded-dir#]
+         ~@body))))
 
 (deftest success-revision-range-in-repo
   (testing "two revisions in a fixture repo exit 0 with one EDN form containing :files"
     ;; Discovery is stubbed by the repo-root seam; the real helper has
     ;; its own direct tests below. This case covers run's delegation to
-    ;; diff-revision-range and the success output contract.
+    ;; diff-revision-range and the success output contract. Also pins
+    ;; that run passes user.dir as the discovery directory (R2 wiring).
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
-            r (with-repo-root-seam
-                repo
-                (run-cli [sha1 sha2]))]
+            ;; Capture user.dir once, before run reads it, to avoid
+            ;; widening the race window that the seam was built to avoid.
+            expected-dir (System/getProperty "user.dir")
+            {:keys [r dir]} (with-repo-root-seam
+                              repo
+                              ;; Both expressions run inside the seam
+                              ;; binding, so *repo-root-seam-dir* records
+                              ;; the dir that run passed to discovery.
+                              (let [cli-result (run-cli [sha1 sha2])
+                                    discovered-dir @*repo-root-seam-dir*]
+                                {:r cli-result :dir discovered-dir}))]
         (is (= 0 (:status r)))
         (is (= "" (:err r)))
+        ;; R2 wiring: run must pass user.dir to discovery.
+        (is (= expected-dir dir)
+            "run passes the current working directory to repo-root")
         (let [form (edn/read-string (:out r))]
           (is (map? form))
           ;; Content is derived from the fixture, not just shape: an
@@ -136,14 +160,15 @@
 
 (deftest repo-root-discovery
   ;; Direct coverage of structdelta.git/repo-root: repo root,
-  ;; subdirectory below the root, and a non-repo directory.
+  ;; subdirectory below the root, and a non-repo directory. The oracle
+  ;; is an independent git call (fx/run-git!), not the function under
+  ;; test, so a systematic wrong-path bug cannot pass silently.
   (testing "repo-root resolves the root from inside the repository"
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
-            ;; Compare against git's own resolution of the root, so a
-            ;; host path-symlink difference (macOS /var -> /private/var)
-            ;; does not affect the assertion.
-            root (fixture-repo-root repo)
+            ;; Independent oracle: git's own resolution, not
+            ;; structdelta.git/repo-root.
+            root (str/trim (fx/run-git! repo "rev-parse" "--show-toplevel"))
             sub  (str repo "/nested/dir")]
         (fs/create-dirs sub)
         (is (= root (structdelta.git/repo-root repo)))

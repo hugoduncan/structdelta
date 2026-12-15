@@ -13,7 +13,7 @@ structdelta: Clojure structural diff tool (rewrite-clj → EDN). Library + Babas
 - CLI (`src/structdelta/cli.clj`): `structdelta <before> <after>` prints the
   diff as EDN; one error line + exit 1 on bad input, never throws.
 - Tests: cognitect test-runner (`bb -A:test` or `clojure -M:test`).
-- Munera tasks 001–006 all closed. Task 007 (CLI revision-range diff) open in final docs/artifacts slice, near done.
+- Munera tasks 001–006 all closed. Task 007 (CLI revision-range diff) open; implementation and follow-up passes complete, pending close.
 - Systura models: decisions model `structdelta` (R/D/Q series), entities
   model `SD`.
 

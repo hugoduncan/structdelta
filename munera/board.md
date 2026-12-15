@@ -2,6 +2,8 @@
 
 ## Open
 
+- [ ] 007 - CLI revision-range diff (`open/007-cli-revision-range-diff`)
+
 ## Closed
 
 - [x] 006 - Structured diff for a revision range (`closed/006-structured-diff-for-changed-range`)
