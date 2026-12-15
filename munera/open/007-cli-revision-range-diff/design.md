@@ -8,17 +8,28 @@ Code files: `src/structdelta/cli.clj` is rewritten; tests in
 `:cli` alias in `deps.edn` keeps working unchanged (same `-main`).
 
 Docs: per a human decision on this task's SCOPE_QUESTION, updating
-`README.md` is in scope. The README Usage section (lines 34–52; line
-51 shows the old single-file invocation
-`clojure -M -m structdelta.cli before.clj after.clj`) documents the
-old two-file CLI and must be revised to document revision-range
-diffing: two revision arguments `<before> <after>` (full SHA, tag, or
-branch name), discovery from the current working directory, one EDN
-form with `:files` on stdout, `structdelta: <msg>` + exit 1 on handled
-failure. Both documented invocations (`bb diff ...` and
-`clojure -M -m structdelta.cli ...`) change to revision arguments; the
-described output shape changes from `:added`/`:removed` maps to the
-`diff-revision-range` result.
+`README.md` is in scope. Two README sections are revised:
+
+- Usage section (lines 34–52; line 51 shows the old single-file
+  invocation `clojure -M -m structdelta.cli before.clj after.clj`):
+  documents revision-range diffing — two revision arguments
+  `<before> <after>` (full SHA, tag, or branch name), discovery from
+  the current working directory, one EDN form with `:files` on stdout,
+  `structdelta: <msg>` + exit 1 on handled failure. Both documented
+  invocations (`bb diff ...` and `clojure -M -m structdelta.cli ...`)
+  change to revision arguments; the described output shape changes
+  from `:added`/`:removed` maps to the `diff-revision-range` result.
+- Maturity section (lines 19–26): currently says "`bb diff` compares
+  two Clojure files" and "end-to-end diffing of two revisions is
+  future work". Both statements become false once this task delivers
+  revision-range diffing, so the section must be reworded to describe
+  the CLI as diffing two git revisions and to drop the "future work"
+  claim (the task 006 caveat about repeated revision resolution may be
+  kept if a limitation is worth naming).
+
+Revising both sections makes true the closing consistency claim in
+Requirements coverage notes: after this task, no document in the
+repository describes single-file diff usage as current.
 
 `bb.edn`'s `diff` task doc also hard-codes the old signature, but no
 human decision covers it; it is not updated by this task and is noted
