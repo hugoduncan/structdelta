@@ -84,3 +84,9 @@
 ## Test-shaper review pass 2
 
 - Four facets reviewed (simple, consistent, robust, economical); added 2 steps to be addressed
+
+## Test-shaper review pass 2 follow-ups
+
+- Removed the literal diff-content pin from `success-revision-range-in-repo`; the CLI boundary now checks file count, entry key sets, and per-entry `:status` only (content stays pinned by core_test). The `:status` pins were added after a delegated review flagged that key sets alone would not catch a swapped-revision-order regression; the anti-vacuous guard comment states this.
+- Split `repo-root-discovery` into three named `testing` blocks: root from repo dir, root from nested subdirectory, nil for non-repo dir. Each block builds its own temp fixture.
+- Gates re-verified green: clj -M:test (110 tests), bb fmt check, bb lint.

@@ -29,20 +29,23 @@
         (is (re-find #"\S\n\z" (:out r)))
         (is (map? (edn/read-string (:out r)))))
       (testing "delegates fixture revisions through to diff-revision-range"
-        ;; Anti-vacuous guard: content is derived from the fixture, so
-        ;; an argument-passing regression in run cannot pass vacuously.
+        ;; Anti-vacuous guard: the entry count, statuses, and key sets
+        ;; are fixture-derived, so an argument-passing regression in
+        ;; run cannot pass vacuously — including a swapped revision
+        ;; order (notes.txt would flip to :deleted). Diff content
+        ;; itself is pinned by core_test; here only structure is
+        ;; checked.
         (let [form (edn/read-string (:out r))]
           (is (= 2 (count (:files form))))
-          (let [by-path (fx/entries-by-path form)]
-            ;; The literal map pins the entry's keys exactly: no
-            ;; stray :diff on notes.txt, and src.clj carries its own
-            ;; diff content.
-            (is (= {:status :modified :path "src.clj"
-                    :diff    {:added   ['(def x 2) '(def y 3)]
-                              :removed ['(def x 1)]}}
-                   (by-path "src.clj")))
-            (is (= #{:status :path :lines}
-                   (set (keys (by-path "notes.txt")))))))))))
+          (let [by-path (fx/entries-by-path form)
+                src     (by-path "src.clj")
+                notes   (by-path "notes.txt")]
+            ;; Key sets pin the entry shape: src.clj carries :diff,
+            ;; notes.txt does not.
+            (is (= #{:status :path :diff} (set (keys src))))
+            (is (= #{:status :path :lines} (set (keys notes))))
+            (is (= :modified (:status src)))
+            (is (= :added (:status notes)))))))))
 
 (deftest failure-outside-repo
   (testing "a non-repo discovery directory exits 1 with the fixed not-a-repo message and no stdout"
@@ -112,18 +115,23 @@
             (System/setProperty "user.dir" orig-dir)))))))
 
 (deftest repo-root-discovery
-  ;; Direct coverage of structdelta.git/repo-root: repo root,
-  ;; subdirectory below the root, and a non-repo directory. The oracle
-  ;; is an independent git call (fx/run-git!), not the function under
-  ;; test, so a systematic wrong-path bug cannot pass silently.
+  ;; Direct coverage of structdelta.git/repo-root. The oracle is an
+  ;; independent git call (fx/run-git!), not the function under test,
+  ;; so a systematic wrong-path bug cannot pass silently.
   (testing "repo-root resolves the root from inside the repository"
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
             ;; Independent oracle: git's own resolution, not
             ;; structdelta.git/repo-root.
+            root (str/trim (fx/run-git! repo "rev-parse" "--show-toplevel"))]
+        (is (= root (structdelta.git/repo-root repo))))))
+  (testing "repo-root resolves the root from a nested subdirectory"
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
             root (str/trim (fx/run-git! repo "rev-parse" "--show-toplevel"))
             sub  (str repo "/nested/dir")]
         (fs/create-dirs sub)
-        (is (= root (structdelta.git/repo-root repo)))
-        (is (= root (structdelta.git/repo-root sub)))
-        (is (nil? (structdelta.git/repo-root (.toString td))))))))
+        (is (= root (structdelta.git/repo-root sub))))))
+  (testing "repo-root is nil for a non-repo directory"
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (is (nil? (structdelta.git/repo-root (.toString td)))))))

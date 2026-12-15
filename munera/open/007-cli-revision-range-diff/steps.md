@@ -187,7 +187,7 @@
 
 ## Review follow-ups (test-shaper review, pass 2)
 
-- [ ] Remove diff-content duplication from the second `testing` block in
+- [x] Remove diff-content duplication from the second `testing` block in
       `success-revision-range-in-repo` (`cli_test.clj`): the literal
       `{:status :modified :path "src.clj" :diff {...}}` map is already
       pinned verbatim by `core_test`. At the CLI boundary, keep only
@@ -195,7 +195,7 @@
       `diff-revision-range` call) so diff-content drift does not break
       two tests for one behavior. The anti-vacuous guard comment should
       be updated to reflect the lighter assertion
-- [ ] Split the three boundary cases in `repo-root-discovery`
+- [x] Split the three boundary cases in `repo-root-discovery`
       (`cli_test.clj`) into three named `testing` blocks: root from the
       repo directory, root from a nested subdirectory, and nil for a
       non-repo directory. The current single `testing` string ("from
