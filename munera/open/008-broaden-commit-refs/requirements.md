@@ -1,0 +1,184 @@
+# Requirements: Broaden accepted commit refs
+
+## Purpose
+
+Accept, as the revision arguments of structdelta's library functions
+and CLI, any revision string that git itself would normally accept
+(rev-parse syntax). Today `structdelta.git/resolve-revision` accepts
+only full 40-hex SHAs, tag names, and branch names; it rejects
+abbreviated SHAs and expressions such as `HEAD`, `main~1`, `v1.0^2`,
+or `HEAD@2 days ago}` with an error. This task removes that
+limitation so users can pass the same revision strings they would use
+on the git command line.
+
+## Context
+
+- `resolve-revision` (task 003) is the single resolution point used by
+  `changed-files`, `checkout-revision`, and hence
+  `structdelta.core/changed-files-between` and
+  `diff-revision-range`, and by the CLI (`structdelta <before>
+  <after>`).
+- The current restriction was a deliberate early-stage decision:
+  hand-written tag/branch lookup via `show-ref` plus full-SHA checks,
+  with abbreviated SHAs rejected by a dedicated error message. It is
+  recorded in test names and error strings, not as a Systura decision;
+  no project requirement mandates it (R-01 only says "two Git
+  revisions").
+- The downstream consumers already work purely in resolved full SHAs,
+  so broadening resolution does not change their contracts.
+
+## Requirements
+
+- R1. Any revision string that `git rev-parse` resolves to a commit
+  object is accepted by `resolve-revision`, including at minimum:
+  - full and abbreviated commit SHAs;
+  - `HEAD` and `HEAD~n`, `HEAD@...}` forms;
+  - branch and tag names, including fully qualified ones
+    (`refs/heads/main`, `refs/tags/v1.0`);
+  - revision expressions with `~`, `^`, and `^{commit}` peels.
+- R2. Resolution still returns a full 40-hex commit SHA on success
+  (`{:sha s}`), so all downstream behaviour (checkout, diff-tree,
+  line ranges) is unchanged.
+- R3. A revision that git cannot resolve returns `{:error msg}`. The
+  message identifies the offending input and must not be misleading;
+  a dedicated error for one specific rejected class (the current
+  "abbreviated SHAs" message) is no longer applicable.
+- R4. All existing guard behaviour is preserved: non-string arguments
+  are rejected with an error, `repo-path` must be a string, and
+  resolution never throws.
+- R5. The broadened acceptance applies uniformly across every public
+  entry point that takes revisions (`resolve-revision`,
+  `checkout-revision`, `changed-files`, `changed-files-between`,
+  `diff-revision-range`, and the CLI), because they share one
+  resolution path. No per-call-site changes are required.
+- R6. Ambiguity follows git: when a revision string is ambiguous to
+  git (e.g. it names both a tag and something else), behaviour matches
+  what git would do; structdelta does not add its own disambiguation
+  policy.
+- R7. Existing documentation that describes the narrow syntax (doc
+  strings, README, bb.edn task docs) is updated to match. Any test or
+  error text asserting the old restriction is retired or replaced.
+
+## Explicit exclusions (separate work)
+
+- Working-tree comparison (`revision` vs working tree): out of scope;
+  belongs to a later task per R-01.
+- Accepting non-commit objects (blobs, trees, annotated-tag objects)
+  as first-class outputs: `resolve-revision` peels to commits only,
+  as today. Whether `^{}` peel targets are constrained is a design
+  question under R3's "not misleading" rule.
+- Remote revision syntax or fetching from remotes: the tool operates
+  on local repositories only (unchanged).
+- The mid-call name-movement consistency caveat documented in
+  `diff-revision-range`: out of scope unless the design shows broadened
+  expressions make it materially worse.
+
+## Failure semantics
+
+- Distinguish objective failure (the user's revision does not exist or
+  is ambiguous to git) from contract failure (bad argument types, not
+  a repository). Both are reported as `{:error msg}` / one CLI error
+  line with exit 1; the tool never throws and never retries.
+- Unresolvable input is an objective failure: report it, do not guess
+  or fall back to another interpretation of the string.
+- Partial ambiguity (git warns but resolves): accept what git
+  resolves; structdelta does not surface git warnings. This is a
+  specified behaviour, not a tolerance invented for robustness.
+
+## Failure handling
+
+- Inputs needing defensive checks: none new beyond existing guards
+  (string types, repository presence). Revision-string validity itself
+  is delegated to git — structdelta must not hand-roll validation that
+  could diverge from git's grammar. This avoids duplicating git's
+  rev-parse rules in code.
+- Errors passed up: all resolution and checkout errors propagate to
+  the caller / CLI as today. No internal swallowing of revision errors.
+
+## Domain, range, cardinality, depth
+
+- Inputs: one or two revision strings per call (CLI: exactly two).
+  Type: string; syntactic domain = whatever `git rev-parse` accepts
+  within a local repository. Depth: shallow strings; no nesting.
+- Outputs: unchanged shapes — `{:sha s}` / `{:files [...]}` /
+  `{:error msg}`; EDN-serialisable. Success or error, exactly one per
+  call (cardinality as today). Nothing needs streaming; collections
+  are fully realised (existing behaviour).
+
+## Acceptance criteria
+
+- A1. For each representative class in R1 (abbreviated SHA, `HEAD`,
+  `HEAD~1`, `main~1`, tag with peel `v1.0^{}`, qualified ref,
+  reflog-ish `HEAD@...}` where the repository has a reflog entry),
+  resolution returns the same full SHA that `git rev-parse <rev>^{commit}`
+  returns in the test fixture repository. Verifies R1, R2.
+- A2. Passing any of these forms to `changed-files-between` and
+  `diff-revision-range`, and to the CLI arguments, succeeds and
+  produces results identical to passing the equivalent full SHA.
+  Verifies R5.
+- A3. An unresolvable string (e.g. `no-such-ref`, `deadbeef...` that
+  matches nothing) yields one `{:error msg}` containing the input; no
+  throw. Verifies R3, R4.
+- A4. Non-string revision or repo-path arguments still yield errors
+  and never throw (regression of existing guards). Verifies R4.
+- A5. No test, doc string, or user-facing text asserts that abbreviated
+  SHAs or `HEAD` forms are rejected; README/bb.edn describe the broadened
+  acceptance. Verifies R7.
+- A6. All existing tests pass under both JVM Clojure and Babashka,
+  after replacing the assertions that encoded the old restriction
+  (e.g. `abbreviated-sha-gives-error`). Verifies R7 plus the project
+  dual-runtime constraint.
+
+## Constraints from the wider project
+
+- Dual runtime (JVM + bb): any resolution change must work under both;
+  the solution is git-delegation based, so this is naturally satisfied,
+  but A6 enforces it.
+- Result-map error convention (`{:error msg}`, never throw) — constrains
+  R3/R4 wording and tests.
+- Plumbing-first convention (PD-01 of task 005): using `rev-parse` as
+  the resolver aligns with this; avoiding hand-parsed git output for
+  resolution is consistent with it.
+- Simplified technical English style applies to updated docs.
+
+## Maturity and criticality
+
+structdelta is early-stage (README: "Early stage"). Failure modes are
+soft: a wrong or misleading revision error costs the user one failed
+command; nothing destructive depends on structdelta. Consequence:
+prefer matching git's behaviour exactly over adding safety layers.
+The main quality risk is a resolution result that silently disagrees
+with what the user saw in `git rev-parse`; A1's equivalence checks
+against actual git output guard this.
+
+## Competing requirements / trade-offs
+
+- R3 (clear error) vs R6 (follow git): when git's own diagnostic for a
+  bad ref is cryptic (e.g. "ambiguous argument"), wrapping it verbatim
+  may be unclear; the design must choose between passing git's stderr
+  through and a summarising message. Trade-off noted for design; both
+  satisfy R3 as long as the offending input appears in the message.
+- Keeping the dedicated abbreviated-SHA error removed (R3/R7) vs.
+  users' existing scripts matching that message: no compatibility
+  promise exists (early stage), so removal wins.
+
+## Complexity notes
+
+- Inherent: git's revision grammar is large; delegating to git keeps
+  the tool's complexity flat instead of duplicating the grammar.
+- Incidental risk: `run-git`'s output trimming and env neutralisation
+  interact with every new resolution path; tests must exercise real
+  repos, not mocks (project convention).
+
+## Review coverage statement
+
+- Normal operation: R1–R5, A1–A2 cover the accepted-input space by
+  class rather than by enumeration, because the grammar is git's.
+- Lifecycle: none required — this changes no stateful lifecycle; each
+  call remains independent and read-only.
+- Adverse conditions: unresolvable input (R3), ambiguity (R6), bad
+  types (R4) each have specified behaviour; git warnings are explicitly
+  covered as "accept, do not surface".
+- Failure traceability: R3/R4 trace to D-07 (CLI failure reporting) and
+  the project's never-throw error convention; R1 traces to R-01
+  (revision comparison).

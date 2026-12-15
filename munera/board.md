@@ -3,6 +3,7 @@
 ## Open
 
 - [ ] 007 - CLI revision-range diff (`open/007-cli-revision-range-diff`)
+- [ ] 008 - Broaden accepted commit refs to git rev-parse syntax (`open/008-broaden-commit-refs`)
 
 ## Closed
 
