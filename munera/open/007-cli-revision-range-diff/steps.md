@@ -143,3 +143,29 @@
 - [x] Refresh the stale task 007 line in `mementum/state.md`: it says
       "all follow-up passes (1–4) complete", but passes 5 and 6 have
       since landed; update so the bootloader reflects current state
+
+## Review follow-ups (implementation review, pass 8)
+
+- [ ] Pin R3's trailing-newline contract in
+      `success-revision-range-in-repo` (`cli_test.clj`): stdout is read
+      with `edn/read-string`, which tolerates a missing or doubled
+      trailing newline. The newline already regressed once (review pass
+      5 fixed it in `cli.clj`). Add one assertion that `:out` ends in
+      exactly one `\n` with no blank line after, e.g. `(is (re-find
+      #"\S\n\z" (:out r)))`, or equivalent
+- [ ] Make `default-discovery-directory-is-user-dir` discriminating when
+      the suite runs outside a git repository: as written, both calls
+      yield the same "not inside a git repository" failure there, so a
+      regression where 3-arity `run` ignores `user.dir` entirely passes.
+      Fix by making the oracle content-dependent regardless of cwd — e.g.
+      build a fixture repo in a temp dir, set `user.dir` to it for the
+      duration of the test (restore in `finally`), and assert the
+      default-arity call exits 0 with a successful EDN result; discovery
+      passes the dir explicitly to git's `--dir`, so the property flows
+      through. Note the recorded host caveat about JVM-wide `user.dir`
+      resets in concurrent agent sessions — keep the window minimal or
+      choose an alternative that does not rely on it
+- [ ] Add `repo-root` to the `src/structdelta/git.clj` function list in
+      `mementum/state.md`: task 007 made it a public var and it is the
+      CLI's discovery mechanism, but the bootloader still lists only
+      `resolve-revision`, `checkout-revision`, `changed-files`
