@@ -76,8 +76,11 @@ on the git command line.
   one error naming the input. Handling must use argument separation
   (`git ... -- <rev>`), not grammar parsing or hand-rolled validation,
   so the "no hand-rolled validation" rule below still holds.
-- Remote revision syntax or fetching from remotes: the tool operates
-  on local repositories only (unchanged).
+- Fetching from remotes or any operation needing network access, and
+  remote names used to fetch (`git fetch origin main`): the tool
+  operates on local repositories only (unchanged). Remote-tracking
+  refs such as `origin/main` are accepted when git resolves them
+  locally (no network involved), per R1.
 - The mid-call name-movement consistency caveat documented in
   `diff-revision-range`: out of scope unless the design shows broadened
   expressions make it materially worse.
