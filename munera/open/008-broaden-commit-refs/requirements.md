@@ -21,9 +21,12 @@ on the git command line.
 - The current restriction was a deliberate early-stage decision:
   hand-written tag/branch lookup via `show-ref` plus full-SHA checks,
   with abbreviated SHAs rejected by a dedicated error message. It is
-  recorded in test names and error strings, not as a Systura decision;
-  no project requirement mandates it (neither clause of R-01 constrains
-  revision syntax).
+  recorded in test names, error strings, and an unpromoted candidate
+  decision (task 003's project-decisions.md); it was not promoted to
+  a Systura model decision. Task 008 supersedes that candidate
+  decision per the human ruling recorded in
+  requirements-questions.md; no project requirement mandates the
+  restriction (neither clause of R-01 constrains revision syntax).
 - The downstream consumers already work purely in resolved full SHAs,
   so broadening resolution does not change their contracts.
 
@@ -58,7 +61,9 @@ on the git command line.
 - R6. Ambiguity follows git: when a revision string is ambiguous to
   git (e.g. it names both a tag and something else), behaviour matches
   what git would do; structdelta does not add its own disambiguation
-  policy.
+  policy. This also pins peel semantics: the `^{commit}` commit-peel
+  used by resolution behaves as git's rev-parse defines it, with no
+  structdelta-specific constraint on intermediate peel targets.
 - R7. Existing documentation that describes the narrow syntax (doc
   strings, README, bb.edn task docs) is updated to match. Any test or
   error text asserting the old restriction is retired or replaced.
@@ -73,9 +78,15 @@ on the git command line.
   question under R3's "not misleading" rule.
 - Revision strings that git would parse as command-line options (e.g.
   `--help`, `--upload-pack=...`): treated as unresolvable input, with
-  one error naming the input. Handling must use argument separation
-  (`git ... -- <rev>`), not grammar parsing or hand-rolled validation,
-  so the "no hand-rolled validation" rule below still holds.
+  one error naming the input. Handling must keep option-looking inputs
+  from being parsed as git options without grammar parsing or
+  hand-rolled validation, so the "no hand-rolled validation" rule
+  below still holds. The `--verify` form of rev-parse (single-revision
+  mode, with the revision placed after a trailing `--`) achieves this:
+  git rejects option-looking strings as revisions rather than treating
+  them as its own options. (Note: plain `git rev-parse -- <rev>` does
+  not work — `--` before the argument is echoed as a revision token;
+  verified empirically.)
 - Fetching from remotes or any operation needing network access, and
   remote names used to fetch (`git fetch origin main`): the tool
   operates on local repositories only (unchanged). Remote-tracking
@@ -87,15 +98,25 @@ on the git command line.
 
 ## Failure semantics
 
-- Distinguish objective failure (the user's revision does not exist or
-  is ambiguous to git) from contract failure (bad argument types, not
-  a repository). Both are reported as `{:error msg}` / one CLI error
+Two kinds of handled failure exist, distinguished only by their cause;
+both share the same reporting path:
+
+- Failures of the user's input: the revision string does not exist or
+  is ambiguous to git (R3), or an argument has a bad type / is not a
+  repository (R4).
+- Both are reported as `{:error msg}` in the library and one CLI error
   line with exit 1; handled failures never surface as exceptions, per
   D-07 (`systura/decisions/structdelta/decisions/D-07-cli-failure-reporting.md`,
   Revision 2), under which unexpected internal errors may still throw.
   The tool does not retry.
-- Unresolvable input is an objective failure: report it, do not guess
+- Unresolvable input is a user-input failure: report it, do not guess
   or fall back to another interpretation of the string.
+- One-line contract: every resolution error is a single message that
+  fits D-07's exactly-one-stderr-line rule. If a design option passes
+  git diagnostics through (see Competing requirements), those
+  diagnostics must be reduced or formatted to one line by the time
+  they reach `{:error msg}` / the CLI; multi-line git stderr is never
+  surfaced verbatim.
 - Partial ambiguity (git warns but resolves): accept what git
   resolves; structdelta does not surface git warnings. This is a
   specified behaviour, not a tolerance invented for robustness.
@@ -124,20 +145,34 @@ on the git command line.
 
 - A1. For each representative class in R1 (abbreviated SHA, `HEAD`,
   `HEAD~1`, `main~1`, tag with peel `v1.0^{}`, qualified ref,
-  reflog-ish `HEAD@{...}` where the repository has a reflog entry),
-  resolution returns the same full SHA that `git rev-parse <rev>^{commit}`
-  returns in the test fixture repository. Verifies R1, R2.
-- A1a. For each ambiguous revision string (one git itself resolves with
-  a warning or via its own precedence rules), the outcome matches what
+  reflog selector), resolution returns the same full SHA that
+  `git rev-parse <rev>^{commit}` returns in the test fixture
+  repository. The reflog class is exercised with numeric-entry forms
+  (`HEAD@0}`, `HEAD@1}`) against a fixture with at least two reflog
+  entries for HEAD; wall-clock date selectors are not asserted as fixed
+  strings — where used, they are compared only against live git output
+  in the same test run. Verifies R1, R2.
+- A1a. For each ambiguous revision string that the fixture repository
+  constructs explicitly (e.g. a tag and a ref whose names collide so
+  git warns or applies its own precedence), the outcome matches what
   git does: where git resolves, resolution succeeds; where git fails,
-  one `{:error msg}` naming the input is returned. Verifies R6.
+  one `{:error msg}` naming the input is returned. Acceptance never
+  depends on accidental ambiguity in ambient state. Verifies R6.
+- A1b. Ruled classes are covered: an uppercase full SHA resolves to
+  the same commit as its lowercase form (Q2 ruling), and hash-size
+  handling is checked against a sha256 fixture where the runtime's git
+  supports `--object-format=sha256` (Q7 ruling; skipped with reason
+  otherwise). Remote-tracking refs resolve to the same commit as their
+  target in a fixture with a configured remote, per the remote-tracking
+  ruling. Verifies R1, R2, R6.
 - A2. Passing any of these forms to `changed-files-between` and
   `diff-revision-range`, and to the CLI arguments, succeeds and
   produces results identical to passing the equivalent full SHA.
   Verifies R5.
-- A3. An unresolvable string (e.g. `no-such-ref`, `deadbeef...` that
-  matches nothing) yields one `{:error msg}` containing the input; no
-  throw. Verifies R3, R4.
+- A3. An unresolvable string (e.g. `no-such-ref`) yields one
+  `{:error msg}` containing the input; no throw. Option-looking inputs
+  (e.g. `--help`, `--upload-pack=...`) are also reported as unresolvable
+  in this way, not parsed as git options. Verifies R3, R4.
 - A4. Non-string revision or repo-path arguments still yield errors
   and never throw (regression of existing guards). Verifies R4.
 - A5. No test, doc string, or user-facing text asserts that abbreviated
@@ -197,7 +232,9 @@ against actual git output guard this.
 ## Review coverage statement
 
 - Normal operation: R1–R5, A1–A2 cover the accepted-input space by
-  class rather than by enumeration, because the grammar is git's.
+  class rather than by enumeration, because the grammar is git's;
+  ruled classes (uppercase SHA, sha256 hash size, remote-tracking refs)
+  are covered by A1b.
 - Lifecycle: none required — this changes no stateful lifecycle; each
   call remains independent and read-only.
 - Adverse conditions: unresolvable input (R3), ambiguity (R6), bad
