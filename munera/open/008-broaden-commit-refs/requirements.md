@@ -26,7 +26,9 @@ on the git command line.
   a Systura model decision. Task 008 supersedes that candidate
   decision per the human ruling recorded in
   requirements-questions.md; no project requirement mandates the
-  restriction (neither clause of R-01 constrains revision syntax).
+  restriction. R-01 governs comparing revisions, but says nothing about
+  which revision strings are accepted, so it neither requires nor
+  forbids the broadened syntax.
 - The downstream consumers already work purely in resolved full SHAs,
   so broadening resolution does not change their contracts.
 
@@ -38,15 +40,18 @@ on the git command line.
   - `HEAD` and `HEAD~n`, `HEAD@{...}` forms;
   - branch and tag names, including fully qualified ones
     (`refs/heads/main`, `refs/tags/v1.0`);
-  - revision expressions with `~`, `^`, and `^{commit}` peels.
+  - revision expressions with `~`, `^`, and `^{commit}` peels;
+  - remote-tracking refs such as `origin/main` (git resolves them
+    locally, no network involved).
 - R2. Resolution still returns a full-length hex commit SHA for the
   repository's hash algorithm on success (40-hex by default, 64-hex in
   sha256 repositories), so all downstream behaviour (checkout,
   diff-tree, line ranges) is unchanged.
 - R3. A revision that git cannot resolve, or that resolves to a
   non-commit object (e.g. a tag pointing at a tree — currently
-  rejected by the `^{commit}` peel), returns `{:error msg}`, per R2's
-  full-commit-SHA output contract. The message identifies the offending
+  rejected by the `^{commit}` peel), returns `{:error msg}`; the error
+  reporting contract is D-07's and the Failure semantics section below,
+  not R2. The message identifies the offending
   input and must not be misleading;
   a dedicated error for one specific rejected class (the current
   "abbreviated SHAs" message) is no longer applicable.
@@ -56,26 +61,34 @@ on the git command line.
 - R5. The broadened acceptance applies uniformly across every public
   entry point that takes revisions (`resolve-revision`,
   `checkout-revision`, `changed-files`, `changed-files-between`,
-  `diff-revision-range`, and the CLI), because they share one
-  resolution path. No per-call-site changes are required.
+  `diff-revision-range`, and the CLI), because they all delegate to
+  `resolve-revision`. No per-call-site behaviour changes are expected,
+  but note some consumers (e.g. `diff-revision-range`) resolve a
+  revision string more than once per call; that is existing behaviour,
+  not a new resolution path.
 - R6. Ambiguity follows git: when a revision string is ambiguous to
   git (e.g. it names both a tag and something else), behaviour matches
   what git would do; structdelta does not add its own disambiguation
   policy. This also pins peel semantics: the `^{commit}` commit-peel
   used by resolution behaves as git's rev-parse defines it, with no
   structdelta-specific constraint on intermediate peel targets.
-- R7. Existing documentation that describes the narrow syntax (doc
-  strings, README, bb.edn task docs) is updated to match. Any test or
-  error text asserting the old restriction is retired or replaced.
+- R7. Existing documentation and code text that describe the narrow
+  syntax is updated to match. This includes library doc strings
+  (`resolve-revision`, `checkout-revision`, `changed-files` in git.clj;
+  `changed-files-between` in core.clj), README, bb.edn task docs, all
+  tests, and error strings. Any text asserting the old restriction is
+  retired or replaced.
 
 ## Explicit exclusions (separate work)
 
 - Working-tree comparison (`revision` vs working tree): out of scope;
   belongs to a later task per R-01.
 - Accepting non-commit objects (blobs, trees, annotated-tag objects)
-  as first-class outputs: `resolve-revision` peels to commits only,
-  as today. Whether `^{}` peel targets are constrained is a design
-  question under R3's "not misleading" rule.
+  as first-class outputs: out of scope. The single acceptance rule for
+  object kind is: success means `git rev-parse --verify <rev>^{commit}`
+  succeeds and yields a full-length commit SHA; anything else fails per
+  R3. Whether `^{}` peel targets are constrained is a design question
+  under R3's "not misleading" rule.
 - Revision strings that git would parse as command-line options (e.g.
   `--help`, `--upload-pack=...`): treated as unresolvable input, with
   one error naming the input. Handling must keep option-looking inputs
@@ -93,8 +106,10 @@ on the git command line.
   refs such as `origin/main` are accepted when git resolves them
   locally (no network involved), per R1.
 - The mid-call name-movement consistency caveat documented in
-  `diff-revision-range`: out of scope unless the design shows broadened
-  expressions make it materially worse.
+  `diff-revision-range`: out of scope, unconditionally — the human
+  consented to accepting the widened race window as-is (Q3 ruling in
+  requirements-questions.md); resolve-once consistency is not an
+  acceptance criterion.
 
 ## Failure semantics
 
@@ -133,9 +148,10 @@ both share the same reporting path:
 
 ## Domain, range, cardinality, depth
 
-- Inputs: one or two revision strings per call (CLI: exactly two).
-  Type: string; syntactic domain = whatever `git rev-parse` accepts
-  within a local repository. Depth: shallow strings; no nesting.
+- Inputs: fixed arity — one revision string in `resolve-revision` and
+  `checkout-revision`, two in the comparison functions, exactly two on
+  the CLI. Type: string; syntactic domain = whatever `git rev-parse`
+  accepts within a local repository. Depth: shallow strings; no nesting.
 - Outputs: unchanged shapes — `{:sha s}` / `{:files [...]}` /
   `{:error msg}`; EDN-serialisable. Success or error, exactly one per
   call (cardinality as today). Nothing needs streaming; collections
@@ -155,9 +171,11 @@ both share the same reporting path:
 - A1a. For each ambiguous revision string that the fixture repository
   constructs explicitly (e.g. a tag and a ref whose names collide so
   git warns or applies its own precedence), the outcome matches what
-  git does: where git resolves, resolution succeeds; where git fails,
-  one `{:error msg}` naming the input is returned. Acceptance never
-  depends on accidental ambiguity in ambient state. Verifies R6.
+  git does: where git resolves, resolution succeeds and git's warning
+  stream is not surfaced (the result map carries only `{:sha s}`);
+  where git fails, one `{:error msg}` naming the input is returned.
+  Acceptance never depends on accidental ambiguity in ambient state.
+  Verifies R6.
 - A1b. Ruled classes are covered: an uppercase full SHA resolves to
   the same commit as its lowercase form (Q2 ruling), and hash-size
   handling is checked against a sha256 fixture where the runtime's git
@@ -167,14 +185,19 @@ both share the same reporting path:
   ruling. Verifies R1, R2, R6.
 - A2. Passing any of these forms to `changed-files-between` and
   `diff-revision-range`, and to the CLI arguments, succeeds and
-  produces results identical to passing the equivalent full SHA.
-  Verifies R5.
+  produces results identical to passing the equivalent full SHA. At the
+  CLI, success is one diff on stdout with exit 0; end-to-end D-07
+  failure behaviour (one stderr line prefixed `structdelta:`, empty
+  stdout, exit 1) is asserted for an unresolvable revision. Verifies
+  R5.
 - A3. An unresolvable string (e.g. `no-such-ref`) yields one
   `{:error msg}` containing the input; no throw. Option-looking inputs
   (e.g. `--help`, `--upload-pack=...`) are also reported as unresolvable
   in this way, not parsed as git options. Verifies R3, R4.
 - A4. Non-string revision or repo-path arguments still yield errors
-  and never throw (regression of existing guards). Verifies R4.
+  and never throw (regression of existing guards), and a `repo-path`
+  that is not a repository yields one error naming the input, per D-07
+  at the CLI. Verifies R4.
 - A5. No test, doc string, or user-facing text asserts that abbreviated
   SHAs or `HEAD` forms are rejected; README/bb.edn describe the broadened
   acceptance. Verifies R7.
@@ -190,9 +213,10 @@ both share the same reporting path:
   but A6 enforces it.
 - Result-map error convention (`{:error msg}`, never throw) — constrains
   R3/R4 wording and tests.
-- Plumbing-first convention (PD-01 of task 005): using `rev-parse` as
-  the resolver aligns with this; avoiding hand-parsed git output for
-  resolution is consistent with it.
+- Plumbing-first convention: PD-01 of task 005 is an unpromoted
+  candidate decision, not a wider-project constraint; it is cited here
+  only because using `rev-parse` as the resolver happens to align with
+  its plumbing-first intent. No project requirement mandates it.
 - Simplified technical English style applies to updated docs.
 
 ## Maturity and criticality
