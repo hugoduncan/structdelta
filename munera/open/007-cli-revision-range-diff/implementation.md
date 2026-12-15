@@ -68,3 +68,7 @@
 ## Test review pass 2 follow-up
 
 - `failure-wrong-argument-count` now pins the R4 prefix: added `(is (str/starts-with? (:err r) "structdelta: "))` for each arg-count case; step checked off.
+
+## Test review pass 3
+
+- Three facets reviewed (well-formedness/hygiene, coverage X1-X5, infra-dependency injectability); no material issues; no new follow-up steps
