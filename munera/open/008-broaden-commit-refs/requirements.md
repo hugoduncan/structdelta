@@ -22,8 +22,8 @@ on the git command line.
   hand-written tag/branch lookup via `show-ref` plus full-SHA checks,
   with abbreviated SHAs rejected by a dedicated error message. It is
   recorded in test names and error strings, not as a Systura decision;
-  no project requirement mandates it (R-01 only says "two Git
-  revisions").
+  no project requirement mandates it (neither clause of R-01 constrains
+  revision syntax).
 - The downstream consumers already work purely in resolved full SHAs,
   so broadening resolution does not change their contracts.
 
@@ -39,8 +39,11 @@ on the git command line.
 - R2. Resolution still returns a full 40-hex commit SHA on success
   (`{:sha s}`), so all downstream behaviour (checkout, diff-tree,
   line ranges) is unchanged.
-- R3. A revision that git cannot resolve returns `{:error msg}`. The
-  message identifies the offending input and must not be misleading;
+- R3. A revision that git cannot resolve, or that resolves to a
+  non-commit object (e.g. a tag pointing at a tree — currently
+  rejected by the `^{commit}` peel), returns `{:error msg}`, per R2's
+  full-commit-SHA output contract. The message identifies the offending
+  input and must not be misleading;
   a dedicated error for one specific rejected class (the current
   "abbreviated SHAs" message) is no longer applicable.
 - R4. All existing guard behaviour is preserved: non-string arguments
@@ -67,6 +70,11 @@ on the git command line.
   as first-class outputs: `resolve-revision` peels to commits only,
   as today. Whether `^{}` peel targets are constrained is a design
   question under R3's "not misleading" rule.
+- Revision strings that git would parse as command-line options (e.g.
+  `--help`, `--upload-pack=...`): treated as unresolvable input, with
+  one error naming the input. Handling must use argument separation
+  (`git ... -- <rev>`), not grammar parsing or hand-rolled validation,
+  so the "no hand-rolled validation" rule below still holds.
 - Remote revision syntax or fetching from remotes: the tool operates
   on local repositories only (unchanged).
 - The mid-call name-movement consistency caveat documented in
@@ -78,7 +86,10 @@ on the git command line.
 - Distinguish objective failure (the user's revision does not exist or
   is ambiguous to git) from contract failure (bad argument types, not
   a repository). Both are reported as `{:error msg}` / one CLI error
-  line with exit 1; the tool never throws and never retries.
+  line with exit 1; handled failures never surface as exceptions, per
+  D-07 (`systura/decisions/structdelta/decisions/D-07-cli-failure-reporting.md`,
+  Revision 2), under which unexpected internal errors may still throw.
+  The tool does not retry.
 - Unresolvable input is an objective failure: report it, do not guess
   or fall back to another interpretation of the string.
 - Partial ambiguity (git warns but resolves): accept what git
@@ -112,6 +123,10 @@ on the git command line.
   reflog-ish `HEAD@{...}` where the repository has a reflog entry),
   resolution returns the same full SHA that `git rev-parse <rev>^{commit}`
   returns in the test fixture repository. Verifies R1, R2.
+- A1a. For each ambiguous revision string (one git itself resolves with
+  a warning or via its own precedence rules), the outcome matches what
+  git does: where git resolves, resolution succeeds; where git fails,
+  one `{:error msg}` naming the input is returned. Verifies R6.
 - A2. Passing any of these forms to `changed-files-between` and
   `diff-revision-range`, and to the CLI arguments, succeeds and
   produces results identical to passing the equivalent full SHA.
