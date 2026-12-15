@@ -8,3 +8,4 @@
 - design re-review (pass 2): added 1 new ambiguity follow-up in design-steps.md (never-throw claim for "git absent" vs. IOException from babashka.process/shell); no scope issues; previous items verified resolved
 - resolved design-step: git-absent IOException falls under R4's permitted unexpected-internal-error exception path (same assumption as existing `run-git`); updated never-throw claim in design.md to be precise about handled vs. unhandled failure modes
 - design re-review (pass 3): no new actionable ambiguity or inconsistency feedback; all prior items resolved or deferred (SCOPE_QUESTION stands)
+- design re-review (pass 4): added 1 new ambiguity follow-up in design-steps.md — README Maturity section staleness not covered by design's README revision plan; prior SCOPE_QUESTION resolved by human decision (README in scope), other items remain resolved
