@@ -32,3 +32,19 @@
       `bb test` all green
 - [x] Step 6: record decisions in `task-decisions.md`; fill
       `implementation.md`; commit
+
+## Review follow-ups (implementation review)
+
+- [ ] Strengthen X1 (`success-revision-range-in-repo`) content
+      assertion: assert something derived from the fixture — e.g. that
+      `(:files form)` includes `src.clj` — so an argument-passing
+      regression in `run` cannot pass vacuously; while doing so, either
+      drop `success-from-subdirectory` or rename it to state it covers
+      cwd-independence through the stub seam (it is near-tautological:
+      both calls inject the identical root)
+- [ ] Resolve the D1/D2 revisit condition: `repo-root` duplicates
+      `run-git`'s spawn options and `structdelta.git/repo-or-error` is a
+      near-sibling of repository discovery; extract one shared private
+      helper into `structdelta.git`, or record an explicit deferral
+      decision in `task-decisions.md` (do not leave the satisfied
+      revisit condition unaddressed)
