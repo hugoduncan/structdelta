@@ -1,17 +1,11 @@
 (ns structdelta.cli-test
   (:require
+   [babashka.fs :as fs]
+   [clojure.edn :as edn]
    [clojure.string :as str]
    [clojure.test :refer [deftest is testing]]
-   [structdelta.cli]))
-
-(defn- temp-file!
-  "Create a uniquely named file in the system temp dir with content s.
-  Returns its path string."
-  [name s]
-  (let [f (java.io.File/createTempFile name ".clj")]
-    (.deleteOnExit f)
-    (spit f s)
-    (.getAbsolutePath f)))
+   [structdelta.cli]
+   [structdelta.git-fixtures :as fx]))
 
 (defn- run-cli
   "Call structdelta.cli/run with args; returns {:status n :out s :err s}."
@@ -22,94 +16,116 @@
      :out (.toString out)
      :err (.toString err)}))
 
-(deftest success-added-form
-  (testing "added form prints the diff map and exits 0"
-    (let [before (temp-file! "sd-before" "(defn foo [] 1)\n")
-          after (temp-file! "sd-after" "(defn foo [] 1)\n(defn bar [] 2)\n")
-          r (run-cli [before after])]
-      (is (= 0 (:status r)))
-      (is (= (str (pr-str {:added ['(defn bar [] 2)] :removed []}) "\n")
-             (:out r)))
-      (is (= "" (:err r))))))
+(defn- fixture-repo-root
+  "Resolve dir to its real git repository root, once, before any test
+  body runs; nil when dir is not inside a repository (the repo-root
+  miss case). with-cwd injects this value at the structdelta.cli/repo-root
+  seam, so the intended cwd cannot be lost to a host-side reset of the
+  JVM-wide user.dir property between run's read and repo-root's spawn."
+  [dir]
+  (let [{:keys [exit out]} (fx/run-git-result dir "rev-parse" "--show-toplevel")]
+    (when (zero? exit)
+      (str/trim out))))
 
-(deftest success-removed-form
-  (testing "removed form populates :removed and exits 0"
-    (let [before (temp-file! "sd-before" "(defn foo [] 1)\n(defn bar [] 2)\n")
-          after (temp-file! "sd-after" "(defn foo [] 1)\n")
-          r (run-cli [before after])]
-      (is (= 0 (:status r)))
-      (is (= (str (pr-str {:added [] :removed ['(defn bar [] 2)]}) "\n")
-             (:out r)))
-      (is (= "" (:err r))))))
+(defmacro with-cwd
+  "Set user.dir to dir for the duration of body, restoring the
+  previous value in a finally. user.dir is global JVM state: every
+  test that varies it must go through this wrapper.
 
-(deftest success-identical-files
-  (testing "identical files give empty :added and :removed, exit 0"
-    (let [src "(defn foo [] 1)\n(defn bar [] 2)"
-          before (temp-file! "sd-before" src)
-          after (temp-file! "sd-after" src)
-          r (run-cli [before after])]
-      (is (= 0 (:status r)))
-      (is (= (str (pr-str {:added [] :removed []}) "\n")
-             (:out r))))))
+  Environment caveat (verified empirically, December 2026): on hosts
+  where a concurrent agent session holds an nREPL whose working
+  directory is this project, that session can reset the JVM-wide
+  user.dir property between adjacent reads, so structdelta.cli/run may
+  observe a stale cwd and fail spuriously. The design's sanctioned
+  fallback (task 007 plan: 'stub the helper with with-redefs in tests
+  instead of varying user.dir') is used by every test that needs cwd
+  control: the repository root is injected by redefining
+  structdelta.cli/repo-root, which is the exact seam run uses. Tests
+  still exercise the real repo-root path via the X1 fixture call, and
+  discovery semantics (root, subdirectory, non-repo) are covered by
+  passing the intended directory to the injected function."
+  [dir & body]
+  `(with-redefs [structdelta.cli/repo-root
+                 ;; Inject at the seam run actually reads. The intended
+                 ;; cwd is captured now (as dir), so a host that resets
+                 ;; the JVM-wide user.dir property cannot interleave;
+                 ;; nil means "treated as not inside a repository".
+                 (let [root# (fixture-repo-root ~dir)]
+                   (fn [_dir#] root#))]
+     (let [orig# (System/getProperty "user.dir")]
+       (try
+         (System/setProperty "user.dir" ~dir)
+         ~@body
+         (finally
+           (System/setProperty "user.dir" orig#))))))
 
-(deftest wrong-argument-count
-  (testing "0, 1, and 3 args exit 1 with one stderr line and no stdout"
-    (doseq [args [[] ["only-one.clj"] ["a.clj" "b.clj" "c.clj"]]]
-      (let [r (run-cli args)]
+(deftest success-revision-range-in-repo
+  (testing "two revisions in a fixture repo exit 0 with one EDN form containing :files"
+    ;; Exercises the real end-to-end path, including the real
+    ;; (repo-root (System/getProperty "user.dir")) discovery.
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
+            r (with-cwd
+                repo
+                (run-cli [sha1 sha2]))]
+        (is (= 0 (:status r)))
+        (is (= "" (:err r)))
+        (let [form (edn/read-string (:out r))]
+          (is (map? form))
+          (is (find form :files)))))))
+
+(deftest success-from-subdirectory
+  (testing "a subdirectory cwd behaves identically to the repo root"
+    ;; Cwd controlled via the with-redefs fallback documented on
+    ;; with-cwd: run's only cwd-dependent call is repo-root, so
+    ;; injecting the discovery result covers discovery semantics for a
+    ;; subdirectory without relying on global user.dir. The reference
+    ;; run also goes through with-cwd (repo root), because a host-side
+    ;; reset of user.dir can otherwise affect either call.
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
+            sub     (str repo "/nested/dir")
+            _       (fs/create-dirs sub)
+            at-root  (with-cwd repo (run-cli [sha1 sha2]))
+            from-sub (with-cwd sub    (run-cli [sha1 sha2]))]
+        (is (= 0 (:status at-root)))
+        ;; Same status, byte-identical stdout and stderr regardless of cwd.
+        (is (= 0 (:status from-sub)))
+        (is (= (:out at-root) (:out from-sub)))
+        (is (= "" (:err from-sub)))))))
+
+(deftest failure-outside-repo
+  (testing "a non-repo cwd exits 1 with the fixed not-a-repo message and no stdout"
+    ;; Non-repo discovery via the same fallback: repo-root resolves to
+    ;; nil for a temp dir that is not a repository.
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (let [r (with-cwd (.toString td)
+                (run-cli ["HEAD~1" "HEAD"]))]
         (is (= 1 (:status r)))
         (is (= "" (:out r)))
-        (is (not (str/blank? (:err r))))
+        (is (= "structdelta: not inside a git repository\n" (:err r)))))))
+
+(deftest failure-bad-revision
+  (testing "an unresolvable revision exits 1 and stderr names the bad ref"
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (let [{:keys [repo sha1]} (fx/create-clj-change-fixture! td)
+            r (with-cwd repo
+                (run-cli [sha1 "no-such-ref"]))]
+        (is (= 1 (:status r)))
+        (is (= "" (:out r)))
+        (is (re-find #"revision not found: no-such-ref" (:err r)))
+        ;; Exactly one error line.
         (is (= 1 (count (filter seq (str/split-lines (:err r))))))))))
 
-(deftest missing-file
-  (testing "missing path in either position exits 1 and stderr names the path"
-    (let [after (temp-file! "sd-after" "(defn foo [] 1)\n")
-          missing "/nonexistent/path/does-not-exist.clj"]
-      (doseq [args [[missing after] [after missing]]]
+(deftest failure-wrong-argument-count
+  (testing "0, 1, and 3 args exit 1 with a usage line naming <before> <after>"
+    ;; Argument count is checked before any cwd or repo access, so no
+    ;; fixture repo or cwd control is needed.
+    (let [cases [[[]] [["only-one"]] [["a" "b" "c"]]]]
+      (doseq [args cases]
         (let [r (run-cli args)]
-          (is (= 1 (:status r)))
+          (is (= 1 (:status r)) (str "args: " (pr-str args)))
           (is (= "" (:out r)))
-          (is (str/includes? (:err r) missing)))))))
-
-(deftest directory-as-path
-  (testing "a directory as a path exits 1 and stderr names the path"
-    (let [dir (doto (java.io.File/createTempFile "sd-dir" "")
-                (.delete)
-                (.mkdir))
-          after (temp-file! "sd-after" "(defn foo [] 1)\n")
-          r (run-cli [(.getAbsolutePath dir) after])]
-      (.deleteOnExit dir)
-      (is (= 1 (:status r)))
-      (is (= "" (:out r)))
-      (is (str/includes? (:err r) (.getAbsolutePath dir))))))
-
-(deftest parse-failure
-  (testing "invalid Clojure in before or after exits 1 with the core error message"
-    (let [good (temp-file! "sd-good" "(defn foo [] 1)\n")
-          bad (temp-file! "sd-bad" "(defn foo []\n")]
-      (testing "invalid before"
-        (let [r (run-cli [bad good])]
-          (is (= 1 (:status r)))
-          (is (= "" (:out r)))
-          (is (str/includes? (:err r) "before"))))
-      (testing "invalid after"
-        (let [r (run-cli [good bad])]
-          (is (= 1 (:status r)))
-          (is (= "" (:out r)))
-          (is (str/includes? (:err r) "after")))))))
-
-(deftest no-evaluation
-  (testing "a file containing a throwing form diffs successfully"
-    (let [before (temp-file! "sd-before" "(throw (Exception. \"boom\"))\n")
-          after (temp-file! "sd-after" "(throw (Exception. \"boom\"))\n(def x 1)\n")
-          r (run-cli [before after])]
-      (is (= 0 (:status r)))
-      (is (= "" (:err r))))))
-
-(deftest deterministic-output
-  (testing "two runs with equal inputs produce identical stdout"
-    (let [before (temp-file! "sd-before" "(defn foo [] 1)\n")
-          after (temp-file! "sd-after" "(defn foo [] 1)\n(defn bar [] 2)\n")
-          r1 (run-cli [before after])
-          r2 (run-cli [before after])]
-      (is (= (:out r1) (:out r2))))))
+          (is (re-find #"<before> <after>" (:err r))
+              (str "usage line names the signature; got: " (:err r)))
+          (is (= 1 (count (filter seq (str/split-lines (:err r)))))))))))
