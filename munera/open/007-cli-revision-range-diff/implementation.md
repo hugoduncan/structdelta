@@ -50,3 +50,7 @@
 ## Implementation review pass 9
 
 - Three facets reviewed (correctness/coverage, simplification, docs consistency); no blocking or material issues found; checked off pass 8 item 1 (trailing-newline assertion already landed in fb3cd43)
+
+## Test review pass 1
+
+- Three facets reviewed (well-formed/coverage, infra-dependency injectability, hygiene/lint); coverage and hygiene clean; added 2 steps to be addressed (host-repo coupling in default-discovery test; unpinned structdelta: prefix on bad-revision stderr)

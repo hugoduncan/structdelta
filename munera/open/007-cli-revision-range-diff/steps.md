@@ -169,3 +169,18 @@
       `mementum/state.md`: task 007 made it a public var and it is the
       CLI's discovery mechanism, but the bootloader still lists only
       `resolve-revision`, `checkout-revision`, `changed-files`
+
+## Review follow-ups (test review)
+
+- [ ] Remove ambient host-repo coupling from
+      `default-discovery-directory-is-user-dir` (`cli_test.clj`): as
+      written it runs real git work against whichever repository the
+      suite happens to be launched from (design's Testing rule: fixture
+      repos only). Make the oracle deterministic and fixture-local — e.g.
+      point `user.dir` at a temp dir (minimal window, per the recorded
+      concurrent-session caveat) or compare invariant properties of both
+      outcomes instead of exact equality on host-repo results
+- [ ] Pin the `structdelta:` stderr prefix in `failure-bad-revision`: the
+      test checks a substring and single-line count but not the R4-mandated
+      fixed prefix on every handled failure; one
+      `(is (str/starts-with? (:err r) "structdelta: "))` assertion closes it
