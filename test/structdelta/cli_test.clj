@@ -29,6 +29,8 @@
             r (run-cli [sha1 sha2] repo)]
         (is (= 0 (:status r)))
         (is (= "" (:err r)))
+        ;; R3: stdout is one EDN form followed by exactly one newline.
+        (is (re-find #"\S\n\z" (:out r)))
         (let [form (edn/read-string (:out r))]
           (is (map? form))
           ;; Content is derived from the fixture, not just shape: an
