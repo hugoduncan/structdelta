@@ -28,22 +28,19 @@
       (str/trim out))))
 
 (defmacro with-cwd
-  "Set user.dir to dir for the duration of body, restoring the
-  previous value in a finally. user.dir is global JVM state: every
-  test that varies it must go through this wrapper.
-
-  Environment caveat (verified empirically, December 2026): on hosts
-  where a concurrent agent session holds an nREPL whose working
-  directory is this project, that session can reset the JVM-wide
-  user.dir property between adjacent reads, so structdelta.cli/run may
-  observe a stale cwd and fail spuriously. The design's sanctioned
-  fallback (task 007 plan: 'stub the helper with with-redefs in tests
-  instead of varying user.dir') is used by every test that needs cwd
-  control: the repository root is injected by redefining
-  structdelta.cli/repo-root, which is the exact seam run uses. Tests
-  still exercise the real repo-root path via the X1 fixture call, and
-  discovery semantics (root, subdirectory, non-repo) are covered by
-  passing the intended directory to the injected function."
+  "Inject a fixed repository root at the structdelta.cli/repo-root
+  seam for the duration of body, restoring the real var afterwards.
+  user.dir is global JVM state: on hosts where a concurrent agent
+  session holds an nREPL whose working directory is this project,
+  that session can reset the JVM-wide user.dir property between
+  adjacent reads, so structdelta.cli/run may observe a stale cwd and
+  fail spuriously; setting user.dir is therefore unreliable here. The
+  design's sanctioned fallback (task 007 plan: 'stub the helper with
+  with-redefs in tests instead of varying user.dir') is used: run's
+  only cwd-dependent call is repo-root, so injecting its result keeps
+  every other path under test. Real repo-root behaviour (repo root,
+  subdirectory, non-repo) is covered separately by the direct
+  #'structdelta.cli/repo-root tests below."
   [dir & body]
   `(with-redefs [structdelta.cli/repo-root
                  ;; Inject at the seam run actually reads. The intended
@@ -52,17 +49,13 @@
                  ;; nil means "treated as not inside a repository".
                  (let [root# (fixture-repo-root ~dir)]
                    (fn [_dir#] root#))]
-     (let [orig# (System/getProperty "user.dir")]
-       (try
-         (System/setProperty "user.dir" ~dir)
-         ~@body
-         (finally
-           (System/setProperty "user.dir" orig#))))))
+     ~@body))
 
 (deftest success-revision-range-in-repo
   (testing "two revisions in a fixture repo exit 0 with one EDN form containing :files"
-    ;; Exercises the real end-to-end path, including the real
-    ;; (repo-root (System/getProperty "user.dir")) discovery.
+    ;; Discovery is stubbed by with-cwd; the real repo-root helper has
+    ;; its own direct tests below. This case covers run's delegation to
+    ;; diff-revision-range and the success output contract.
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
             r (with-cwd
@@ -76,12 +69,11 @@
 
 (deftest success-from-subdirectory
   (testing "a subdirectory cwd behaves identically to the repo root"
-    ;; Cwd controlled via the with-redefs fallback documented on
-    ;; with-cwd: run's only cwd-dependent call is repo-root, so
-    ;; injecting the discovery result covers discovery semantics for a
-    ;; subdirectory without relying on global user.dir. The reference
-    ;; run also goes through with-cwd (repo root), because a host-side
-    ;; reset of user.dir can otherwise affect either call.
+    ;; Through the with-cwd seam, run's output depends only on the
+    ;; injected root; real discovery semantics for a subdirectory are
+    ;; covered by the direct repo-root tests below. Both calls go
+    ;; through with-cwd (repo root) so a host-side reset of user.dir
+    ;; cannot affect either call.
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
             sub     (str repo "/nested/dir")
@@ -129,3 +121,19 @@
           (is (re-find #"<before> <after>" (:err r))
               (str "usage line names the signature; got: " (:err r)))
           (is (= 1 (count (filter seq (str/split-lines (:err r)))))))))))
+
+(deftest repo-root-discovery
+  ;; Direct coverage of the private discovery helper via the #' idiom:
+  ;; repo root, subdirectory below the root, and a non-repo directory.
+  (testing "repo-root resolves the root from inside the repository"
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+            ;; Compare against git's own resolution of the root, so a
+            ;; host path-symlink difference (macOS /var -> /private/var)
+            ;; does not affect the assertion.
+            root (fixture-repo-root repo)
+            sub  (str repo "/nested/dir")]
+        (fs/create-dirs sub)
+        (is (= root (@#'structdelta.cli/repo-root repo)))
+        (is (= root (@#'structdelta.cli/repo-root sub)))
+        (is (nil? (@#'structdelta.cli/repo-root (.toString td))))))))
