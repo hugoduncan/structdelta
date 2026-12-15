@@ -184,3 +184,13 @@
       test checks a substring and single-line count but not the R4-mandated
       fixed prefix on every handled failure; one
       `(is (str/starts-with? (:err r) "structdelta: "))` assertion closes it
+
+## Review follow-ups (test review, pass 2)
+
+- [ ] Pin the `structdelta:` stderr prefix in
+      `failure-wrong-argument-count` (`cli_test.clj`): R4 requires every
+      handled failure to print one `structdelta: <msg>` line, but this test
+      only checks the `<before> <after>` signature, exit 1, empty stdout,
+      and one stderr line. A regression replacing `fail!` with a bare
+      `print-line!` in the arg-count branch would still pass. One
+      `(is (str/starts-with? (:err r) "structdelta: "))` assertion closes it
