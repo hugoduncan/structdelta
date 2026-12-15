@@ -145,10 +145,9 @@
                {:dir dir :out :string :err :string :continue true
                 :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""
                       ;; Forced C locale (D24 analogue for fixtures):
-                      ;; test bodies match git's English stderr wording
-                      ;; ("revision not found", "not a symbolic ref");
-                      ;; a translated host locale would fail them on
-                      ;; wording, not contract.
+                      ;; test bodies may match git's English stderr
+                      ;; wording; a translated host locale would fail
+                      ;; them on wording, not contract.
                       "LC_ALL" "C" "LC_MESSAGES" "C"}}
                "git" args)]
     {:exit exit :out out :err err}))
@@ -483,6 +482,63 @@
    ;; Commit 2: edit both Clojure-family files.
    #(do (write-file! % "app.cljs" "(defn widget [] :old)\n(def extra 'added)\n")
         (write-file! % "shared.cljc" "(def shared 'after)\n"))))
+
+(defn create-revision-refs-fixture!
+  "Create a git repo in dir with two commits on the default branch, so
+  parent specifiers (branch~1 / HEAD~1) exist and HEAD has at least
+  two reflog entries (HEAD@0} and HEAD@1} differ; callers assert
+  this precondition). A lightweight tag v1.0 is placed on commit 1.
+  Returns {:repo :sha1 :sha2}.
+
+  Hermiticity comes from init-repo!."
+  [dir]
+  (create-two-commit-fixture!
+   dir
+   #(write-file! % "a.txt" "one\n")
+   #(write-file! % "b.txt" "two\n")
+   (fn [fixture]
+     (let [{:keys [repo sha1]} fixture]
+       (run-git! repo "tag" "v1.0" sha1)
+       {}))))
+
+(defn create-remote-fixture!
+  "Create a git repo in dir with two commits, then clone it to
+  <dir>/clone and advance the original with a third commit that is
+  fetched in the clone, creating refs/remotes/origin/<default-branch>.
+  The default branch name is discovered from git init's HEAD, so the
+  fixture does not depend on host init defaults. Returns {:repo :sha1
+  :sha2 :sha3 :clone :remote-branch}."
+  [dir]
+  (let [fixture (create-two-commit-fixture!
+                 dir
+                 #(write-file! % "a.txt" "one\n")
+                 #(write-file! % "b.txt" "two\n"))
+        {:keys [repo sha1 sha2]} fixture
+        clone   (str dir "/clone")
+        branch  (-> (run-git! repo "symbolic-ref" "--short" "HEAD")
+                    str/trim)]
+    (run-git! dir "clone" "-q" repo clone)
+    ;; Third commit in the source repo, then fetch it into the clone so
+    ;; origin/<branch> exists as a remote-tracking ref.
+    (write-file! repo "c.txt" "three\n")
+    (run-git! repo "add" ".")
+    (run-git! repo "commit" "-q" "-m" "third commit")
+    (let [sha3 (run-git! repo "rev-parse" "HEAD")]
+      (run-git! clone "fetch" "-q" "origin")
+      ;; Fixture self-check with a clear message, in the file's test-
+      ;; helper idiom (is, not bare assert).
+      (is (= sha3 (run-git! clone "rev-parse" (str "origin/" branch)))
+          "fixture precondition: origin/<branch> must equal sha3")
+      {:repo repo :sha1 sha1 :sha2 sha2 :sha3 sha3
+       :clone clone :remote-branch branch})))
+
+(defn git-supports-sha256?
+  "True when this runtime's git accepts --object-format=sha256. Used to
+  skip sha256 acceptance tests cleanly where support is absent."
+  []
+  (zero? (:exit (run-git-result "." "init" "-q"
+                                "--object-format=sha256"
+                                "--template="))))
 
 (defn create-status-matrix-fixture!
   "Create a git repo in dir whose second commit contains one entry of

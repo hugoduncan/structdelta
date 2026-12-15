@@ -135,7 +135,7 @@
             result         (structdelta.git/checkout-revision
                             repo sha-zero checkout-dir)]
 
-        (fx/assert-error-matching result #"revision not found")
+        (fx/assert-error-matching result #"cannot resolve revision")
         ;; Pins guard ordering: resolution must fail before
         ;; prepare-checkout-dir runs, so no directory is created.
         (is (not (fs/exists? checkout-dir))
@@ -165,8 +165,9 @@
         (fx/assert-error-matching result
                                   #"must not be inside the source repository")))))
 
-(deftest abbreviated-sha-gives-error
-  (testing "abbreviated SHA gives dedicated rejection message"
+(deftest abbreviated-sha-resolves-succeeds
+  (testing "an abbreviated SHA now resolves like the full SHA"
+    ;; The old dedicated rejection is gone: git rev-parse decides.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
             checkout-dir        (str temp-dir "/checkout")
@@ -174,8 +175,8 @@
             result              (structdelta.git/checkout-revision
                                  repo abbreviated checkout-dir)]
 
-        (fx/assert-error-matching result
-                                  #"abbreviated commit SHAs are not accepted")))))
+        (fx/assert-success result)
+        (is (= sha1 (:sha result)))))))
 
 (deftest directory-creation-with-missing-parents-succeeds
   (testing "missing parents are created"
@@ -197,28 +198,39 @@
 
         (fx/assert-error-matching result #"not a git repository")))))
 
-(deftest head-specifier-gives-error
-  (testing "HEAD specifier is rejected"
+(deftest head-specifier-resolves-succeeds
+  (testing "HEAD is an accepted revision specifier"
+    ;; HEAD names the tip commit, so it resolves to the second SHA.
+    ;; Broad-form equivalence against live git lives in the A1 test.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo]}       (fx/create-simple-fixture! temp-dir)
-            checkout-dir         (str temp-dir "/checkout")
-            result               (structdelta.git/checkout-revision
-                                  repo "HEAD" checkout-dir)]
+      (let [{:keys [repo sha2]} (fx/create-simple-fixture! temp-dir)
+            checkout-dir        (str temp-dir "/checkout")
+            result              (structdelta.git/checkout-revision
+                                 repo "HEAD" checkout-dir)]
 
-        (fx/assert-error-matching result #"revision not found")))))
+        (fx/assert-success result)
+        (is (= sha2 (:sha result)))))))
 
-(deftest unresolvable-specifier-gives-error
-  (testing "unresolvable specifier like main~1 gives revision not found"
+(deftest parent-of-head-resolves-succeeds
+  (testing "HEAD~1 is an accepted revision specifier on >=2-commit history"
+    ;; The simple fixture has exactly two commits, so HEAD~1 names the
+    ;; first commit. (main~1 only exists when the branch has >=2
+    ;; commits; that case is covered in the A1 equivalence test.)
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo]}       (fx/create-simple-fixture! temp-dir)
-            checkout-dir         (str temp-dir "/checkout")
-            result               (structdelta.git/checkout-revision
-                                  repo "main~1" checkout-dir)]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
+            checkout-dir        (str temp-dir "/checkout")
+            result              (structdelta.git/checkout-revision
+                                 repo "HEAD~1" checkout-dir)]
 
-        (fx/assert-error-matching result #"revision not found")))))
+        (fx/assert-success result)
+        (is (= sha1 (:sha result)))))))
 
-(deftest tag-and-branch-same-name-resolves-to-tag-succeeds
-  (testing "fully qualified ref resolves to tag, not branch"
+(deftest qualified-tag-ref-resolves-in-name-collision-succeeds
+  (testing "the qualified ref refs/tags/shared-name resolves to the tag, not the branch"
+    ;; Policy: structdelta owns no tie-break rule for a bare ambiguous
+    ;; name; qualifying the input lets git's own precedence resolve it.
+    ;; The collision is still constructed here so the test proves the
+    ;; qualified form picks the tag even when a same-named branch exists.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-simple-fixture! temp-dir)
             checkout-dir              (str temp-dir "/checkout")
@@ -227,7 +239,7 @@
             _                         (fx/run-git! repo "branch"
                                                    "shared-name" sha2)
             result                    (structdelta.git/checkout-revision
-                                       repo "shared-name" checkout-dir)]
+                                       repo "refs/tags/shared-name" checkout-dir)]
 
         (fx/assert-success result)
         (is (= sha1 (:sha result)))))))
@@ -552,15 +564,19 @@
         (is (= (:files by-sha) (:files by-branch))
             "branch inputs resolve to the same result as the SHAs")))))
 
-(deftest changed-files-abbreviated-sha-gives-error
-  (testing "AC2: abbreviated SHA gives the inherited rejection error"
+(deftest changed-files-abbreviated-sha-resolves-succeeds
+  (testing "AC2: abbreviated SHA resolves like the full SHA"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
-            result                    (structdelta.git/changed-files
+            by-sha                    (structdelta.git/changed-files
+                                       repo sha1 sha2)
+            by-abbrev                 (structdelta.git/changed-files
                                        repo (subs sha1 0 7) sha2)]
 
-        (fx/assert-error-matching result
-                                  #"abbreviated commit SHAs are not accepted")))))
+        (fx/assert-success by-sha)
+        (fx/assert-success by-abbrev)
+        (is (= (:files by-sha) (:files by-abbrev))
+            "abbreviated SHA input gives the same result as the full SHA")))))
 
 (deftest changed-files-non-repo-path-gives-error
   (testing "AC3: non-repo directory path returns {:error ...}, not a throw"
@@ -578,11 +594,11 @@
 
         (fx/assert-error-matching
          (structdelta.git/changed-files repo sha1 "no-such-ref")
-         #"revision not found")
+         #"cannot resolve revision")
 
         (fx/assert-error-matching
          (structdelta.git/changed-files repo "no-such-ref" sha1)
-         #"revision not found")))))
+         #"cannot resolve revision")))))
 
 (deftest parse-name-status-preserves-whitespace-padded-filename-succeeds
   (testing "a filename with only whitespace characters is kept"
@@ -639,7 +655,7 @@
 
         ;; The ^commit} peel in resolve-revision rejects a tag on a
         ;; non-commit object; without it, dropping the peel would pass.
-        (fx/assert-error-matching result #"revision not found")))))
+        (fx/assert-error-matching result #"cannot resolve revision")))))
 
 (deftest resolve-revision-non-string-revision-gives-error
   (testing "a non-string revision returns {:error ...}, never throws"
@@ -711,3 +727,155 @@
                    :similarity expected-score}]
                  (:files result))
               (str "expected similarity from oracle, got: " result)))))))
+
+;; ---------------------------------------------------------------------
+;; Task 008 acceptance tests: resolve-revision delegates validity to
+;; `git rev-parse --verify <rev>^{commit} --`. Expected values come from
+;; live git in the same fixture/run, so the tests pin delegation, not a
+;; hand-written grammar.
+;; ---------------------------------------------------------------------
+
+(defn- run-git-init-sha256!
+  "Initialise a sha256 repository in dir. init-repo! hardcodes plain
+  init, so this builds the repo with the same deterministic settings
+  but --object-format=sha256."
+  [dir]
+  (fs/create-dirs dir)
+  (fx/run-git! dir "init" "-q" "--template=" "--object-format=sha256")
+  dir)
+
+(defn- configure-repo!
+  "Apply init-repo!'s deterministic git config to an existing repo."
+  [dir]
+  (fx/run-git! dir "config" "user.email" "test@example.com")
+  (fx/run-git! dir "config" "user.name" "Test User")
+  (fx/run-git! dir "config" "commit.gpgsign" "false"))
+
+(defn- live-commit-sha
+  "Return git's own resolved full commit SHA for revision in repo.
+  Limit: this mirrors the production command shape through independent
+  fixture plumbing, so a break that removes a flag from both sides at
+  once would stay green here; the A3 behavioural tests catch that."
+  [repo revision]
+  (str/trim (:out (fx/run-git-result repo "rev-parse" "--verify"
+                                     (str revision "^{commit}") "--"))))
+
+(deftest resolve-revision-equivalence-accepted-specifiers-succeeds
+  (testing "A1: every representative accepted specifier equals live git rev-parse output"
+    ;; Fixture notes: three commits give branch~1; v1.0 is a lightweight
+    ;; tag on commit 1, so HEAD@{1} (a second reflog entry) differs from
+    ;; HEAD@{0}, asserted below before the comparison.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-revision-refs-fixture! temp-dir)
+            ;; Derive an abbreviated SHA from git itself, so the case
+            ;; is not tied to a hardcoded prefix length.
+            head        (live-commit-sha repo "HEAD")
+            abbrev      (subs head 0 7)
+            branch      (str/trim (fx/run-git! repo "symbolic-ref"
+                                               "--short" "HEAD"))
+            head-at-0   (live-commit-sha repo "HEAD@{0}")
+            head-at-1   (live-commit-sha repo "HEAD@{1}")]
+        (is (not= head-at-0 head-at-1)
+            "fixture precondition: HEAD reflog must have >=2 distinct entries")
+        (doseq [rev [abbrev
+                     "HEAD"
+                     "HEAD~1"
+                     (str branch "~1")
+                     "v1.0^{}"
+                     (str "refs/heads/" branch)
+                     "refs/tags/v1.0"
+                     "HEAD@{0}"
+                     "HEAD@{1}"]]
+          (testing (str "specifier: " rev)
+            (let [result   (structdelta.git/resolve-revision repo rev)
+                  expected (live-commit-sha repo rev)]
+              (fx/assert-success result)
+              (is (= {:sha expected} result)
+                  "structdelta result equals live git rev-parse output"))))))))
+
+(deftest resolve-revision-ambiguous-name-matches-live-git-succeeds
+  (testing "A1a: an explicit tag/branch name collision takes its outcome from live git"
+    ;; Policy: structdelta owns no tie-break rule. The expected result
+    ;; is whatever live git rev-parse does with the same input, taken
+    ;; in this same test run (human ruling). On the success path the
+    ;; result carries only {:sha s}; stderr warnings are not surfaced.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
+            _                   (fx/run-git! repo "tag" "shared-name" sha1)
+            _                   (fx/run-git! repo "branch" "shared-name" sha1)
+            result              (structdelta.git/resolve-revision
+                                 repo "shared-name")
+            live                (live-commit-sha repo "shared-name")]
+        (fx/assert-success result)
+        (is (= #{:sha} (set (keys result)))
+            "success carries only :sha, no warnings or diagnostics surfaced")
+        (is (= {:sha live} result)
+            "bare ambiguous name resolves exactly as live git resolves it")))))
+
+(deftest resolve-revision-uppercase-full-sha-equals-lowercase-succeeds
+  (testing "A1b: an uppercase full SHA equals the lowercase result"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha2]} (fx/create-simple-fixture! temp-dir)
+            upper               (.toUpperCase sha2)]
+        ;; Pin the premise of the test before it proves anything.
+        (is (not= upper sha2) "precondition: the uppercase form differs")
+        (let [result (structdelta.git/resolve-revision repo upper)]
+          (fx/assert-success result)
+          (is (= {:sha sha2} result)))))))
+
+(deftest resolve-revision-remote-tracking-ref-equals-target-succeeds
+  (testing "A1b: a remote-tracking ref resolves to its target commit"
+    ;; git rev-parse --verify rejects bare "<shortname>@N}" in favour
+    ;; of the braced form; HEAD@0} above uses the braced spelling.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [clone sha3 remote-branch]}
+            (fx/create-remote-fixture! temp-dir)
+            ref-name (str "origin/" remote-branch)
+            result   (structdelta.git/resolve-revision clone ref-name)]
+
+        (fx/assert-success result)
+        (is (= {:sha sha3} result)
+            (str "remote-tracking ref resolves like live git for "
+                 ref-name))))))
+
+(deftest resolve-revision-sha256-repository-resolves-succeeds
+  (testing "A1b: a sha256 repository resolves and reports a 64-hex SHA"
+    ;; Skip cleanly when this runtime's git lacks --object-format=sha256.
+    ;; No skip mechanism precedent exists in this project, so the skip
+    ;; is an explicit test whose only assertion states the reason.
+    (if-not (fx/git-supports-sha256?)
+      (is true "skipped: runtime git does not support --object-format=sha256")
+      (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+        (let [repo   (str temp-dir "/sha256-repo")
+              _      (run-git-init-sha256! repo)
+              _      (configure-repo! repo)
+              _      (fx/write-file! repo "a.txt" "one\n")
+              _      (fx/run-git! repo "add" ".")
+              _      (fx/run-git! repo "commit" "-q" "-m" "first commit")
+              sha    (str/trim (:out (fx/run-git-result repo "rev-parse" "HEAD")))
+              ;; Pin the premise inside the let: a sha256 repo yields
+              ;; 64-hex SHAs.
+              _      (is (= 64 (count sha))
+                         "precondition: sha256 repository yields 64-hex SHAs")
+              result (structdelta.git/resolve-revision
+                      repo (subs sha 0 7))]
+          (fx/assert-success result)
+          (is (= {:sha sha} result)
+              "abbreviated SHA resolves in a sha256 repository too"))))))
+
+(deftest resolve-revision-unresolvable-inputs-give-one-line-error-succeeds
+  (testing "A3: unresolvable and option-looking inputs each give one error naming the input"
+    ;; The trailing `--` keeps option-looking strings out of git's
+    ;; argument parsing: they fail as revisions, not as flags. Never a
+    ;; throw; the message is one line and contains the input verbatim.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! temp-dir)]
+        (doseq [input ["no-such-ref" "--help" "--upload-pack=evil"]]
+          (testing (str "input: " input)
+            (let [result (structdelta.git/resolve-revision repo input)
+                  e      (fx/assert-error-present result input)]
+              (when e
+                (is (str/includes? e input)
+                    "the error message names the input verbatim")
+                (is (not (str/includes? e "\n"))
+                    "the error message is one line")))))))))

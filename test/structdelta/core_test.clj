@@ -271,15 +271,17 @@
         (fx/assert-success by-tag)
         (is (= (:files by-sha) (:files by-tag)))))))
 
-(deftest changed-files-between-abbreviated-sha-gives-error
-  (testing "AC2: abbreviated SHA error passes through unchanged"
+(deftest changed-files-between-abbreviated-sha-resolves-succeeds
+  (testing "AC2: abbreviated SHA passes through as a success"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
             abbrev  (subs sha1 0 7)
             result  (structdelta.core/changed-files-between repo abbrev sha2)
-            via-git (structdelta.git/changed-files repo abbrev sha2)]
+            by-sha  (structdelta.core/changed-files-between repo sha1 sha2)]
 
-        (fx/assert-error-equals-git result via-git "abbreviated SHA")))))
+        (fx/assert-success result)
+        (is (= (:files by-sha) (:files result))
+            "abbreviated SHA input gives the same listing as the full SHA")))))
 
 (deftest changed-files-between-non-repo-dir-gives-error
   (testing "AC3: non-repository directory returns {:error ...}, no throw"
@@ -310,29 +312,29 @@
           (fx/assert-error-equals-git result-2 via-git-2 "second endpoint"))))))
 
 (deftest diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails
-  ;; AC6 (R2): unknown revision or abbreviated SHA as either endpoint
-  ;; returns the same {:error ...} as changed-files-between. The
-  ;; function errors before any checkout, so file content is
-  ;; irrelevant: a lightweight fixture suffices.
+  ;; AC6 (R2): an unresolvable revision as either endpoint returns the
+  ;; same {:error ...} as changed-files-between. Abbreviated SHAs are
+  ;; no longer a bad class — they resolve like the full SHA (covered by
+  ;; changed-files-between-abbreviated-sha-resolves-succeeds); here only
+  ;; genuinely unresolvable input exercises the error path. The function
+  ;; errors before any checkout, so file content is irrelevant: a
+  ;; lightweight fixture suffices.
   (testing "AC6: invalid revisions fail before any checkout, like the listing"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
-            abbrev              (subs sha1 0 7)]
 
-        ;; Error wording belongs to structdelta.git, so only assert that
-        ;; an error is present; the equality checks below pin its content.
-        (doseq [[bad label] [["no-such-ref" "unknown revision"]
-                             [abbrev        "abbreviated SHA"]]
-                :let [via-range (structdelta.core/diff-revision-range repo bad sha1)
-                      via-listing (structdelta.core/changed-files-between repo bad sha1)]]
-          (testing label
-            (fx/assert-error-present via-range label)
-            ;; Either endpoint position; error ≡ the listing's error.
-            (is (= via-listing via-range)
-                "range error passes through unchanged from changed-files-between")
-            (is (= via-listing
-                   (structdelta.core/diff-revision-range repo sha1 bad))
-                "same error when the bad revision is the second endpoint")))))))
+            ;; Error wording belongs to structdelta.git, so only assert that
+            ;; an error is present; the equality checks below pin its content.
+            via-range   (structdelta.core/diff-revision-range repo "no-such-ref" sha1)
+            via-listing (structdelta.core/changed-files-between repo "no-such-ref" sha1)]
+
+        (fx/assert-error-present via-range "unknown revision")
+        ;; Either endpoint position; error ≡ the listing's error.
+        (is (= via-listing via-range)
+            "range error passes through unchanged from changed-files-between")
+        (is (= via-listing
+               (structdelta.core/diff-revision-range repo sha1 "no-such-ref"))
+            "same error when the bad revision is the second endpoint")))))
 
 (deftest diff-revision-range-empty-range-gives-no-files-succeeds
   (testing "same revision twice yields {:files []}"

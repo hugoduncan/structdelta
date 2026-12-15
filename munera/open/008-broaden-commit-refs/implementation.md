@@ -41,3 +41,40 @@
   restricted-syntax assertion, so that sweep item will be a no-op
   confirmation. Plan is implementation-ready; further plan reviews have
   diminishing returns.
+## Slice 1 implementation pass (2026-12-15)
+
+- `resolve-revision` rewritten to a single
+  `git rev-parse --verify <revision>^{commit} --`; removed
+  `full-sha-re`, `abbreviated-sha-re`, `resolve-tag-or-branch!`, and the
+  abbreviated-SHA error branch. Error wording fixed as
+  `"cannot resolve revision: <input>"`. REPL sanity check passed on a
+  scratch repo (HEAD, abbreviated SHA, `main~1` resolve; unresolvable and
+  option-looking inputs give one-line errors).
+- Collision-policy decision (plan slice 1 step 3): took the preferred
+  option. The old `tag-and-branch-same-name-resolves-to-tag-succeeds` was
+  replaced by `qualified-tag-ref-resolves-in-name-collision-succeeds`,
+  using the qualified input `refs/tags/shared-name`; git's own precedence
+  resolves it, so structdelta owns no tie-break rule. A separate A1a test
+  pins bare ambiguous names as "whatever live git does".
+- Reflog specifier form: steps/design used `HEAD@0}`/`HEAD@1}`; git 2.56
+  requires the braced form `HEAD@0}`/`HEAD@1}` (unbraced single trailing
+  brace fails as unresolvable). Tests use the braced spelling and pin the
+  ≥2 distinct reflog entries precondition first.
+- Deliberate gaps carried forward: (1) no cheap fixture for a genuinely
+  unresolvable ambiguous input, so R6's one-error-on-ambiguity shape is
+  covered only indirectly via the A3 tests; (2) `parent-of-head-resolves-
+  succeeds` uses `HEAD~1` instead of literal `main~1` to stay
+  branch-name-independent — `<branch>~1` class coverage lives in the A1
+  equivalence test; (3) sha256 "skip" is a reason-stating assertion, not
+  a true skip, since the project has no skip-mechanism precedent. On this
+  machine sha256 IS supported, so that path ran for real.
+- Review passes (code + tests): findings fixed — cljfmt misindent in
+  `live-commit-sha`; misleading fixture docstring/unused annotated tag
+  v2.0 removed from `create-revision-refs-fixture!`; stale narrow-syntax
+  docs updated (`git.clj` ns doc, `checkout-revision`, `changed-files`);
+  `run-git` comment now cites rev-parse/diff-tree; oracle-limit comment
+  added to `live-commit-sha`. Remaining stale docs in core.clj/README are
+  slice 2 scope.
+- Verification: `clj -M:test` and `bb test` both green (116 tests, 483
+  assertions); `clj-kondo --lint src test` clean; `cljfmt check src test`
+  clean.

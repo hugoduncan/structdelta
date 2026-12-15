@@ -66,7 +66,7 @@
         (is (= "" (:out r)))
         ;; R4-mandated fixed prefix on every handled failure.
         (is (str/starts-with? (:err r) "structdelta: "))
-        (is (re-find #"revision not found: no-such-ref" (:err r)))
+        (is (re-find #"cannot resolve revision: no-such-ref" (:err r)))
         ;; Exactly one error line.
         (is (= 1 (count (filter seq (str/split-lines (:err r))))))))))
 

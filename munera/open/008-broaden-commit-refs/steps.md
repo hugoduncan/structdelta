@@ -2,34 +2,34 @@
 
 ## Slice 1: resolve-revision rewrite and acceptance tests
 
-- [ ] Rewrite `resolve-revision` per design Algorithm: single
+- [x] Rewrite `resolve-revision` per design Algorithm: single
       `git rev-parse --verify <rev>^{commit} --`; keep guards and
       `run-git` unchanged; success `{:sha s}`, failure one-line
       `{:error msg}` naming the input
-- [ ] Delete `full-sha-re`, `abbreviated-sha-re`,
+- [x] Delete `full-sha-re`, `abbreviated-sha-re`,
       `resolve-tag-or-branch!`, abbreviated-SHA error branch
-- [ ] Update `resolve-revision` doc string (broadened acceptance)
-- [ ] REPL sanity check: scratch repo resolves `HEAD`, abbreviated SHA,
+- [x] Update `resolve-revision` doc string (broadened acceptance)
+- [x] REPL sanity check: scratch repo resolves `HEAD`, abbreviated SHA,
       `main~1`; unresolvable input gives one-line error
-- [ ] Extend fixtures: ≥2 reflog entries for HEAD; tag/ref collision;
+- [x] Extend fixtures: ≥2 reflog entries for HEAD; tag/ref collision;
       configured remote with remote-tracking ref
-- [ ] A1 equivalence tests (live git in same run): abbreviated SHA,
+- [x] A1 equivalence tests (live git in same run): abbreviated SHA,
       `HEAD`, `HEAD~1`, `main~1`, `v1.0^{}`, qualified refs
       (`refs/heads/main`, `refs/tags/v1.0`), `HEAD@0}`/`HEAD@1}`
-- [ ] Decide tag/branch collision policy for
+- [x] Decide tag/branch collision policy for
       `tag-and-branch-same-name-resolves-to-tag-succeeds`: qualify to
       `refs/tags/shared-name` (preferred) or invert expectation; record
       choice in implementation.md
-- [ ] A1a ambiguity test: explicit collision fixture; outcome from
+- [x] A1a ambiguity test: explicit collision fixture; outcome from
       live git; success carries only `{:sha s}`, no warnings surfaced
-- [ ] A1b ruled classes: uppercase full SHA equals lowercase; sha256
+- [x] A1b ruled classes: uppercase full SHA equals lowercase; sha256
       fixture with skip-with-reason when unsupported; remote-tracking
       ref equals its target
-- [ ] A3 tests: `no-such-ref`, `--help`, `--upload-pack=...` each give
+- [x] A3 tests: `no-such-ref`, `--help`, `--upload-pack=...` each give
       one `{:error msg}` naming the input; no throw
-- [ ] A4 guard regressions kept: non-string revision, non-string
+- [x] A4 guard regressions kept: non-string revision, non-string
       repo-path, non-repo path errors unchanged
-- [ ] Replace/invert old-restriction tests per the full inventory in
+- [x] Replace/invert old-restriction tests per the full inventory in
       plan.md slice 1 step 3: `git_test.clj` (`abbreviated-sha-gives-error`,
       `changed-files-abbreviated-sha-gives-error`,
       `head-specifier-gives-error`, `unresolvable-specifier-gives-error`,
@@ -40,10 +40,10 @@
       `diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails`
       — abbreviated-SHA case becomes a success expectation, unresolvable
       case kept for the error path)
-- [ ] Grep sweep during replacement: search `abbrev` in addition to
+- [x] Grep sweep during replacement: search `abbrev` in addition to
       "revision not found" / "not accepted", so abbreviated-SHA
       assertions without the old error phrases are caught
-- [ ] `clj -M:test` green
+- [x] `clj -M:test` green
 
 ## Slice 2: CLI end-to-end and documentation sweep
 

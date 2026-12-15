@@ -1,13 +1,11 @@
 (ns structdelta.git
   "Read-only queries against a local git repository: shallow checkout of a
-  single revision, revision resolution (full SHA, tag, or branch name), and
-  listing files changed between two revisions."
+  single revision, revision resolution (any git revision naming one commit),
+  and listing files changed between two revisions."
   (:require [babashka.fs :as fs]
             [babashka.process :as process]
             [clojure.string :as str]))
 
-(def ^:private full-sha-re #"^[0-9a-f]{40}$")
-(def ^:private abbreviated-sha-re #"^[0-9a-f]{7,39}$")
 ;; Rename scores are 0-100 (git emits at most three digits). Bounding
 ;; the pattern keeps `parse-long` from ever throwing on overflow.
 (def ^:private score-re #"[0-9]{1,3}$")
@@ -29,7 +27,7 @@
                  ;; before spawn, so an inherited GIT_DIR reaches git;
                  ;; empirically git's discovery still honours --dir in
                  ;; practice on every case tried (rev-parse,
-                 ;; show-ref). A hostile inherited value is out of
+                 ;; diff-tree). A hostile inherited value is out of
                  ;; scope; queries run in the target repo's own
                  ;; environment.
                  {:dir dir :out :string :err :string :continue true
@@ -42,23 +40,6 @@
   [r]
   (zero? (:exit r)))
 
-(defn- resolve-tag-or-branch!
-  "Look up revision as a tag or branch in repo-path.
-  Returns the qualified ref string if found, or nil."
-  [repo-path revision]
-  (let [tag-ref    (str "refs/tags/" revision)
-        branch-ref (str "refs/heads/" revision)]
-    (cond
-      (git-ok? (run-git repo-path "show-ref" "--verify" "--quiet"
-                        tag-ref))
-      tag-ref
-
-      (git-ok? (run-git repo-path "show-ref" "--verify" "--quiet"
-                        branch-ref))
-      branch-ref
-
-      :else nil)))
-
 (defn- repo-path-error
   "Return the standard {:error msg} for a non-string repo-path, or
   nil when repo-path is a string. Single source for this boundary
@@ -68,44 +49,35 @@
     {:error (str "repo-path must be a string, got: " (pr-str repo-path))}))
 
 (defn resolve-revision
-  "Resolve revision to a full commit SHA in repo-path.
-  Returns {:sha s} or {:error msg}. A revision must be a string: a
-  full 40-character hex SHA, a tag name, or a branch name. Non-string
-  values, abbreviated SHAs, and expressions like HEAD or main~1 are
-  rejected with an error; never throws. repo-path must also be a
-  string; a non-string repo-path is rejected with an error."
+  "Resolve revision to a commit SHA in repo-path. Returns {:sha s} on
+  success or {:error msg} on failure; never throws.
+
+  Any git revision that names one commit is accepted: a full or
+  abbreviated SHA, a branch, tag, or qualified ref name, and any
+  revision expression that resolves to a commit (for example HEAD or
+  main~1). The ^{commit} suffix requires the resolved object to be a
+  commit, so revisions naming other objects (a tree, for example) are
+  rejected. repo-path must be a string and name a git repository."
   [repo-path revision]
-  ;; The guards keep non-string inputs from reaching `re-find` or
-  ;; `fs/directory?`, which would throw.
+  ;; The guards keep non-string inputs away from `run-git`, which
+  ;; would throw on some of them.
   (if-let [path-error (repo-path-error repo-path)]
     path-error
-    (cond
-      (not (string? revision))
+    (if-not (string? revision)
       {:error (str "revision must be a string, got: " (pr-str revision))}
-
-      ;; Full 40-hex SHA: verify it exists
-      (re-find full-sha-re revision)
-      (let [r (run-git repo-path "cat-file" "-e"
-                       (str revision "^{commit}"))]
+      ;; git decides what resolves. The trailing `--` puts every later
+      ;; token outside option parsing, so option-looking inputs fail as
+      ;; unresolvable revisions instead of being parsed as git flags.
+      ;; On success git prints only the SHA on stdout; stderr is
+      ;; ignored, which accepts partial ambiguity silently. Git's own
+      ;; diagnostics are not passed through: they can be multi-line and
+      ;; locale-dependent, but this contract needs one stable line that
+      ;; names the input verbatim.
+      (let [r (run-git repo-path "rev-parse" "--verify"
+                       (str revision "^{commit}") "--")]
         (if (git-ok? r)
-          {:sha revision}
-          {:error (str "revision not found: " revision)}))
-
-      ;; Named ref: try tag first, then branch
-      :else
-      (let [qualified-ref (resolve-tag-or-branch! repo-path revision)]
-        (if qualified-ref
-          (let [r (run-git repo-path "rev-parse"
-                           (str qualified-ref "^{commit}"))]
-            (if (git-ok? r)
-              {:sha (:out r)}
-              {:error (str "revision not found: " revision)}))
-          ;; Ref lookup failed - distinguish abbreviated SHA from unknown
-          (if (re-find abbreviated-sha-re revision)
-            {:error (str "abbreviated commit SHAs are not accepted;"
-                         " provide the full 40-character SHA, got: "
-                         revision)}
-            {:error (str "revision not found: " revision)}))))))
+          {:sha (:out r)}
+          {:error (str "cannot resolve revision: " revision)})))))
 
 (defn repo-root
   "Return the git repository root for dir as a string, or nil when dir
@@ -184,8 +156,8 @@
   Never throws for expected errors.
 
   repo-path    - path to a local git repository directory
-  revision     - commit SHA (full 40 hex characters), tag name, or
-                 branch name
+  revision     - any git revision naming one commit; see
+                 resolve-revision for the accepted forms
   checkout-dir - destination directory; created if absent (with
                  parents); must not be inside repo-path; must not
                  already exist and be non-empty"
@@ -289,11 +261,11 @@
     {:status :renamed  :from s :to s :similarity n}
 
   Returns {:error msg} for expected failures (not a git repository,
-  unknown or abbreviated revision, unexpected git failure). Never
-  throws.
+  unresolvable revision, unexpected git failure). Never throws.
 
   repo-path   - path to a local git repository directory
-  revision-a  - base revision: full SHA, tag name, or branch name
+  revision-a  - base revision: any git revision naming one commit; see
+                resolve-revision for the accepted forms
   revision-b  - target revision, same syntax as revision-a
 
   Status letters outside the closed vocabulary in `status-kinds` (e.g.
