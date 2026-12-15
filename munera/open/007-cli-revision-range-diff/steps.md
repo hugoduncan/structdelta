@@ -113,3 +113,15 @@
       pins the default-arity behaviour (R2 wiring via real `user.dir`);
       delete or repurpose the near-tautological
       `success-uses-only-the-injected-repo-root`
+
+## Review follow-ups (implementation review, pass 5)
+
+- [x] Add the missing trailing newline at end of `src/structdelta/cli.clj`
+      (dropped by commit aaaef7a; every other source file ends with a
+      newline and `bb fmt check` does not catch this). Fixed directly in
+      review pass 5.
+- [ ] Simplify the duplicated writer-pair setup in
+      `default-discovery-directory-is-user-dir` (`cli_test.clj`): extract a
+      local capture helper (e.g. a `(fn [] [(StringWriter.) (StringWriter.)])`
+      pair factory reusing the `run-cli` pattern) so each of the two arity
+      call sites is one line, keeping the explicit-user.dir oracle intact
