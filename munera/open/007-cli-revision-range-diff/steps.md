@@ -1,0 +1,34 @@
+# Steps: 007 CLI revision-range diff
+
+## Slice 1: CLI rewrite
+
+- [ ] Step 1: private `(repo-root dir)` in `structdelta.cli` —
+      `git rev-parse --show-toplevel` via `babashka.process/shell`,
+      spawn options duplicated from `run-git` (`:continue true`,
+      `GIT_CONFIG_*` neutralisation, explicit `:dir dir`); return path
+      string or nil; never throws on non-zero exit (R2, R4)
+- [ ] Step 2: rewrite `run` — delete `read-source`/`compare-top-level-forms`;
+      arg-count check with new usage line (R1, X5); discover via
+      `(repo-root user.dir)`, fixed "not inside a git repository" on nil
+      (R2, X3); delegate to `diff-revision-range`, verbatim error
+      passthrough via `fail!` (X4), `pr-str` result + exit 0 on success
+      (R3); stdout untouched until success
+
+## Slice 2: CLI tests
+
+- [ ] Step 3: rewrite `cli_test.clj` on fixture repos — X1 (success,
+      one EDN form with `:files`), X2 (subdir cwd, identical behaviour),
+      X3 (non-repo cwd, stderr message, empty stdout), X4 (bad ref,
+      `"revision not found: no-such-ref"` substring), X5 (0/1/3 args,
+      usage line); `clj -M:test` green
+
+## Slice 3: docs, quality gates, artifacts
+
+- [ ] Step 4: revise README.md Usage and Maturity sections to
+      revision-range diffing; drop "future work" claim; no document
+      describes single-file usage as current (bb.edn left stale per
+      scope decision)
+- [ ] Step 5: quality gates — `bb fmt check`, `bb lint`, `clj -M:test`,
+      `bb test` all green
+- [ ] Step 6: record decisions in `task-decisions.md`; fill
+      `implementation.md`; commit
