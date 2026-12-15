@@ -34,7 +34,8 @@ The three-part shape of the current CLI is preserved exactly:
    - On `{:error msg}`: print `structdelta: <msg>` to err, return 1.
      Bad-ref messages come straight from task 006's revision
      resolution, so X4 (stderr names the bad ref) is satisfied with no
-     new code or new message text.
+     new code; the only message text used is whatever `resolve-revision`
+     already returns verbatim.
    - On success: `(print-line! out (pr-str result))`, return 0 (R3).
      The empty-range case `{:files []}` prints as ordinary EDN; no
      special handling.
@@ -108,8 +109,13 @@ New test cases mirror the acceptance examples through `(run ...)`:
 - X3: run outside any repo (e.g. from a fresh temp dir) — status 1,
   one stderr line containing "not inside a git repository" (or final
   wording), stdout empty.
-- X4: `structdelta main no-such-ref` — status 1, stderr contains the
-  underlying resolver message naming `no-such-ref`, stdout empty.
+- X4: `structdelta main no-such-ref` — status 1, stderr matches
+  `"revision not found: no-such-ref"` (the exact substring emitted by
+  `structdelta.git/resolve-revision` for an unrecognised named ref),
+  stdout empty. Use `(re-find #"revision not found: no-such-ref"
+  err-output)` to pin the precise message. The claim "no new message
+  text" is correct for the named-ref-not-found path; the abbreviated-SHA
+  path emits a different message and is not exercised by this test case.
 - X5: 0/1/3 args — status 1, stderr usage line names `<before> <after>`
   signature, stdout empty (existing test shape, updated message).
 
