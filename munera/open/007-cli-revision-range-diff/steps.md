@@ -125,3 +125,15 @@
       local capture helper (e.g. a `(fn [] [(StringWriter.) (StringWriter.)])`
       pair factory reusing the `run-cli` pattern) so each of the two arity
       call sites is one line, keeping the explicit-user.dir oracle intact
+
+## Review follow-ups (implementation review, pass 6)
+
+- [ ] Fix the mechanism claim in Systura D-07 (Revision 2):
+      `systura/decisions/structdelta/decisions/D-07-cli-failure-reporting.md`
+      says handled failures (wrong argument count, not inside a git
+      repository, unresolvable revisions) are "detected explicitly before
+      delegating to the library". Only arg-count and repo discovery are
+      pre-delegation checks; revision-resolution failures come back as an
+      `{:error msg}` value from `diff-revision-range` and are reported via
+      that value. Reword so each failure class matches its actual
+      mechanism (the "never surface as exceptions" outcome still holds)
