@@ -67,3 +67,14 @@ Decisions made during this task, suitable for later Systura modelling.
   of recording a deferral. Public (not private) so tests can stub it
   at the same seam via with-redefs, keeping the D3 test-seam
   decision intact.
+
+## D8. Systura D-07/D-08 amended directly at close (this pass)
+
+- decision: the stale present-tense CLI claims in the Systura model are
+  fixed by amending D-07-cli-failure-reporting and D-08-babashka-fs to
+  Revision 2 in place, rather than deferring to a later
+  extract-task-decisions run.
+- rationale: both defects are one-to-two-sentence factual corrections
+  against code delivered by this task; deferral would knowingly leave
+  the model stale at close with no new evidence to gain. Evidence
+  sections cite this task's requirements as the revision trigger.

@@ -1,6 +1,6 @@
 # D-08 babashka.fs for path and filesystem operations
 
-Revision: 1
+Revision: 2
 
 **Subject:** Library for path manipulation and filesystem operations in structdelta.
 
@@ -12,11 +12,11 @@ Revision: 1
 
 **Rationale:** structdelta runs under both Clojure and Babashka from one codebase (D-01), so a runtime-portable library is required; babashka.fs is portable and idiomatic in both. It also aligns with the existing dependency choice of babashka.process for subprocesses (D-04, src/structdelta/git.clj). String concatenation of paths is error-prone across platforms; java.io.File and java.nio.file APIs are verbose relative to babashka.fs equivalents.
 
-**Consequences:** Expected: shorter, cross-platform path code with one filesystem idiom across modules. Limits: new dependency (`babashka/fs`) must be added to deps.edn (available built-in in Babashka); existing `java.io.File` uses in cli.clj and git.clj should migrate opportunistically, not as a dedicated refactor.
+**Consequences:** Expected: shorter, cross-platform path code with one filesystem idiom across modules. Limits: new dependency (`babashka/fs`) must be added to deps.edn (available built-in in Babashka). Observed: the migration completed in task 004; cli.clj's remaining `java.io.File` use went away when task 007 removed single-file mode, so babashka.fs is now the only path/filesystem idiom in the codebase.
 
 ## Evidence
 
-- src/structdelta/git.clj and src/structdelta/cli.clj currently use `java.io.File` for `.isFile`, `.isDirectory`, and canonicalisation (candidate migration sites).
+- src/structdelta/git.clj and cli.clj previously used `java.io.File` for `.isFile`, `.isDirectory`, and canonicalisation (migration sites); both files were migrated to babashka.fs in task 004 (munera/closed/004-migrate-file-usage-to-babashka-fs).
 - deps.edn already depends on babashka/process; Babashka provides babashka.fs built-in.
 
 ## Relationships

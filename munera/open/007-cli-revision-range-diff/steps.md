@@ -51,14 +51,14 @@
 
 ## Review follow-ups (implementation review, pass 2)
 
-- [ ] Amend stale present-tense CLI claims in the Systura decision
+- [x] Amend stale present-tense CLI claims in the Systura decision
       model: `systura/decisions/structdelta/decisions/D-07-cli-failure-reporting.md`
       still describes a deterministic non-regular-file pre-check that no
       longer exists (single-file mode removed), and `D-08-babashka-fs.md`
       claims `cli.clj` uses `java.io.File`, which it no longer does. Fix
       via the extract-task-decisions workflow at close, or record an
       explicit deferral in `task-decisions.md` so it is not lost
-- [ ] `cli_test.clj` seam hygiene: consolidate the user.dir-justification
+- [x] `cli_test.clj` seam hygiene: consolidate the user.dir-justification
       comment (currently triplicated across `fixture-repo-root`'s
       docstring, `with-cwd`'s docstring, and an inline redef comment) into
       one paragraph; rename `with-cwd` to reflect that it injects a repo
