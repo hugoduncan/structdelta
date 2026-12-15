@@ -187,7 +187,7 @@
 
 ## Review follow-ups (test-shaper review)
 
-- [ ] Separate the mixed concerns in `success-revision-range-in-repo`
+- [x] Separate the mixed concerns in `success-revision-range-in-repo`
       (`cli_test.clj`) into two named `testing` blocks so a failure is
       locally attributable: one block for run's exit-status/stderr/
       stdout-framing contract, and a second (e.g. "delegates fixture

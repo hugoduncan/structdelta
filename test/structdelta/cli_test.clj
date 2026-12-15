@@ -19,22 +19,19 @@
      :err (.toString err)}))
 
 (deftest success-revision-range-in-repo
-  (testing "two revisions in a fixture repo exit 0 with one EDN form containing :files"
-    ;; The repository root is passed directly as the discovery
-    ;; directory; structdelta.git/repo-root has its own direct tests
-    ;; below. This case covers run's delegation to diff-revision-range
-    ;; and the success output contract.
-    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
-      (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
-            r (run-cli [sha1 sha2] repo)]
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
+          r (run-cli [sha1 sha2] repo)]
+      (testing "exit-status, stderr, and stdout-framing contract"
         (is (= 0 (:status r)))
         (is (= "" (:err r)))
         ;; R3: stdout is one EDN form followed by exactly one newline.
         (is (re-find #"\S\n\z" (:out r)))
+        (is (map? (edn/read-string (:out r)))))
+      (testing "delegates fixture revisions through to diff-revision-range"
+        ;; Anti-vacuous guard: content is derived from the fixture, so
+        ;; an argument-passing regression in run cannot pass vacuously.
         (let [form (edn/read-string (:out r))]
-          (is (map? form))
-          ;; Content is derived from the fixture, not just shape: an
-          ;; argument-passing regression in run cannot pass vacuously.
           (is (= 2 (count (:files form))))
           (let [by-path (fx/entries-by-path form)]
             ;; The literal map pins the entry's keys exactly: no
