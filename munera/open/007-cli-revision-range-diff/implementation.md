@@ -98,3 +98,7 @@
 ## Docs review pass 1
 
 - User-facing docs facet reviewed (README, docs/requirements.md, bb.edn, mementum/state.md, Systura D-07/D-08) against cli.clj/git.clj/core.clj; all claims verified accurate; no stale single-file references remain. No material issues; 3 minor findings not actioned (abbreviated-SHA and HEAD~1 restriction undocumented in README Usage; state.md carries a stale pass-count line that violates the state.md convention; no CHANGELOG for the breaking CLI change — advisory, defensible while unreleased). No new follow-up steps added.
+
+## Code-shaper review pass 1
+
+- Three facets reviewed (simplicity, consistency, robustness); no new actionable issues. Robustness re-raised the git-absent IOException path; refuted as duplicate of the recorded design decision that it falls under R4's permitted unexpected-internal-error exception path.
