@@ -6,3 +6,4 @@
 - resolved design-step: pinned X4 stderr to exact substring `"revision not found: no-such-ref"` from `resolve-revision`'s named-ref path; clarified abbreviated-SHA path is distinct and not exercised by X4 test
 - SCOPE_QUESTION deferred to user: README/bb.edn may document old CLI signature; scope of change says "one file changes"; whether doc updates belong in this task is a human decision
 - design re-review (pass 2): added 1 new ambiguity follow-up in design-steps.md (never-throw claim for "git absent" vs. IOException from babashka.process/shell); no scope issues; previous items verified resolved
+- resolved design-step: git-absent IOException falls under R4's permitted unexpected-internal-error exception path (same assumption as existing `run-git`); updated never-throw claim in design.md to be precise about handled vs. unhandled failure modes

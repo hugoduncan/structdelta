@@ -67,11 +67,15 @@ non-directory paths (irrelevant for discovery), and exposing it as a
 public API would grow `structdelta.git`'s surface for a single CLI
 consumer. If a second consumer appears, revisit extraction.
 
-The never-throw guarantee required by R4 is satisfied structurally:
-`:continue true` prevents `babashka.process/shell` from throwing on
-non-zero exit; the helper treats any non-zero exit as "no repo" and
-returns nil; `run` maps that to the fixed error message. No exception
-can escape for bad input (cwd outside a repo, git absent).
+The never-throw guarantee required by R4 is satisfied structurally for
+handled failure modes: `:continue true` prevents
+`babashka.process/shell` from throwing on non-zero exit; the helper
+treats any non-zero exit as "no repo" and returns nil; `run` maps that
+to the fixed error message. If the `git` binary is absent, `shell`
+throws an IOException (it does not return a result map). This falls
+under R4's permitted unexpected-internal-error exception path — the
+same assumption `structdelta.git/run-git` already makes — so no
+explicit spawn-failure handling is added.
 
 ## Failure model
 
