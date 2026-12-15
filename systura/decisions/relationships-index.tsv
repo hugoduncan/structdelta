@@ -11,3 +11,5 @@ D-05	addresses	R-06
 D-06	addresses	R-03
 D-06	affects	Q-01
 D-06	affects	Q-02
+D-08	depends-on	D-01
+D-08	related-to	D-04

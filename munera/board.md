@@ -2,11 +2,11 @@
 
 ## Open
 
-- [ ] 007 - CLI revision-range diff (`open/007-cli-revision-range-diff`)
 - [ ] 008 - Broaden accepted commit refs to git rev-parse syntax (`open/008-broaden-commit-refs`)
 
 ## Closed
 
+- [x] 007 - CLI revision-range diff (`closed/007-cli-revision-range-diff`)
 - [x] 006 - Structured diff for a revision range (`closed/006-structured-diff-for-changed-range`)
 - [x] 005 - List files changed between two revisions (`closed/005-list-files-changed-between-revisions`)
 - [x] 004 - Migrate file and path usage to babashka.fs (`closed/004-migrate-file-usage-to-babashka-fs`)

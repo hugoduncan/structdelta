@@ -21,5 +21,5 @@ Revision: 2
 
 ## Relationships
 
-- Constrained by: [D-01 — Clojure implementation](D-01-clojure-implementation.md)
+- Depends on: [D-01@1 — Clojure implementation](D-01-clojure-implementation.md)
 - Related to: [D-04 — Git revision source](D-04-git-revision-source.md)

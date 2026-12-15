@@ -12,10 +12,10 @@ Revision: 2
 
 **Rationale:** Failures at the command line are expected user errors with low consequence, so the simplest handling is justified; stack traces add noise without value. Exit-status granularity of zero/non-zero is fixed by the task requirements scope, and fine-grained codes were explicitly deferred. Task 007 replaced single-file mode with revision-range diffing: the former deterministic non-regular-file pre-check (`.isFile`) was removed with that mode; handled failures are now argument-count and repository/revision-resolution checks.
 
-**Consequences:** Expected: a simple, runtime-independent contract; standard output carries the diff if and only if exit status is 0, keeping output composable. Limits: no machine-readable error diagnostics yet; when versioned EDN diagnostics become required, this contract may need revision. Observed: failure paths (argument count, non-repo cwd, bad ref) verified to produce one stderr line, empty stdout, and exit 1 (munera/open/007-cli-revision-range-diff).
+**Consequences:** Expected: a simple, runtime-independent contract; standard output carries the diff if and only if exit status is 0, keeping output composable. Limits: no machine-readable error diagnostics yet; when versioned EDN diagnostics become required, this contract may need revision. Observed: failure paths (argument count, non-repo cwd, bad ref) verified to produce one stderr line, empty stdout, and exit 1 (munera/closed/007-cli-revision-range-diff).
 
 ## Evidence
 
 - munera/closed/002-cli-end-to-end-diff/design.md, decisions D2 (exit status 0/1 only) and D5 (one stderr line prefixed `structdelta:`); task-decisions.md design decisions.
 - Commit 62dff00 (requirements, design, and decisions recorded); commit 1f81c3e (`run`/`fail!` implementation with `.isFile` pre-check and `structdelta:` prefix in src/structdelta/cli.clj).
-- munera/open/007-cli-revision-range-diff/requirements.md (R4) and implementation.md slice 1: single-file mode and its `.isFile` pre-check removed; revision-range CLI keeps the one-line stderr / empty stdout contract.
+- munera/closed/007-cli-revision-range-diff/requirements.md (R4) and implementation.md slice 1: single-file mode and its `.isFile` pre-check removed; revision-range CLI keeps the one-line stderr / empty stdout contract.
