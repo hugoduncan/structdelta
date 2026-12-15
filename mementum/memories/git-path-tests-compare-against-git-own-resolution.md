@@ -1,0 +1,3 @@
+💡 Path-equality tests against git output must use git's own resolution as oracle
+
+On macOS, temp paths go through a `/var` → `/private/var` symlink, so a test comparing `repo-root` discovery output against the fixture path string fails spuriously (007 `repo-root-discovery`). Fix: compare against git's own answer (`git rev-parse --show-toplevel` run in the same fixture) rather than the hand-built expected string — this is platform-independent and also removes host-repo coupling. Same principle as the general "pin against an independent oracle" lesson, applied specifically to path comparisons involving temp fixtures.
