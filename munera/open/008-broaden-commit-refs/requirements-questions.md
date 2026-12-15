@@ -29,3 +29,6 @@ human answers or checks these.
 
 - [x] REQUIREMENTS_QUESTION: Remote-tracking refs such as origin/main resolve locally with plain git rev-parse (no network access), but the exclusions bar "remote revision syntax" while R1 accepts whatever git resolves. Are remote-tracking refs accepted via delegation (and should the exclusion be narrowed to fetching/remote names only), or explicitly excluded as unresolvable input?
   Answer: Remote-tracking refs such as origin/main are accepted via delegation, consistent with the general ruling that all resolving behaviour matches what git itself does. The exclusion is narrowed to fetching from remotes and other operations that require network access; locally resolvable remote-tracking ref syntax stays in scope because git resolves it without touching the network.
+
+- [ ] REQUIREMENTS_QUESTION: A1a's ambiguous-ref cases delegate outcome to git (R6), but warn-and-resolve vs hard-error precedence for name collisions has varied across git versions, and the test environment cannot pin the ambient git version. Is asserting "matches live git in the same test run" (the delegation pattern already used for reflog date forms under A1) sufficient for A1a, or must ambiguity acceptance be pinned to a specific expected outcome with skip-with-reason logic like the sha256 case in A1b?
+  Answer:
