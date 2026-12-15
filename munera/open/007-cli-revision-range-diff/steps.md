@@ -185,6 +185,22 @@
       fixed prefix on every handled failure; one
       `(is (str/starts-with? (:err r) "structdelta: "))` assertion closes it
 
+## Review follow-ups (test-shaper review, pass 2)
+
+- [ ] Remove diff-content duplication from the second `testing` block in
+      `success-revision-range-in-repo` (`cli_test.clj`): the literal
+      `{:status :modified :path "src.clj" :diff {...}}` map is already
+      pinned verbatim by `core_test`. At the CLI boundary, keep only
+      file-count and key-set checks (or equality against a direct
+      `diff-revision-range` call) so diff-content drift does not break
+      two tests for one behavior. The anti-vacuous guard comment should
+      be updated to reflect the lighter assertion
+- [ ] Split the three boundary cases in `repo-root-discovery`
+      (`cli_test.clj`) into three named `testing` blocks: root from the
+      repo directory, root from a nested subdirectory, and nil for a
+      non-repo directory. The current single `testing` string ("from
+      inside the repository") does not describe the nil case
+
 ## Review follow-ups (test-shaper review)
 
 - [x] Separate the mixed concerns in `success-revision-range-in-repo`

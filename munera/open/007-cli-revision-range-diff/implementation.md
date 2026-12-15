@@ -80,3 +80,7 @@
 ## Test-shaper review follow-up
 
 - Split `success-revision-range-in-repo` into two `testing` blocks: "exit-status, stderr, and stdout-framing contract" and "delegates fixture revisions through to diff-revision-range". Anti-vacuous guard comment kept in the content block. Gates green: clj -M:test (110 tests), bb fmt check, bb lint.
+
+## Test-shaper review pass 2
+
+- Four facets reviewed (simple, consistent, robust, economical); added 2 steps to be addressed
