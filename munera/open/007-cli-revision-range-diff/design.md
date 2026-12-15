@@ -170,6 +170,14 @@ all repo-dependent cases use fixture repos only.
    invocation (`bb`/`clojure -M`) or lower-level unit test of
    `(repo-root)`. To be settled during implementation; the acceptance
    examples do not dictate the mechanism.
+
+   Design hint (recommendation, not a requirement): have the discovery
+   helper take cwd as an explicit argument rather than reading it
+   implicitly at git-spawn time, and let tests vary it directly — via
+   injection for happy paths or `with-redefs` to simulate a non-repo.
+   This would give X1–X5 a clean test seam without process-level
+   invocation. The planner may adopt this or choose another approach
+   to the same ambiguity.
 2. Discovery helper placement: private to `structdelta.cli` (chosen)
    vs. a public function in `structdelta.git`. Chosen as CLI-private to
    keep the change minimal; reversible later.
