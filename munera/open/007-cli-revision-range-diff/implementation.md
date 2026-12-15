@@ -5,3 +5,4 @@
 - design re-review: added 2 new items in design-steps.md: one SCOPE_QUESTION (README/bb.edn document the old CLI, but the scope of change says "one file changes") and one ambiguity follow-up (pin X4 exact stderr substring)
 - resolved design-step: pinned X4 stderr to exact substring `"revision not found: no-such-ref"` from `resolve-revision`'s named-ref path; clarified abbreviated-SHA path is distinct and not exercised by X4 test
 - SCOPE_QUESTION deferred to user: README/bb.edn may document old CLI signature; scope of change says "one file changes"; whether doc updates belong in this task is a human decision
+- design re-review (pass 2): added 1 new ambiguity follow-up in design-steps.md (never-throw claim for "git absent" vs. IOException from babashka.process/shell); no scope issues; previous items verified resolved
