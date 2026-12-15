@@ -103,7 +103,7 @@
 
 ## Review follow-ups (implementation review, pass 4)
 
-- [ ] `run` reads `(System/getProperty "user.dir")` inline, forcing
+- [x] `run` reads `(System/getProperty "user.dir")` inline, forcing
       ~30 lines of test-only injection machinery (`with-repo-root-seam`
       macro, `*repo-root-seam-dir*` dynamic var, volatile recorder,
       capture-once dance). Add an optional 4th argument to `run` for the

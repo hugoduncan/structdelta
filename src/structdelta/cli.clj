@@ -20,18 +20,22 @@
   On success, prints the diff-revision-range result as one EDN form
   to out and returns 0.
   On failure, prints one error line to err and returns 1.
+  Repository discovery starts from dir; it defaults to the JVM's
+  current working directory (user.dir).
   Never throws for bad input."
-  [args out err]
-  (if (not= 2 (count args))
-    (fail! err "usage: structdelta <before> <after>")
-    (let [[before after] args]
-      (if-let [repo (git/repo-root (System/getProperty "user.dir"))]
-        (let [result (diff-revision-range repo before after)]
-          (if (:error result)
-            (fail! err (:error result))
-            (do (print-line! out (pr-str result))
-                0)))
-        (fail! err "not inside a git repository")))))
+  ([args out err]
+   (run args out err (System/getProperty "user.dir")))
+  ([args out err dir]
+   (if (not= 2 (count args))
+     (fail! err "usage: structdelta <before> <after>")
+     (let [[before after] args]
+       (if-let [repo (git/repo-root dir)]
+         (let [result (diff-revision-range repo before after)]
+           (if (:error result)
+             (fail! err (:error result))
+             (do (print-line! out (pr-str result))
+                 0)))
+         (fail! err "not inside a git repository"))))))
 
 (defn -main
   "Entry point. Expects two revision arguments, <before> <after>.

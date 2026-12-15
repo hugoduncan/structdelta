@@ -78,3 +78,19 @@ Decisions made during this task, suitable for later Systura modelling.
   against code delivered by this task; deferral would knowingly leave
   the model stale at close with no new evidence to gain. Evidence
   sections cite this task's requirements as the revision trigger.
+
+## D9. run takes an optional discovery-directory argument (review pass 4)
+
+- decision: `structdelta.cli/run` gained a 4th parameter, dir, with a
+  3-arity overload defaulting it to `(System/getProperty "user.dir")`.
+  Tests call the 4-arity directly with fixture directories; the
+  with-repo-root-seam macro, `*repo-root-seam-dir*`, and the volatile
+  recorder were deleted. One test pins default-arity behaviour via a
+  deterministic oracle: the 3-arity call is compared against an
+  explicit call with user.dir injected, so it holds on any host
+  regardless of where the suite runs.
+  `success-uses-only-the-injected-repo-root` was deleted.
+- rationale: direct injection is simpler and more robust than JVM-wide
+  user.dir manipulation or with-redefs stubbing at the git seam; it
+  removes ~50 lines of test-only machinery while keeping R2's cwd
+  wiring pinned. `run` remains pure-ish: only `-main` uses the default.
