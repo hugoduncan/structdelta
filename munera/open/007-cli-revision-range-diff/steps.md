@@ -185,6 +185,17 @@
       fixed prefix on every handled failure; one
       `(is (str/starts-with? (:err r) "structdelta: "))` assertion closes it
 
+## Review follow-ups (test-shaper review)
+
+- [ ] Separate the mixed concerns in `success-revision-range-in-repo`
+      (`cli_test.clj`) into two named `testing` blocks so a failure is
+      locally attributable: one block for run's exit-status/stderr/
+      stdout-framing contract, and a second (e.g. "delegates fixture
+      revisions through to diff-revision-range") for the exact
+      `src.clj` content pins and `notes.txt` key-set check. Keep the
+      anti-vacuous argument-passing guard but make its intent clear from
+      structure alone
+
 ## Review follow-ups (test review, pass 2)
 
 - [x] Pin the `structdelta:` stderr prefix in

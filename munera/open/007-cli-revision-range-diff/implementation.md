@@ -72,3 +72,7 @@
 ## Test review pass 3
 
 - Three facets reviewed (well-formedness/hygiene, coverage X1-X5, infra-dependency injectability); no material issues; no new follow-up steps
+
+## Test-shaper review
+
+- Four facets reviewed (simple, consistent, robust, economical); added 1 step to be addressed
