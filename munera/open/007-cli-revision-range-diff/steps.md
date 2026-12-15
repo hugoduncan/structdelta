@@ -146,7 +146,7 @@
 
 ## Review follow-ups (implementation review, pass 8)
 
-- [ ] Pin R3's trailing-newline contract in
+- [x] Pin R3's trailing-newline contract in
       `success-revision-range-in-repo` (`cli_test.clj`): stdout is read
       with `edn/read-string`, which tolerates a missing or doubled
       trailing newline. The newline already regressed once (review pass
