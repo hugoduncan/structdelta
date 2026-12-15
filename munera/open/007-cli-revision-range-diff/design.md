@@ -2,10 +2,28 @@
 
 ## Scope of change
 
-One file changes: `src/structdelta/cli.clj` is rewritten. Tests in
+Code files: `src/structdelta/cli.clj` is rewritten; tests in
 `test/structdelta/cli_test.clj` are rewritten to match. No changes to
 `structdelta.core`, `structdelta.git`, or the public library API. The
 `:cli` alias in `deps.edn` keeps working unchanged (same `-main`).
+
+Docs: per a human decision on this task's SCOPE_QUESTION, updating
+`README.md` is in scope. The README Usage section (lines 34–52; line
+51 shows the old single-file invocation
+`clojure -M -m structdelta.cli before.clj after.clj`) documents the
+old two-file CLI and must be revised to document revision-range
+diffing: two revision arguments `<before> <after>` (full SHA, tag, or
+branch name), discovery from the current working directory, one EDN
+form with `:files` on stdout, `structdelta: <msg>` + exit 1 on handled
+failure. Both documented invocations (`bb diff ...` and
+`clojure -M -m structdelta.cli ...`) change to revision arguments; the
+described output shape changes from `:added`/`:removed` maps to the
+`diff-revision-range` result.
+
+`bb.edn`'s `diff` task doc also hard-codes the old signature, but no
+human decision covers it; it is not updated by this task and is noted
+as an open question below (the design's consistency requirement is met
+by fixing README now and revisiting bb.edn separately).
 
 The old single-file mode is removed, not kept: `read-source` and the
 `compare-top-level-forms` require are deleted from the CLI namespace.
@@ -144,3 +162,16 @@ all repo-dependent cases use fixture repos only.
 2. Discovery helper placement: private to `structdelta.cli` (chosen)
    vs. a public function in `structdelta.git`. Chosen as CLI-private to
    keep the change minimal; reversible later.
+3. README/bb.edn staleness — RESOLVED by human decision: README.md is
+   in scope and must be updated (see Scope of change). The `bb.edn`
+   `diff` task doc remains stale after this task; a follow-up should
+   decide whether to update or defer it.
+
+## Requirements coverage notes
+
+- R1–R4, X1–X5 map to the CLI rewrite and test design above; none of
+  them reference documentation artefacts. The README revision is an
+  acceptance criterion by human decision (stale documented usage would
+  contradict the delivered CLI), not by a numbered requirement: after
+  this task, no document in the repository describes single-file diff
+  usage as current.
