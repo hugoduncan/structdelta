@@ -24,10 +24,10 @@
 
 ## Slice 3: docs, quality gates, artifacts
 
-- [ ] Step 4: revise README.md Usage and Maturity sections to
-      revision-range diffing; drop "future work" claim; no document
-      describes single-file usage as current (bb.edn left stale per
-      scope decision)
+- [ ] Step 4: revise README.md Usage and Maturity sections and the
+      `bb.edn` `diff` task doc to revision-range diffing; drop "future
+      work" claim; no document describes single-file usage as current
+      (bb.edn in scope by human decision)
 - [ ] Step 5: quality gates — `bb fmt check`, `bb lint`, `clj -M:test`,
       `bb test` all green
 - [ ] Step 6: record decisions in `task-decisions.md`; fill

@@ -31,10 +31,10 @@ Revising both sections makes true the closing consistency claim in
 Requirements coverage notes: after this task, no document in the
 repository describes single-file diff usage as current.
 
-`bb.edn`'s `diff` task doc also hard-codes the old signature, but no
-human decision covers it; it is not updated by this task and is noted
-as an open question below (the design's consistency requirement is met
-by fixing README now and revisiting bb.edn separately).
+`bb.edn`'s `diff` task doc also hard-codes the old signature; by human
+decision it is in scope and must be updated to describe revision-range
+diffing (same consistency rationale as README: stale invocation docs
+would contradict the delivered CLI).
 
 The old single-file mode is removed, not kept: `read-source` and the
 `compare-top-level-forms` require are deleted from the CLI namespace.
@@ -181,16 +181,15 @@ all repo-dependent cases use fixture repos only.
 2. Discovery helper placement: private to `structdelta.cli` (chosen)
    vs. a public function in `structdelta.git`. Chosen as CLI-private to
    keep the change minimal; reversible later.
-3. README/bb.edn staleness — RESOLVED by human decision: README.md is
-   in scope and must be updated (see Scope of change). The `bb.edn`
-   `diff` task doc remains stale after this task; a follow-up should
-   decide whether to update or defer it.
+3. README/bb.edn staleness — RESOLVED by human decision: README.md and
+   the `bb.edn` `diff` task doc are both in scope and must be updated
+   (see Scope of change).
 
 ## Requirements coverage notes
 
 - R1–R4, X1–X5 map to the CLI rewrite and test design above; none of
-  them reference documentation artefacts. The README revision is an
-  acceptance criterion by human decision (stale documented usage would
-  contradict the delivered CLI), not by a numbered requirement: after
-  this task, no document in the repository describes single-file diff
-  usage as current.
+  them reference documentation artefacts. The README and `bb.edn`
+  revisions are acceptance criteria by human decision (stale documented
+  usage would contradict the delivered CLI), not by a numbered
+  requirement: after this task, no document in the repository describes
+  single-file diff usage as current.

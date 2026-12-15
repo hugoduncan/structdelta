@@ -104,10 +104,11 @@ Steps:
      diffing; drop the "end-to-end diffing of two revisions is future
      work" claim; optionally keep the task 006 repeated-resolution
      caveat as a named limitation.
-   `bb.edn`'s `diff` task doc stays stale (no human decision covers
-   it); noted as an open follow-up, not updated here. Requires: steps
-   1–2 (behaviour must exist before documenting). Check: no document
-   in the repository describes single-file diff usage as current.
+   Also revise `bb.edn`'s `diff` task doc (human decision: in scope)
+   to describe revision-range invocation, matching README's wording.
+   Requires: steps 1–2 (behaviour must exist before documenting).
+   Check: no document in the repository describes single-file diff
+   usage as current.
 
 5. **Quality gates.** `bb fmt check` (fix if needed), `bb lint`, then
    `clj -M:test` and `bb test`; all green on both runtimes. Requires:
@@ -115,7 +116,7 @@ Steps:
 
 6. **Artifacts and commit.** Record execution decisions in
    `task-decisions.md` (cwd seam choice, repo-root duplication
-   rationale carried from design, README/bb.edn scope outcome); fill
+   rationale carried from design, README + bb.edn in scope); fill
    `implementation.md` per slice; tick `steps.md`; commit. No new
    project-wide decision expected beyond what the design already fixed
    (repo-root placement is task-scoped and reversible). Requires: step
@@ -135,8 +136,8 @@ Steps:
   checks.
 - Design "Testing design" (fixture repos only, X1–X5 mapping, exact
   X4 substring): step 3.
-- Design "Scope of change" (README Usage + Maturity in scope; bb.edn
-  deferred): step 4.
+- Design "Scope of change" (README Usage + Maturity and bb.edn `diff`
+  task doc in scope): step 4.
 - Inherited constraints: no library-API changes (`structdelta.core`,
   `structdelta.git` untouched); delegation to `diff-revision-range`
   unchanged (task 006 contract).
@@ -155,15 +156,14 @@ task-scoped and recorded in `task-decisions.md`.
   diffable revisions with a clean branch/tag pair, add the lightest
   new builder to `git_fixtures.clj` (established convention) rather
   than extending an unrelated one.
-- bb.edn staleness: accepted by scope; surface as an obstacle if a
-  later consumer complaint makes deferral untenable (would need a
-  design revision, so do not decide silently).
+- bb.edn `diff` task doc: in scope by human decision; keep its wording
+  consistent with the README usage text.
 
 ## Self-review note
 
 Covered: every design section maps to a step; X1–X5 each have a named
-test; README's two sections are both planned; bb.edn exclusion is
-explicit. Gaps checked: no library-file edits (per design scope); no
+test; README's two sections and the bb.edn task doc are all planned.
+Gaps checked: no library-file edits (per design scope); no
 new acceptance tests invented beyond the design; unit test needs are
 limited to discovery-helper behaviour exercised through X2/X3. Ready
 to implement.
