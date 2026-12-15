@@ -82,6 +82,8 @@
             (is (= "" (:out r)))
             (is (re-find #"<before> <after>" (:err r))
                 (str "usage line names the signature; got: " (:err r)))
+            (is (str/starts-with? (:err r) "structdelta: ")
+                (str "handled failure has structdelta prefix; got: " (:err r)))
             (is (= 1 (count (filter seq (str/split-lines (:err r))))))))))))
 
 (deftest default-discovery-directory-is-user-dir

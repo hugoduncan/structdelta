@@ -64,3 +64,7 @@
 ## Test review pass 2
 
 - Three facets reviewed (well-formed/hygiene, coverage, infra-dependency injectability); hygiene and injectability clean; added 1 step to be addressed (usage-failure path does not pin the R4 `structdelta:` prefix)
+
+## Test review pass 2 follow-up
+
+- `failure-wrong-argument-count` now pins the R4 prefix: added `(is (str/starts-with? (:err r) "structdelta: "))` for each arg-count case; step checked off.

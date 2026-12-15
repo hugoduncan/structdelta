@@ -187,7 +187,7 @@
 
 ## Review follow-ups (test review, pass 2)
 
-- [ ] Pin the `structdelta:` stderr prefix in
+- [x] Pin the `structdelta:` stderr prefix in
       `failure-wrong-argument-count` (`cli_test.clj`): R4 requires every
       handled failure to print one `structdelta: <msg>` line, but this test
       only checks the `<before> <after>` signature, exit 1, empty stdout,
