@@ -54,3 +54,9 @@
 ## Test review pass 1
 
 - Three facets reviewed (well-formed/coverage, infra-dependency injectability, hygiene/lint); coverage and hygiene clean; added 2 steps to be addressed (host-repo coupling in default-discovery test; unpinned structdelta: prefix on bad-revision stderr)
+
+## Test review follow-ups
+
+- `default-discovery-directory-is-user-dir` rebuilt on a fixture repo in a temp dir: user.dir is pointed at the fixture for a minimal window and restored in `finally`; the default-arity call must exit 0 with a valid EDN result, so the test discriminates even when the suite runs outside any git repo (also removes ambient host-repo coupling).
+- Added `repo-root` to the `src/structdelta/git.clj` function list in mementum/state.md.
+- `failure-bad-revision` now pins the R4-mandated prefix with `(is (str/starts-with? (:err r) "structdelta: "))`.

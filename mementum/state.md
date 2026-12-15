@@ -9,7 +9,7 @@ structdelta: Clojure structural diff tool (rewrite-clj → EDN). Library + Babas
   - `changed-files-between` — list files changed between two revisions.
   - `diff-revision-range` — structured diff over a revision range.
 - Git support (`src/structdelta/git.clj`): `resolve-revision`,
-  `checkout-revision` (shallow), `changed-files`. Uses babashka.fs/process.
+  `checkout-revision` (shallow), `changed-files`, `repo-root`. Uses babashka.fs/process.
 - CLI (`src/structdelta/cli.clj`): `structdelta <before> <after>` prints the
   diff as EDN; one error line + exit 1 on bad input, never throws.
 - Tests: cognitect test-runner (`bb -A:test` or `clojure -M:test`).

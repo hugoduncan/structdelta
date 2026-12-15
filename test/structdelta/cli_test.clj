@@ -64,6 +64,8 @@
             r (run-cli [sha1 "no-such-ref"] repo)]
         (is (= 1 (:status r)))
         (is (= "" (:out r)))
+        ;; R4-mandated fixed prefix on every handled failure.
+        (is (str/starts-with? (:err r) "structdelta: "))
         (is (re-find #"revision not found: no-such-ref" (:err r)))
         ;; Exactly one error line.
         (is (= 1 (count (filter seq (str/split-lines (:err r))))))))))
@@ -84,27 +86,31 @@
 
 (deftest default-discovery-directory-is-user-dir
   ;; Pins R2 wiring at the only place it can be tested directly: with
-  ;; no dir argument, run must behave exactly as if given the JVM's
-  ;; user.dir. The oracle is an explicit call with user.dir injected,
-  ;; so the test is deterministic on any host, inside or outside a
-  ;; repo, and never depends on where the suite happens to run from.
+  ;; no dir argument, run must use the JVM's user.dir as the discovery
+  ;; directory. The oracle is a fixture repo in a temp dir that user.dir
+  ;; points at for a minimal window (restored in finally), so the test
+  ;; is deterministic and does not depend on whichever repository the
+  ;; suite happens to run from. A regression where the 3-arity run
+  ;; ignores user.dir would fail here, because discovery against the
+  ;; host cwd would find no such fixture revisions.
   (testing "calling run without a dir behaves as if given user.dir"
-    (let [user-dir (System/getProperty "user.dir")
-          args ["HEAD~1" "HEAD"]
-          capture-default-arity
-          (fn []
-            (let [out (java.io.StringWriter.)
-                  err (java.io.StringWriter.)]
-              {:status (structdelta.cli/run args out err)
-               :out (.toString out)
-               :err (.toString err)}))
-          r1 (capture-default-arity)
-          r2 (run-cli args user-dir)]
-      (is (= (:status r1) (:status r2)))
-      (is (= (:out r1) (:out r2)))
-      ;; The not-a-repo error can only appear when discovery genuinely
-      ;; misses; an explicit same-directory call rules that out.
-      (is (= (:err r1) (:err r2))))))
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
+            args [sha1 sha2]
+            orig-dir (System/getProperty "user.dir")
+            out (java.io.StringWriter.)
+            err (java.io.StringWriter.)]
+        (try
+          ;; Minimal window: JVM-wide property, restore in finally.
+          (System/setProperty "user.dir" repo)
+          (let [status (structdelta.cli/run args out err)]
+            (is (= 0 status))
+            (is (= "" (.toString err)))
+            (let [form (edn/read-string (.toString out))]
+              (is (map? form))
+              (is (= #{:files} (set (keys form))))))
+          (finally
+            (System/setProperty "user.dir" orig-dir)))))))
 
 (deftest repo-root-discovery
   ;; Direct coverage of structdelta.git/repo-root: repo root,

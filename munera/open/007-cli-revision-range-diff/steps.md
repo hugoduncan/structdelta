@@ -153,7 +153,7 @@
       5 fixed it in `cli.clj`). Add one assertion that `:out` ends in
       exactly one `\n` with no blank line after, e.g. `(is (re-find
       #"\S\n\z" (:out r)))`, or equivalent
-- [ ] Make `default-discovery-directory-is-user-dir` discriminating when
+- [x] Make `default-discovery-directory-is-user-dir` discriminating when
       the suite runs outside a git repository: as written, both calls
       yield the same "not inside a git repository" failure there, so a
       regression where 3-arity `run` ignores `user.dir` entirely passes.
@@ -165,14 +165,14 @@
       through. Note the recorded host caveat about JVM-wide `user.dir`
       resets in concurrent agent sessions — keep the window minimal or
       choose an alternative that does not rely on it
-- [ ] Add `repo-root` to the `src/structdelta/git.clj` function list in
+- [x] Add `repo-root` to the `src/structdelta/git.clj` function list in
       `mementum/state.md`: task 007 made it a public var and it is the
       CLI's discovery mechanism, but the bootloader still lists only
       `resolve-revision`, `checkout-revision`, `changed-files`
 
 ## Review follow-ups (test review)
 
-- [ ] Remove ambient host-repo coupling from
+- [x] Remove ambient host-repo coupling from
       `default-discovery-directory-is-user-dir` (`cli_test.clj`): as
       written it runs real git work against whichever repository the
       suite happens to be launched from (design's Testing rule: fixture
@@ -180,7 +180,7 @@
       point `user.dir` at a temp dir (minimal window, per the recorded
       concurrent-session caveat) or compare invariant properties of both
       outcomes instead of exact equality on host-repo results
-- [ ] Pin the `structdelta:` stderr prefix in `failure-bad-revision`: the
+- [x] Pin the `structdelta:` stderr prefix in `failure-bad-revision`: the
       test checks a substring and single-line count but not the R4-mandated
       fixed prefix on every handled failure; one
       `(is (str/starts-with? (:err r) "structdelta: "))` assertion closes it
