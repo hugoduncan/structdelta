@@ -43,19 +43,34 @@ The three-part shape of the current CLI is preserved exactly:
 
 ### Repository discovery helper
 
-A new private helper in `structdelta.cli`, e.g. `(repo-root)`, that
-runs `git rev-parse --show-toplevel` in the cwd via the existing
-`babashka.process` execution style and returns either a directory path
-or nil/non-zero detection. The CLI stays a thin layer: it does not
-reimplement git plumbing, it only adds this one call because neither
-`diff-revision-range` nor `changed-files-between` discovers the repo
-(they require an explicit `repo-path`).
+A new private helper in `structdelta.cli`, `(repo-root)`, runs
+`git rev-parse --show-toplevel` and returns either a directory path
+string or nil (no repo found). It never throws on a non-zero git exit;
+a non-zero exit means "not inside a git repository".
 
-Implementation choice for the helper: invoke git directly (same
-mechanism as `structdelta.git`) rather than adding a public discovery
-function to `structdelta.git`, since the CLI is the only consumer and
-the requirement forbids scope growth. If during implementation a
-second consumer appears, revisit — recorded as an open question below.
+The helper invokes git directly via `babashka.process/shell`, using
+the same spawn options as `structdelta.git/run-git`:
+
+- `{:out :string :err :string :continue true}` — captures stdout/stderr,
+  does not throw on non-zero exit.
+- `:env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}` — neutralises
+  host git configuration so results are deterministic and independent
+  of the caller's environment.
+- No `:dir` option — discovery runs in the JVM's cwd, which is correct
+  for R2 (any subdirectory works; the helper does not need to target
+  a specific directory).
+
+This duplicates the spawn options from `run-git` rather than reusing
+it. The reason: `run-git` takes a `dir` argument and guards against
+non-directory paths (irrelevant for discovery), and exposing it as a
+public API would grow `structdelta.git`'s surface for a single CLI
+consumer. If a second consumer appears, revisit extraction.
+
+The never-throw guarantee required by R4 is satisfied structurally:
+`:continue true` prevents `babashka.process/shell` from throwing on
+non-zero exit; the helper treats any non-zero exit as "no repo" and
+returns nil; `run` maps that to the fixed error message. No exception
+can escape for bad input (cwd outside a repo, git absent).
 
 ## Failure model
 
