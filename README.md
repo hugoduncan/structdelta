@@ -18,12 +18,10 @@ comparison does not imply semantic equivalence.
 
 ## Maturity
 
-Early stage. The `bb diff` command compares two Clojure files and
-reports structural changes as EDN. As library functions, listing the
-files changed between two git revisions
-(`structdelta.core/changed-files-between`) and shallow checkout of a
-single revision are available; end-to-end diffing of two revisions is
-future work.
+Early stage. The `bb diff` command diffs two git revisions and reports
+structural changes as EDN. Known limitation: revision names that move
+between the start of a run and revision resolution can yield results
+inconsistent with the requested range.
 
 ## AI usage disclaimer
 
@@ -33,22 +31,25 @@ AI coding agents.
 
 ## Usage
 
-Diff two Clojure files:
+Diff two revisions of the current git repository. Run from inside a
+repository or any subdirectory; revisions may be a commit SHA, tag, or
+branch name:
 
 ```sh
-bb diff before.clj after.clj
+bb diff <before> <after>
+# e.g. bb diff main feature/x
 ```
 
-On success, the tool prints one EDN map with `:added` and `:removed`
-collections to standard output and exits 0. On failure (wrong number of
-arguments, unreadable file, or invalid Clojure), it prints one error
-line to standard error, writes nothing to standard output, and exits
-non-zero.
+On success, the tool prints one EDN map with `:files` — one entry per
+changed file — to standard output and exits 0. On failure (wrong number
+of arguments, outside a git repository, or an unknown revision), it
+prints one error line starting with `structdelta:` to standard error,
+writes nothing to standard output, and exits 1.
 
 The same command is available under Clojure:
 
 ```sh
-clojure -M -m structdelta.cli before.clj after.clj
+clojure -M -m structdelta.cli <before> <after>
 ```
 
 ## Installation

@@ -1,6 +1,6 @@
 {:paths ["src"]
  :tasks {:requires ([structdelta.cli])
-         diff {:doc "Diff two Clojure files: bb diff <before> <after>"
+         diff {:doc "Diff two revisions of the current git repository: bb diff <before> <after>"
                :task (apply structdelta.cli/-main *command-line-args*)}
          test {:doc "Run tests"
                :extra-paths ["test"]

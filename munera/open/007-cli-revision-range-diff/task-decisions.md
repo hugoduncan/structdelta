@@ -1,0 +1,54 @@
+# Task decisions: 007 CLI revision-range diff
+
+Decisions made during this task, suitable for later Systura modelling.
+
+## D1. Repository discovery is CLI-private (from design)
+
+- decision: repository root discovery (`repo-root`) lives as a private
+  helper in `structdelta.cli`, not in `structdelta.git`.
+- rationale: keeps the change minimal and avoids growing
+  `structdelta.git`'s public API for a single consumer; spawn options
+  duplicated from `run-git` (documented in code comment).
+- revisit condition: extract to `structdelta.git` if a second consumer
+  appears.
+
+## D2. Spawn-option duplication over reuse (from design)
+
+- decision: `repo-root` duplicates `run-git`'s spawn options
+  (`:continue true`, `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM`
+  neutralisation, explicit `:dir`) rather than reusing `run-git`.
+- rationale: `run-git` takes a `dir` argument and guards against
+  non-directory paths (irrelevant for discovery) and is private.
+
+## D3. Test seam for cwd-dependent acceptance cases (from implementation)
+
+- decision: `repo-root` takes the directory as an explicit argument;
+  tests vary it directly (`with-redefs` fallback on
+  `#'structdelta.cli/repo-root` plus direct unit tests of discovery).
+- rationale: JVM-wide `user.dir` is unreliable for concurrent agent
+  sessions on this host; an explicit seam gives X1–X5 clean coverage
+  without process-level invocation.
+
+## D4. bb.edn and README in scope (human decision)
+
+- decision: README.md (Usage + Maturity sections) and the `bb.edn`
+  `diff` task doc are updated to describe revision-range diffing.
+- rationale: stale documented usage would contradict the delivered
+  CLI; consistency claim "no document describes single-file diff usage
+  as current" must hold after this task.
+
+## D5. README Maturity limitation wording (this pass)
+
+- decision: keep one named limitation in the Maturity section (task
+  006 caveat: revision names resolved more than once per run may be
+  inconsistent if a name moves mid-call); drop the old "end-to-end
+  diffing is future work" claim.
+- rationale: design permits keeping the task 006 caveat; a short,
+  plain statement preserves accuracy without internal detail.
+
+## D6. Documentation-only final slice (this pass)
+
+- decision: Step 4 changes README.md and bb.edn only; no code or test
+  files changed in this pass.
+- rationale: slices 1–2 delivered the behaviour and tests; docs were
+  the only remaining functional gap per design's Scope of change.

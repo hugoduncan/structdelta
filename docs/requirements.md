@@ -47,9 +47,11 @@ The eventual tool must support:
 ## Current scope note
 
 The initial scope is Clojure source code only. The tool currently
-supports structural comparison of two Clojure files via the library
-function `compare-top-level-forms` and the command-line interface
-(`bb diff <before> <after>`). Git revision input is delivered as
-`structdelta.core/changed-files-between`, which lists the files
-changed between two git revisions. Namespace-level analysis and a
-versioned output schema remain future work.
+supports structural comparison of two Git revisions via the library
+function `structdelta.core/diff-revision-range` and the command-line
+interface (`bb diff <before> <after>`). Listing files changed between
+two revisions is available as
+`structdelta.core/changed-files-between`, and top-level form
+comparison of two sources remains available as the library function
+`compare-top-level-forms`. Namespace-level analysis and a versioned
+output schema remain future work.
