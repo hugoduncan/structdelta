@@ -1,0 +1,121 @@
+# Design: Replace single-file CLI with revision-range diff
+
+## Scope of change
+
+One file changes: `src/structdelta/cli.clj` is rewritten. Tests in
+`test/structdelta/cli_test.clj` are rewritten to match. No changes to
+`structdelta.core`, `structdelta.git`, or the public library API. The
+`:cli` alias in `deps.edn` keeps working unchanged (same `-main`).
+
+The old single-file mode is removed, not kept: `read-source` and the
+`compare-top-level-forms` require are deleted from the CLI namespace.
+
+## Command structure
+
+The three-part shape of the current CLI is preserved exactly:
+
+- `(run args out err)` — pure-ish core: returns exit status 0 or 1,
+  writes only to the supplied `out`/`err` ports, never throws for bad
+  input. Tests keep calling this function with StringWriters.
+- `(-main & args)` — unchanged skeleton: `(System/exit (run args
+  *out* *err*))`.
+
+### run's decision sequence
+
+1. If `(not= 2 (count args))`, print the usage line and fail with 1:
+   `structdelta: usage: structdelta <before> <after>` (usage message
+   names the new two-revision signature; R4/X5).
+2. Discover the repository root from the current working directory by
+   running `git rev-parse --show-toplevel`. On non-zero exit, fail
+   with a fixed message naming no repository found (R2/R4, X3):
+   `structdelta: not inside a git repository`. Because discovery runs
+   in the cwd, any subdirectory works.
+3. Delegate unchanged: `(diff-revision-range repo before after)`.
+   - On `{:error msg}`: print `structdelta: <msg>` to err, return 1.
+     Bad-ref messages come straight from task 006's revision
+     resolution, so X4 (stderr names the bad ref) is satisfied with no
+     new code or new message text.
+   - On success: `(print-line! out (pr-str result))`, return 0 (R3).
+     The empty-range case `{:files []}` prints as ordinary EDN; no
+     special handling.
+
+`fail!` and `print-line!` are kept as-is; only their callers change.
+
+### Repository discovery helper
+
+A new private helper in `structdelta.cli`, e.g. `(repo-root)`, that
+runs `git rev-parse --show-toplevel` in the cwd via the existing
+`babashka.process` execution style and returns either a directory path
+or nil/non-zero detection. The CLI stays a thin layer: it does not
+reimplement git plumbing, it only adds this one call because neither
+`diff-revision-range` nor `changed-files-between` discovers the repo
+(they require an explicit `repo-path`).
+
+Implementation choice for the helper: invoke git directly (same
+mechanism as `structdelta.git`) rather than adding a public discovery
+function to `structdelta.git`, since the CLI is the only consumer and
+the requirement forbids scope growth. If during implementation a
+second consumer appears, revisit — recorded as an open question below.
+
+## Failure model
+
+All handled failures (R4) flow through the same path: one
+`structdelta: <msg>` line on stderr, empty stdout, exit 1, no throw.
+This matches the current CLI's contract and requires no new machinery.
+Unexpected internal errors are allowed to surface as exceptions
+(R4), so no catch-all is added around `diff-revision-range`.
+
+The "stdout stays empty on every failure path" property holds
+structurally: nothing is printed to `out` until after
+`diff-revision-range` has returned success (R3 print is the final
+step).
+
+## Testing design
+
+Rewrite `cli_test.clj` around a fixture repository instead of temp
+files. The existing `test/structdelta/git_fixtures.clj` already builds
+git fixture repos for `git_test.clj`; reuse it (create a fixture repo,
+make a commit on one branch and a change on another, resolve branch
+names to refs).
+
+New test cases mirror the acceptance examples through `(run ...)`:
+
+- X1: two revisions in the fixture repo — status 0, stdout is one EDN
+  form with `:files`, stderr empty.
+- X2: same call with cwd set to a subdirectory of the fixture repo —
+  byte-identical behaviour. Cwd control needs save/restore around each
+  test (e.g. `(System/setProperty "user.dir" ...)` does not affect
+  process cwd reliably; if the external `git` process inherits the JVM
+  cwd, exercise this by running discovery from a temp dir created as a
+  subdir — see open questions). If cwd manipulation proves unreliable
+  in-process, cover X2 at a lower level: unit-test `(repo-root)` with
+  cwd changed, or verify discovery against the fixture's own subpath.
+- X3: run outside any repo (e.g. from a fresh temp dir) — status 1,
+  one stderr line containing "not inside a git repository" (or final
+  wording), stdout empty.
+- X4: `structdelta main no-such-ref` — status 1, stderr contains the
+  underlying resolver message naming `no-such-ref`, stdout empty.
+- X5: 0/1/3 args — status 1, stderr usage line names `<before> <after>`
+  signature, stdout empty (existing test shape, updated message).
+
+The suite must not depend on this project's own git repository state;
+all repo-dependent cases use fixture repos only.
+
+## Explicitly not in this design (out of scope, restated)
+
+- No human-readable output; stdout is EDN only.
+- No resolve-SHAs-once fix (task 006 caveat carries forward).
+- No flags/options, no `--help`, no repo override argument.
+- `compare-top-level-forms` remains library-only; the CLI no longer
+  references it.
+
+## Open questions (non-blocking)
+
+1. Cwd for tests: whether JVM in-process cwd changes are sufficient to
+   test X2/X3 through `run`, or whether X2/X3 need a process-level
+   invocation (`bb`/`clojure -M`) or lower-level unit test of
+   `(repo-root)`. To be settled during implementation; the acceptance
+   examples do not dictate the mechanism.
+2. Discovery helper placement: private to `structdelta.cli` (chosen)
+   vs. a public function in `structdelta.git`. Chosen as CLI-private to
+   keep the change minimal; reversible later.
