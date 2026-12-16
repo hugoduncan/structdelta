@@ -153,3 +153,7 @@
   `fx/assert-error-mentions-path` in git_fixtures.clj (review
   suggestion: single-sources the assertion across the three sites).
 - Lint/format: clj-kondo and cljfmt clean (verified before commit).
+
+## Implementation review (2026-12-15, third pass)
+
+- added 1 step to be addressed

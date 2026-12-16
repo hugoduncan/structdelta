@@ -1,5 +1,18 @@
 # Steps: broaden accepted commit refs
 
+## Review follow-ups (third pass, 2026-12-15)
+
+- [ ] Reconcile A4's CLI clause ("one error naming the input, per D-07
+      at the CLI") with `cli_test.clj/failure-outside-repo`, which pins a
+      fixed message (`structdelta: not inside a git repository`) that
+      names no path, because the CLI takes a discovery directory rather
+      than a user-supplied repo-path string. Either record the chosen
+      interpretation (reading (a): the clause applies to library errors
+      surfaced by the CLI, already covered by `failure-bad-revision` and
+      `failure-option-looking-revision` naming the revision) in
+      implementation.md/requirements notes, or name the discovery
+      directory in the outside-repo error.
+
 ## Review follow-ups (second pass, 2026-12-15)
 
 - [x] Fix `git-supports-sha256?` in `git_fixtures.clj`: probe inside a
