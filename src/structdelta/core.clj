@@ -177,6 +177,13 @@
   [repo-path revision-a revision-b]
   (git/changed-files repo-path revision-a revision-b))
 
+(defn- one-line
+  "Trim s and collapse any runs of newlines to single spaces, so a
+  surfaced error message stays on one line. Mirrors git.clj's inline
+  idiom (D4 accepts this small duplication)."
+  [s]
+  (str/replace (str/trim s) #"\n+" " "))
+
 (def ^:private clojure-extensions
   "File extensions (without the leading dot, matching fs/extension)
   that identify a Clojure source file."
@@ -242,7 +249,8 @@
                   "LC_ALL" "C" "LC_MESSAGES" "C"}}
            "git" "diff" "-U0" sha-a sha-b "--" (str ":(literal)" path))]
       (if-not (zero? exit)
-        {:error (str "git diff failed for " path ": " (str/trim err))}
+        {:error (str "git diff failed for " (pr-str path)
+                     ": " (one-line err))}
         (let [hunk-re #"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@"
               lines   (str/split-lines (str out))
               header? #(str/starts-with? % "@@")
@@ -278,7 +286,8 @@
             ;; line ranges; surface it as an error instead of silently
             ;; reporting none (R6).
             (and (seq out) (not-any? header? lines))
-            {:error (str "no hunk headers in diff output for " path)}
+            {:error (str "no hunk headers in diff output for "
+                         (pr-str path))}
 
             :else
             {:lines (vec records)}))))
@@ -329,9 +338,9 @@
 
 (defn- with-two-checkouts
   "Create two temp dirs, check out sha-a and sha-b into them, and call
-  f with {:path-a s :path-b s}. If the second temp-dir creation fails,
-  the first is cleaned up. Returns {:path-a s :path-b s} on success or
-  {:error msg} on checkout failure."
+  f with {:path-a s :sha-a s :path-b s :sha-b s}. Cleans up both temp
+  dirs on every return path. Returns f's result on success, or
+  {:error msg} if a checkout fails."
   [repo-path sha-a sha-b f]
   (let [dir-a (volatile! nil)
         dir-b (volatile! nil)]

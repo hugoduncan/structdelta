@@ -965,3 +965,64 @@
                       "the error message is non-blank"))
                 (is (not (str/includes? e "\n"))
                     "the error message is one line")))))))))
+
+(deftest repo-root-non-string-gives-nil
+  (testing "repo-root: a non-string dir returns nil, never throws"
+    (is (nil? (structdelta.git/repo-root :foo)))
+    (is (nil? (structdelta.git/repo-root nil)))))
+
+(deftest checkout-revision-null-byte-checkout-dir-gives-error
+  (testing "checkout-revision: a NUL byte in checkout-dir returns {:error ...}, never throws"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
+            nul                 (str (char 0))]
+        (fx/assert-error-matching
+         (structdelta.git/checkout-revision repo sha1
+                                            (str temp-dir "/a" nul "b"))
+         #"could not canonicalize path")))))
+
+(deftest checkout-revision-failed-checkout-deletes-created-dir-succeeds
+  (testing "a failed perform-checkout leaves no directory when this call created it"
+    ;; prepare-checkout-dir creates the dir, then git fetch fails
+    ;; against a missing source repo: the created directory must be
+    ;; removed best-effort so no partial state is left behind.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
+            checkout-dir        (str temp-dir "/checkout")
+            ;; Captured before with-redefs so the shim calls the
+            ;; original function, not itself.
+            real-perform        (var-get #'structdelta.git/perform-checkout)]
+        (with-redefs [structdelta.git/perform-checkout
+                      (fn [repo-path sha checkout-dir]
+                        (fs/delete-tree repo-path {:must-exist? false})
+                        ;; Call the real private fn captured before
+                        ;; with-redefs bound the var, else recursion.
+                        (real-perform repo-path sha checkout-dir))]
+          (let [result (structdelta.git/checkout-revision
+                        repo sha1 checkout-dir)]
+            (fx/assert-error-matching result #"git fetch failed")
+            (is (not (fs/exists? checkout-dir))
+                "the created checkout directory was cleaned up")))))))
+
+(deftest checkout-revision-failed-checkout-keeps-preexisting-empty-dir-succeeds
+  (testing "a failed perform-checkout leaves a pre-existing empty dir in place"
+    ;; The directory already existed but was empty: it is
+    ;; caller-visible state, so cleanup must not touch it.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
+            checkout-dir        (str temp-dir "/checkout")
+            ;; Captured before with-redefs so the shim calls the
+            ;; original function, not itself.
+            real-perform        (var-get #'structdelta.git/perform-checkout)]
+        (fs/create-dirs checkout-dir)
+        (with-redefs [structdelta.git/perform-checkout
+                      (fn [repo-path sha checkout-dir]
+                        (fs/delete-tree repo-path {:must-exist? false})
+                        ;; Call the real private fn captured before
+                        ;; with-redefs bound the var, else recursion.
+                        (real-perform repo-path sha checkout-dir))]
+          (let [result (structdelta.git/checkout-revision
+                        repo sha1 checkout-dir)]
+            (fx/assert-error-matching result #"git fetch failed")
+            (is (fs/directory? checkout-dir)
+                "the pre-existing empty directory was left in place")))))))
