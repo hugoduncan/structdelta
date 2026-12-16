@@ -13,7 +13,8 @@ plain-text rendering of the same result that I can read quickly:
 - code changes grouped by namespace, with one line per changed
   top-level form;
 - each form line names the form, its type, and the line range it
-  occupies in the newer version;
+  occupies, labelled as newer-version for added forms and old-version
+  for removed forms (Q1, R2);
 - non-code changes grouped by file extension, alphabetical, with each
   line naming the file and its changed line ranges.
 
@@ -44,15 +45,17 @@ exist in the data before rendering can use it (R7).
 - The per-side namespace context (`:before`/`:after`) is already in the
   result with `:namespace` (string or nil) and `:ns-analysis`
   (`:plain`, `:absent`, or `:incomplete`).
-- Non-Clojure entries carry `:lines`: changed-range records
-  `{:old-start :old-count :new-start :new-count}` from `git diff -U0`.
-  Mode-only changes and empty-file adds report an empty vector.
+- Non-Clojure entries carry `:lines`: either a vector of changed-range
+  records `{:old-start :old-count :new-start :new-count}` from
+  `git diff -U0`, or `{:error msg}` when the diff cannot yield ranges
+  (task 006 D10, refined by D20/D22 — for example binary changes).
+  Mode-only changes and empty-file adds/deletes report an empty vector.
 - The CLI's failure convention (one error line to stderr, exit 1,
   never throws) applies unchanged to the new format.
 
 ## Requirements
 
-### Human rulings recorded (2026-12-17)
+### Human rulings recorded (2026-12-16)
 
 The following were asked of the human owner and answered; they are
 binding for design:
@@ -63,10 +66,27 @@ binding for design:
   `diff-revision-range`. Unknown or future status values get a defined
   text rendering rule under R4's no-silent-degradation rule. See R3,
   R8.
+- Q8: the correct recording date for the rulings in this section is
+  2026-12-16; earlier 2026-12-17 entries were a mistake and are
+  corrected here and in requirements-questions.md.
+- Q9: extension-group sort order uses the current locale's collation
+  order, not byte/codepoint order or explicit case folding.
+- Q10: code-change group headers are sorted (not first-appearance),
+  also using the current locale's collation order.
+- Q11: deleted-file lines show old-side ranges, read from the existing
+  `:old-start`/`:old-count` fields of the `:lines` records, clearly
+  labelled as old — consistent with Q1's treatment of removed forms.
+
+  Note on Q9/Q10: "current locale" makes group order deterministic per
+  run but potentially different across machines with different locales.
+  This is an accepted consequence of the ruling; per-run determinism
+  (R5, byte-identical double-render) is unaffected because one render
+  fixes one locale.
 
 - Q1 (a): removed-form lines show the old-version line range, clearly
-  labelled as old. This requires old-side positions to be plumbed
-  through the comparison result (see R2).
+  labelled as old. The comparison result already carries the needed
+  old-side position: removed entries hold before-side `:location`
+  under task 009 PD-04 (see R2).
 - Q2: code changes are grouped by namespace and file, with a
   "ns-name file-path" header per group. Files with unknown ns context
   get an explicit unknown marker in place of the ns name.
@@ -103,27 +123,34 @@ For each changed Clojure file's `:diff`:
 - Each line carries: the form name (or an unnamed signal — type plus
   line range only, Q6), the form type, and a line range. Added forms
   show their range in the newer version from `:location`. Removed forms
-  show the old-version range, clearly labelled as old (Q1); this
-  requires `compare-top-level-forms` to expose old-side locations for
-  removed entries — a schema addition whose shape is a design decision.
+  show the old-version range, clearly labelled as old (Q1). No schema
+  addition is needed for this: task 009 PD-04 pins `:location` as
+  always present on every `:added`/`:removed` entry, and removed
+  entries already carry the before-side position
+  (`compare-top-level-forms` pairs each `:removed` entry with the
+  description from the before parse). How the renderer labels or groups
+  that range (for example multi-line spans beyond start/end row) is a
+  design decision.
 - Code changes are grouped under "ns-name file-path" headers: one group
-  per namespace/file pair (Q2). A file whose ns context is unknown
-  (`:absent`/`:incomplete`) still renders, with an explicit unknown
-  marker in the ns position of its header — never dropped, never
-  silently attributed.
+  per namespace/file pair (Q2). Group headers are sorted using the
+  current locale's collation order (Q10). A file whose ns context is
+  unknown (`:absent`/`:incomplete`) still renders, with an explicit
+  unknown marker in the ns position of its header — never dropped,
+  never silently attributed.
 - The change category of each line (added vs removed) must be visible.
 
 ### R3 — Text rendering of non-code changes
 
 Non-Clojure entries are grouped by file extension and groups sorted
-alphabetically:
+alphabetically using the current locale's collation order (Q9):
 
 - Each line names the file, carries a status marker (`:added`,
   `:modified`, `:deleted`, `:renamed` — from the entry's existing
   `:status`; renames keep their own marker), and lists its changed line
   ranges where ranges exist, rendered from the `:lines` records in the
-  newer-version numbering. Deleted files have no newer-version ranges;
-  their line reads per the status rule above without inventing ranges.
+  newer-version numbering. Deleted files show old-side ranges read from
+  the existing `:old-start`/`:old-count` fields, clearly labelled as
+  old (Q11); no ranges are invented.
 - Per Q7 (R8): every file entry carries `:status` as part of the entry
   contract, renames included. Rename entries keep their existing
   `:from`/`:to`/`:similarity` fields; a rename line names both paths so
@@ -136,6 +163,10 @@ alphabetically:
   mistaken for "no data".
 - Files without an extension form their own group; its placement in
   the sort order is a design decision that must be deterministic.
+- An entry whose `:lines` carries `{:error msg}` instead of range
+  records (task 006 D10, refined by D20/D22 — for example a binary
+  change) still appears, with an explicit no-ranges/error marker per
+  R4; the line must not be mistaken for "no changed lines".
 
 ### R7 — Revision identity in the structured result
 
@@ -155,7 +186,11 @@ output must surface it rather than drop it:
 
 - `:error` results (range-level or per-file) render as an explicit,
   greppable line; the CLI error convention for top-level failures is
-  unchanged.
+  unchanged. This includes a non-Clojure entry whose `:lines` holds
+  `{:error msg}` instead of range records (task 006 D10/D20/D22 —
+  for example binary changes): the renderer must handle both shapes of
+  `:lines`, never assume a vector only, and must render the error as
+  an explicit marker per no-silent-degradation.
 - A file whose namespace context is `:absent` or `:incomplete`, and a
   Clojure file whose `:diff` carries `:error`, must not be rendered as
   if fully analysed. The exact wording is a design decision; the rule
@@ -175,7 +210,11 @@ failing on them:
 
 - The entry parser must accept status values beyond today's known set
   rather than erroring, carrying them through so renderers can apply
-  the unknown-status rule (R4).
+  the unknown-status rule (R4). This supersedes task 005 PD-02's
+  candidate convention ("Closed status keyword vocabulary with
+  unknown-is-error rule"), which remains a candidate only: under the
+  granted Q7(a) ruling (2026-12-16) this task's contract binds, and no
+  other record contradicts it.
 - The exact shape of carried unknown statuses is a design decision; it
   must preserve the raw information and be additive to the existing
   entry schema.
@@ -224,22 +263,24 @@ before rendering (the result map is already fully realised).
    error line. The usage message lists both formats; `--help` prints it
    including format selection. (R1)
 3. With text format selected, code changes appear under "ns-name
-   file-path" headers, with one line per added/removed form showing
-   name (or type-plus-range for unnamed forms), type, and a labelled
-   line range — newer version for added, old version for removed. A
-   test pins this for a fixture diff with named and unnamed forms and
-   at least one removal. (R2)
-4. Non-code lines appear grouped by extension, groups alphabetical,
-   each naming its file with a status marker and its changed line
-   ranges where they exist; mode-only/empty changes still produce an
-   explicit line; rename lines name both paths. A test pins this for a
-   fixture with at least two extensions and one mode-only change.
-   (R3)
-5. An unknown namespace state, a per-file error, and an unknown entry
-   status all render as visible markers, never silently omitted or
-   guessed. Tests pin each; the unknown-status test feeds an entry with
-   a status outside the known set through the parser without error.
-   (R4, R8)
+   file-path" headers sorted by current-locale collation, with one line
+   per added/removed form showing name (or type-plus-range for unnamed
+   forms), type, and a labelled line range — newer version for added,
+   old version for removed. A test pins this for a fixture diff with
+   named and unnamed forms and at least one removal. (R2)
+4. Non-code lines appear grouped by extension, groups in
+   current-locale collation order, each naming its file with a status
+   marker and its changed line ranges where they exist; deleted files
+   show old-side ranges labelled as old; mode-only/empty changes still
+   produce an explicit line; rename lines name both paths. A test pins
+   this for a fixture with at least two extensions, one mode-only
+   change, and one deletion. (R3)
+5. An unknown namespace state, a per-file error, a non-Clojure entry
+   whose `:lines` is `{:error msg}` (binary or forced-error fixture),
+   and an unknown entry status all render as visible markers, never
+   silently omitted or guessed. Tests pin each; the unknown-status test
+   feeds an entry with a status outside the known set through the
+   parser without error. (R4, R8)
 6. Two renders of the same result map produce byte-identical text;
    tests assert determinism by double-render. (R5)
 7. The renderer is callable from library code with a hand-built result
@@ -275,10 +316,11 @@ of data, unnamed forms and unknown states that must still be legible.
 Incidental — none identified if the renderer stays a pure function of
 the result map; any git or filesystem access in the renderer would add
 incidental complexity and violates R5/R6. The Q1 ruling adds inherent
-complexity: removed entries need old-side positions, which today's
-comparison result does not carry. Q7 adds scope beyond rendering: an
-entry-contract extension in `changed-files`, though it is additive and
-small.
+complexity in labelling only: removed entries already carry before-side
+`:location` (task 009 PD-04; see R2), and the renderer must present it
+as clearly labelled old-version ranges. Q7 adds scope beyond rendering:
+an entry-contract extension in `changed-files`, though it is additive
+and small.
 
 ## Open questions for design (not scope-changing)
 
@@ -287,7 +329,9 @@ small.
   and per-file errors.
 - Exact schema shape of the revision-identity addition (SHA, input
   ref, or both; key names).
-- How old-side locations for removed entries are exposed (shape of the
-  schema addition under R2/Q1).
+- How old-side locations for removed entries are rendered (labeling
+  and any multi-line span presentation under R2/Q1); the positions
+  themselves are already in each removed entry's `:location` (task 009
+  PD-04), so no schema addition is needed.
 - Shape of unknown-status carry-through in the entry contract (R8):
   what a parsed-but-unknown entry looks like in EDN.
