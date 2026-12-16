@@ -45,6 +45,26 @@ a closed set of rules, recorded as project decisions (PD-01, PD-02):
 Cross-file distinguishability comes from the enclosing per-file
 entry's `:path`; form descriptions carry no file identity.
 
+Metadata and docstrings are form content: an edit to either is one
+removal plus one addition, like any code edit (PD-03). Doc strings are
+never special-cased in detection; they are output-only descriptive
+projections.
+
+## Namespace context
+
+The `compare-top-level-forms` result carries a per-side namespace
+context for each side of the comparison:
+
+- `:before` and `:after`, each `{:namespace ns-or-nil :ns-analysis
+  status}`. `ns-or-nil` is the namespace string or explicit `nil` when
+  absent, so absence is never silent (PD-04).
+- `status` is `:plain` when a top-level `ns` form names the namespace;
+  `:absent` when no such form exists and no reader conditionals are
+  present; `:incomplete` when top-level reader conditionals may hide an
+  `ns` form.
+
+An `ns` rename is therefore visible as two differing contexts.
+
 ## Deferred decisions
 
 Further decisions are deliberately deferred to later tasks:

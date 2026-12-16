@@ -42,13 +42,21 @@ bb diff <before> <after>
 
 On success, the tool prints one EDN map with `:files` — one entry per
 changed file — to standard output and exits 0. Each changed Clojure
-file's entry carries a `:diff` key: description entries that report
-name, type, doc, source line range, and an occurrence label for
-unnamed forms. Full form text is never included. Non-Clojure files get
-changed-line records instead. On failure (wrong number of arguments,
-outside a git repository, or an unknown revision), it prints one error
-line starting with `structdelta:` to standard error, writes nothing to
-standard output, and exits 1.
+file's entry carries a `:diff` key with two parts:
+
+- `:before` and `:after` — the per-side namespace context:
+  `{:namespace ns-or-nil :ns-analysis status}`. The namespace string,
+  or explicit `nil` when absent; status is `:plain`, `:absent`, or
+  `:incomplete` when reader conditionals block plain extraction.
+- Description entries that report name, type, doc, source line range,
+  and an occurrence label for unnamed forms. A change to any form part
+  — including metadata or a docstring — is one removal plus one
+  addition, like any code edit. Full form text is never included.
+
+Non-Clojure files get changed-line records instead. On failure (wrong
+number of arguments, outside a git repository, or an unknown revision),
+it prints one error line starting with `structdelta:` to standard
+error, writes nothing to standard output, and exits 1.
 
 The same command is available under Clojure:
 
