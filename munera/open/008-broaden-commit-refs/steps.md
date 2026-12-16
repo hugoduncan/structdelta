@@ -2,11 +2,11 @@
 
 ## Code-shaper review (twelfth pass, 2026-12-15)
 
-- [ ] Wrap `path` in `(pr-str path)` inside `not-a-repo-error`
+- [x] Wrap `path` in `(pr-str path)` inside `not-a-repo-error`
       (`git.clj`): every other error message that names user-supplied
       input uses `pr-str`; this function is the exception
       (consistency: data shapes)
-- [ ] Rename `cli-equivalence!` to `assert-cli-equivalence!` in
+- [x] Rename `cli-equivalence!` to `assert-cli-equivalence!` in
       `cli_test.clj`: siblings use the `assert-*!` prefix pattern
       (consistency: naming)
 

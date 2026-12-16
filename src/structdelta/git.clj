@@ -94,7 +94,7 @@
 (defn not-a-repo-error
   "Return the standard error message for a path that is not inside a git repository."
   [path]
-  (str path ": not a git repository"))
+  (str (pr-str path) ": not a git repository"))
 
 (defn- repo-or-error
   "Return nil when repo-path is a git repository, else an

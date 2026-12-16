@@ -83,7 +83,7 @@
             r (run-cli [sha1 "no-such-ref"] repo)]
         (assert-cli-failure! "bad-revision" r "cannot resolve revision: \"no-such-ref\"")))))
 
-(defn- cli-equivalence!
+(defn- assert-cli-equivalence!
   "Assert r meets the D-07 success shape and equals the oracle run:
   exit 0, empty stderr, one EDN diff on stdout identical to the
   full-SHA baseline. label identifies the case in failures."
@@ -140,13 +140,13 @@
                  ["tag with commit peel" "v1.0^{commit}"]
                  ["qualified tag ref" "refs/tags/v1.0"]
                  ["numeric reflog entry" "HEAD@{1}"]]]
-          (cli-equivalence! label baseline (run-cli [rev sha2] repo)))
+          (assert-cli-equivalence! label baseline (run-cli [rev sha2] repo)))
         ;; Commit-2 forms in the after position:
         (doseq [[label rev]
                 [["HEAD" "HEAD"]
                  ["abbreviated SHA" abbrev]
                  ["qualified branch ref" (str "refs/heads/" branch)]]]
-          (cli-equivalence! label baseline (run-cli [sha1 rev] repo)))))))
+          (assert-cli-equivalence! label baseline (run-cli [sha1 rev] repo)))))))
 
 (deftest failure-option-looking-revision
   ;; A3 at the CLI: option-looking inputs are reported as unresolvable,

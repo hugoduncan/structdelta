@@ -60,14 +60,20 @@ built here; it is named below.
 
    - **Name** (`R1`, Q4). Recognised definition-like heads (fixed set,
      documented as a project decision — see the Naming section below).
-     For those heads the name is read from the first argument after the
-     head, skipping intervening metadata nodes and any leading string
-     docstring: a plain symbol child is taken as the name; for
-     multi-arity function forms the name position may be a vector of
-     symbols, in which case its first element is the name. If the name
+     For value-binding heads (`def` and friends) the name is the first
+     argument after the head, skipping intervening metadata nodes: a
+     plain symbol child is taken as the name. For definition heads with
+     optional docstring (`defn`, `defn-`, `defmacro`) the order follows
+     Clojure semantics — optional metadata, then an optional leading
+     string docstring, then the name; the first plain symbol after any
+     intervening metadata and at most one leading string is taken as the
+     name. In valid Clojure these heads always take a plain symbol as
+     their name (arity vectors follow the name); a vector in the name
+     position (only possible in malformed forms such as `(defn ([x] x))`)
+     means the form degrades to unnamed — it is never misreported as
+     named with a parameter symbol (R2 failure semantics). If the name
      position holds anything else, or the head is unrecognised or
-     non-symbolic, the form is unnamed — it is never misreported as
-     named (R2 failure semantics).
+     non-symbolic, the form is likewise unnamed.
 
    - **Occurrence label** (`R1`, Q5, QA6). For unnamed forms only: a
      1-based index among *identical* unnamed forms within one output
@@ -95,11 +101,18 @@ built here; it is named below.
    identity or change detection. Two fixed conventions only:
 
    - `^{:doc "..."}` metadata on the form: read the `:doc` key of the
-     top-level `:meta` map(s) directly off the node.
+     top-level `:meta` map(s) directly off the node. The convention is
+     positional-independent (it reads metadata off the node, not by
+     position relative to the name), so `(defn ^{:doc "d"} foo ...)`
+     and `(defn ^:private ^{:doc "d"} foo ...)` both yield `:doc` "d".
    - Leading string docstring: present for forms whose head is a
      recognised *docstring-taking* definition symbol (`defn`, `defn-`,
-     `defmacro`) — the first argument after the name position, if it is
-     a plain string node, is the doc. It is deliberately NOT read for
+     `defmacro`) — following Clojure semantics the optional leading
+     string precedes the name (after any intervening metadata), so the
+     design walks the pre-name children in order: skip metadata nodes;
+     at most one leading plain string, if present, is the doc; the
+     following plain symbol is the name. It is deliberately NOT read
+     for
      other heads (for example `(def x "doc" 1)`, where the string is
      the value), so an absent doc never stands in for an unexamined
      one: absent means "no doc by these conventions", which is precise,

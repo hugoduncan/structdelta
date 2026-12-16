@@ -432,3 +432,12 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 ## Code-shaper review (twelfth pass, 2026-12-15)
 
 - added 2 steps to be addressed
+
+## Code-shaper review (twelfth pass) — 2026-12-15
+
+- `not-a-repo-error` now wraps `path` in `(pr-str path)`, matching the
+  other user-input error messages (consistency: data shapes). Existing
+  tests match by regex/includes?, so no test changes needed.
+- Renamed `cli-equivalence!` to `assert-cli-equivalence!` in
+  `cli_test.clj` (definition plus both call sites) to match the
+  `assert-*!` sibling pattern.
