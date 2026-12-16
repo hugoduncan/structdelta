@@ -219,6 +219,28 @@
       (is (= {:added [] :removed []}
              (structdelta.core/compare-top-level-forms src src))))))
 
+(deftest form-value-metadata-participates-in-conversion
+  ;; Task 009 slice 1: metadata on a top-level form is no longer
+  ;; stripped; it becomes [:structdelta.core/meta <metadata-form>
+  ;; <annotated-form>]. Reaching through the private vars matches the
+  ;; established pattern used by top-level-forms-extraction.
+  (testing "top-level metadata converts to the meta sentinel"
+    (is (= [[:structdelta.core/meta {:doc "d"} 42]]
+           (#'structdelta.core/top-level-forms
+            (#'structdelta.core/parse-root "^{:doc \"d\"} 42")))))
+  (testing "nested metadata is retained at its nested position"
+    (is (= [(list 'def [:structdelta.core/meta :private 'x] 1)]
+           (#'structdelta.core/top-level-forms
+            (#'structdelta.core/parse-root "(def ^:private x 1)")))))
+  (testing "R5: an edit that changes only metadata is visible"
+    ;; Two otherwise identical sources differing only in metadata
+    ;; convert to different values, so change detection sees the edit.
+    (let [r (structdelta.core/compare-top-level-forms
+             "(def x 1)"
+             "(def ^:private x 1)")]
+      (is (= 1 (count (:removed r))))
+      (is (= 1 (count (:added r)))))))
+
 (deftest compare-odd-map-does-not-throw
   (testing "odd-length map is handled without exception"
     (is (= {:added [] :removed []}
