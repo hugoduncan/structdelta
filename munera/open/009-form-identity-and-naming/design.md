@@ -54,18 +54,20 @@ built here; it is named below.
      `((fn [] 1))`).
 
      Verified against rewrite-clj 1.3.59: it does NOT expose reader
-     conditionals as their own node tag — a top-level `#?(:clj ...)` is
-     a `:reader-macro` node whose first child token is `?`, the same tag
-     tagged literals (`#foo x`) carry, and `#?@[:a]` likewise. A
-     dedicated `:reader-conditional` sentinel therefore cannot be keyed
-     on node tag alone; it is derived from that marker (a top-level
-     `:reader-macro` node whose first child token is the symbol `?`).
-     Tagged literals with a literal name `?` would then misreport as
-     reader conditionals — an accepted edge case, consistent with the
-     existing sentinel-collision notes. Top-level reader conditionals
-     (including `#?(:clj (defn ...))`, so also definition-guarding
-     conditionals per QA7) get type `:reader-conditional` and are
-     unnamed; naming through conditionals stays out of scope (QA7). The
+     conditionals as their own node tag — a top-level `#?(:clj ...)` and
+     a splicing `#?@(...)` are both `:reader-macro` nodes whose first
+     child token is `?` or `?@` respectively, the same tag tagged
+     literals (`#foo x`) carry. A dedicated `:reader-conditional`
+     sentinel therefore cannot be keyed on node tag alone; it is derived
+     from that marker (a top-level `:reader-macro` node whose first child
+     token is the symbol `?` or `?@`). Tagged literals with a literal name
+     `?` would then misreport as reader conditionals — an accepted edge
+     case, consistent with the existing sentinel-collision notes. Top-level
+     reader conditionals (including `#?(:clj (defn ...))`, so also
+     definition-guarding conditionals per QA7) get type `:reader-conditional`
+     and are unnamed; naming through conditionals stays out of scope
+     (QA7), and QA7's degrade-to-unnamed rule applies identically to
+     splicing conditionals. The
      same marker drives the concept-5 `:incomplete` ns status, which
      likewise keys on top-level reader-conditional nodes regardless of
      node tag.
@@ -158,7 +160,7 @@ absence is never silent (R3); `status` is `:plain`, `:absent`, or
    plain symbol, that symbol's name (as a string) is the namespace and
    status is `:plain`. If no such form exists: when the file contains
    any top-level reader conditional (the same marker as concept 2 — a
-   top-level `:reader-macro` node starting with `?`), status is `:incomplete`
+   top-level `:reader-macro` node starting with `?` or `?@`), status is `:incomplete`
    (the ns may be hidden inside one — QA4); otherwise status is
    `:absent`. A candidate `ns` whose name position is not a plain
    symbol likewise degrades to absent namespace with `:incomplete`

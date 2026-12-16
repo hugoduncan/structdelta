@@ -47,9 +47,10 @@ project promotion unless stated otherwise.
   would need nested traversal for no acceptance-criteria benefit.
 
 - TD-08: rewrite-clj 1.3.59 has no dedicated reader-conditional node tag
-  (verified): `#?(:clj ...)` parses as a `:reader-macro` node whose first
-  child is the token `?`, same tag as `#foo x` and `#?@[...]`. Reader
-  conditionals are therefore detected by that marker, typed `:reader-conditional`
+  (verified): `#?(:clj ...)` and splicing `#?@(...)` both parse as
+  `:reader-macro` nodes whose first child is the token `?` or `?@`, same
+  tag as `#foo x`. Reader conditionals are therefore detected by that
+  marker (first child token `?` or `?@`), typed `:reader-conditional`
   in entries (a distinct sentinel from `:reader-macro`, which stays for
   tagged literals), unnamed per QA7; a tagged literal literally named `?`
   would misreport — accepted edge case. TD-07's "reader-conditional node"
