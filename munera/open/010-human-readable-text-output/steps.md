@@ -33,25 +33,25 @@
 
 ## Slice 3: the text renderer
 
-- [ ] Create `structdelta.text` with public `render-result` /
+- [x] Create `structdelta.text` with public `render-result` /
       `render-entry`, private D8 marker table; total function — never
       throws on its argument map (AC7, TD-11)
-- [ ] Header rule: short-SHA = first 8 chars of `:sha`; missing or
+- [x] Header rule: short-SHA = first 8 chars of `:sha`; missing or
       partial `:revisions` → `(no revision identity)` placeholder per
       slot (D4/TD-11); pin in fixtures
-- [ ] Code section: group headers incl. `(unknown ns)`,
+- [x] Code section: group headers incl. `(unknown ns)`,
       `[ns analysis incomplete]`, `<from> → <to>` renamed-file header
       (Q13); `+`/`-` lines, added-before-removed per file, named vs
       unnamed shape (Q6), old-labelled removal ranges from PD-04
       `:location`, `lines n` / `lines n–m` ranges; per-file
       `:diff {:error msg}` → `! error:` marker (D7)
-- [ ] Other-changes section: extension groups, `(no extension)` group
+- [x] Other-changes section: extension groups, `(no extension)` group
       first; M/A/D lines with old/new-labelled ranges; rename renders
       `R <from> → <to>` with no range text (Q14); mode-only/empty
       explicit marker; `:lines {:error msg}` marker; unknown status
       `? [status X]`; copy-style two-path unknowns `? [status C100]
       from → to` (D5/D6/D8)
-- [ ] Ordering: plain `(compare a b)` on group labels with file-path
+- [x] Ordering: plain `(compare a b)` on group labels with file-path
       tiebreak, code section first; double render byte-identical (D9,
       AC6) — **unblocked 2026-12-16**: human decided simple alphabetical
       (plain codepoint compare); Q9/Q10 and design D9 amended

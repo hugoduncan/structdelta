@@ -87,3 +87,22 @@
 <!-- IMPLEMENTATION_BLOCKER: END -->
 
 - resolution (2026-12-16, human decision): use simple alphabetical sort — plain codepoint `(compare a b)` on group labels, file-path tiebreak kept; no collation library, identical ordering on both runtimes. Q9/Q10 revised in requirements.md, design D9 and grouping section amended, plan slice 3 step 5 updated, steps.md ordering item unblocked (commit d01f504). Resume implementation from slice 3.
+
+- 2026-12-16: slice 3 implemented — structdelta.text with public
+  render-result/render-entry (TD-09 names) and the D8 marker table as
+  one private map; total on its argument (pathless entries, foreign
+  :diff/:lines shapes and non-map arguments all render markers, never
+  throw — TD-11). Header short-SHA fixed at 8 chars with per-slot and
+  whole-map absence placeholders (D4/TD-07/TD-11); code section
+  renders named/unnamed forms (Q6), added-before-removed, old-labelled
+  removal ranges (Q1), renamed-file `<from> → <to>` headers (Q13) and
+  `(unknown ns)` / `[ns analysis incomplete]` markers read from the
+  :after side; other-changes section renders M/A/D lines with
+  old/new-labelled spans, rename paths-only (Q14), mode-only explicit
+  marker, `:lines {:error}` error line, unknown/copy status markers
+  (D5/D8); groups ordered by plain codepoint compare with file-path
+  tiebreak (D9). 25 new unit tests in text_test pin every D8 condition,
+  Q6/Q13/Q14 rulings, header shapes and double-render determinism.
+  Suite green under bb test and clj -M:test (178 tests). Note: a
+  keyword-as-cond-test truthiness bug found during development — the
+  status dispatch now uses equality tests with an explanatory comment.
