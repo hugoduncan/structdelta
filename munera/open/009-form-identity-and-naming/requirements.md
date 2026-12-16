@@ -46,8 +46,10 @@ docs/architecture.md.
 The following were asked of the human owner and answered on
 2026-12-15; they are binding for design:
 
-- Q1: doc-aware change detection — a changed doc string IS a form
-  change (one removal + one addition, each showing its own doc).
+- Q1: doc strings are content, not a special case — any metadata edit
+  (doc or otherwise) reports as a form change (one removal + one
+  addition). See R5; this supersedes the initial framing of the question
+  which assumed a metadata-stripping pipeline.
 - Q2: line ranges are display-only; position never affects what counts
   as changed.
 - Q3: entries REPLACE full form text — `:added`/`:removed` carry only
@@ -98,12 +100,16 @@ The following were asked of the human owner and answered on
   appear in the file being analysed). Line ranges are display-only:
   they never feed change detection (Q2 ruling). Entries do NOT carry
   full form text (Q3 ruling).
-- R5. Doc strings are extracted from metadata attached to definition
-  forms (for example `^{:doc "..."}` or a leading string argument of
-  `defn`). The extraction rules must be documented. Doc strings
-  participate in change detection: a doc-string-only edit reports as
-  one removal and one addition, each entry showing its own doc string
-  (Q1 ruling). This applies consistently in both directions.
+- R5. Metadata is part of the form, like any other content. The current
+  pipeline strips metadata during conversion; this task removes that
+  stripping so a `^{:doc "..."}` edit is a content change reported
+  exactly like a code edit (one removal + one addition). A leading
+  string docstring — `(defn foo "doc" [] 1)` — is already an ordinary
+  child node and needs no special handling. There are no doc-specific
+  extraction rules; the rule is uniform: whatever survives parsing is
+  part of the form's identity and change detection. (Configurable
+  metadata *treatment* — e.g. ignoring metadata by option — remains out
+  of scope, per the project requirements' deferral.)
 
 ### Compatibility and determinism
 
@@ -117,9 +123,10 @@ The following were asked of the human owner and answered on
 
 Resolved by the human rulings above:
 
-- Information richness versus churn: ruled — doc strings participate in
-  change detection (Q1); line ranges do not (Q2). Reformatting that
-  only moves line numbers therefore still reports no form changes.
+- Information richness versus churn: ruled — all parsed content,
+  including metadata, participates in change detection (Q1, R5); line
+  ranges do not (Q2). Reformatting that only moves line numbers or adds
+  comments therefore still reports no form changes.
 - Backward compatibility versus usefulness: ruled — replace full form
   text with identity/descriptive fields, accepting a breaking change to
   task 001's output shape (Q3). Callers who need content must re-read
@@ -196,8 +203,10 @@ Each case verified by a test.
 | Input | Expected result | Verifies |
 |---|---|---|
 | Named `defn` added/removed | entry carries name, type `defn`, no doc, line range of the form; no full form text | R1, R2, R4 |
+| Doc string shown in entry | an added/removed defn with a doc (leading or `^{:doc}`) shows its doc in the entry; absence of doc is reported as absent, never silently dropped | R4 |
 | Same file with one body-only edit to a named defn | change reported as removal+addition; descriptive fields otherwise equal | R5, R7 |
-| Doc-string-only edit | reported as one removal and one addition, each entry showing its own doc string (both directions) | R1, R5 |
+| Doc-string-only edit (leading string) | reported as one removal and one addition, each entry showing its own doc (both directions) | R5 |
+| Metadata-only edit (`^{:...}` on any form) | reported as a content change, same as code | R5 |
 | Reformatting that only moves line numbers | no form changes reported | Q2 ruling |
 | Unnamed form (bare vector) changed | entry marked unnamed with a distinct occurrence label; repeated identical unnamed forms distinguished | R1, Q5 |
 | Redefinition of the same name | all occurrences reported with their names | R1 |
@@ -220,8 +229,8 @@ Inherent complexity:
 Incidental complexity to avoid:
 
 - Building a general form-matching engine before it is asked for.
-- Reformatting or rewriting the conversion pipeline beyond what doc
-  strings require.
+- Reformatting or rewriting the conversion pipeline beyond what keeping
+  metadata requires.
 
 Risks:
 
@@ -239,6 +248,6 @@ design should record this per the create-task skill.
 
 None blocking. All trade-offs resolved by the human rulings recorded
 above; design must implement them and record the resulting decisions
-(form identity/naming scheme, recognised head-symbol set, doc extraction
-rules, output entry schema) in the Systura model, promoting the deferred
-"Form identity and matching rules" architecture decision.
+(form identity/naming scheme, recognised head-symbol set, output entry
+schema) in the Systura model, promoting the deferred "Form identity and
+matching rules" architecture decision.
