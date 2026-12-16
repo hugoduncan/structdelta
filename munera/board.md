@@ -3,6 +3,7 @@
 ## Open
 
 - [ ] 008 - Broaden accepted commit refs to git rev-parse syntax (`open/008-broaden-commit-refs`)
+- [ ] 009 - Form identity and naming in diff output (`open/009-form-identity-and-naming`)
 
 ## Closed
 
