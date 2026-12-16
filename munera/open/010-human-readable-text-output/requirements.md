@@ -82,6 +82,11 @@ binding for design:
   identities delivered by R7; the version marker remains deferred to a
   separate future task, as task 009 already scoped it). No requirement
   here may cite a version marker as satisfied.
+- Q13 [requirements review, requirements-questions.md]: a renamed
+  Clojure file's "ns-name file-path" group header shows both old and
+  new paths (`:from` → `:to`), matching R3's rename treatment for
+  non-code files. No acceptance criterion may skip a renamed Clojure
+  file.
 
   Note on Q9/Q10: "current locale" makes group order deterministic per
   run but potentially different across machines with different locales.
@@ -139,7 +144,8 @@ For each changed Clojure file's `:diff`:
   design decision.
 - Code changes are grouped under "ns-name file-path" headers: one group
   per namespace/file pair (Q2). Group headers are sorted using the
-  current locale's collation order (Q10). A file whose ns context is
+  current locale's collation order (Q10). A renamed Clojure file's
+  header shows both old and new paths (Q13). A file whose ns context is
   unknown (`:absent`/`:incomplete`) still renders, with an explicit
   unknown marker in the ns position of its header — never dropped,
   never silently attributed.
@@ -273,7 +279,8 @@ before rendering (the result map is already fully realised).
    per added/removed form showing name (or type-plus-range for unnamed
    forms), type, and a labelled line range — newer version for added,
    old version for removed. A test pins this for a fixture diff with
-   named and unnamed forms and at least one removal. (R2)
+   named and unnamed forms, at least one removal, and one renamed
+   Clojure file whose header shows both old and new paths (Q13). (R2)
 4. Non-code lines appear grouped by extension, groups in
    current-locale collation order, each naming its file with a status
    marker and its changed line ranges where they exist; deleted files
