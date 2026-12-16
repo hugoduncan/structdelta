@@ -258,7 +258,22 @@
   (testing "a doc candidate with no following name claims no doc"
     (let [r (structdelta.core/compare-top-level-forms "" "(defn \"just a string\")")]
       (is (= [{:name nil :type :defn :doc nil}]
-             (map #(select-keys % [:name :type :doc]) (:added r)))))))
+             (map #(select-keys % [:name :type :doc]) (:added r))))))
+  (testing "a multi-metadata run merges maps and keeps the tail name"
+    ;; F3 regression (TD-10): several headings before the name nest as
+    ;; rewrite-clj wrapper chains; the merged run yields the tail symbol
+    ;; as the name and the first ^{:doc} map's string as the doc.
+    (doseq [src ["(def ^:dynamic ^{:doc \"m\"} v 1)"
+                 "(def ^:dynamic\n  ^{:doc \"m\"}\n  v\n  1)"
+                 "(def ^:dynamic ^:immediate ^{:doc \"m\"} v 1)"]]
+      (is (= [{:name "v" :type :def :doc "m"}]
+             (map #(select-keys % [:name :type :doc])
+                  (:added (structdelta.core/compare-top-level-forms "" src))))
+          (str "expected merged-run entry for: " src)))
+    (is (= [{:name "foo" :type :defn :doc "d"}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(defn ^:private ^{:doc \"d\"} foo [] 1)")))))))
 
 (deftest compare-unnamed-form-occurrence-labels-succeeds
   ;; Unnamed forms carry a per-list occurrence label: identical

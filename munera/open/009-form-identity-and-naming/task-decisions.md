@@ -66,3 +66,14 @@ project promotion unless stated otherwise.
   post-name wins. Concept 2/4, the Naming section, PD-02/PD-03 and
   docs/architecture.md updated to match. This closes the open owner
   flag from the Slice 2 implementation note about docstring position.
+
+- TD-10 (2026-12-16, owner ruling; implements review finding F3):
+  a leading run of multiple metadata headings before the name merges —
+  read the first heading, then treat the remaining headings recursively.
+  rewrite-clj nests each heading with what follows it, so the reader
+  descends wrapper chains: maps contribute their string `:doc` (first
+  wins), and the innermost plain-symbol tail is the name.
+  `(def ^:dynamic ^{:doc "m"} v 1)` now yields `{:name "v" :type :def
+  :doc "m"}`. Non-symbol tails still degrade to unnamed. Supersedes the
+  old trailing-name-node single-heading rule; regression coverage added
+  in compare-metadata-region-boundaries-succeeds.

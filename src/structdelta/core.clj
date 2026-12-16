@@ -174,30 +174,80 @@
   docstring definition heads, and ns (TD-06)."
   (into (into value-binding-heads docstring-definition-heads) '#{ns}))
 
-(defn- trailing-name-node
-  "The last child of a metadata node when it is a plain symbol, else
-  nil. rewrite-clj groups each metadata form with what follows it, so
-  the definition name in `(defn ^{:doc \"d\"} foo ...)` sits inside
-  the metadata node's nested children. A vector, string, or keyword in
-  the name position (malformed input only) degrades to unnamed: never
-  a name."
+(defn- meta-doc-in-node
+  "Scan one metadata node and its nested metadata children for a map
+  form with a string :doc key; return the first such doc or nil."
   [c]
-  (when (= :meta (node/tag c))
-    (let [[_ & rest-nodes] (seq (filtered-children c))]
-      (when-let [last-node (peek (vec rest-nodes))]
-        (when (and (= :token (node/tag last-node))
-                   (symbol? (try (node/sexpr last-node)
-                                 (catch Exception _ nil))))
-          last-node)))))
+  (some (fn [k]
+          (case (node/tag k)
+            :meta (meta-doc-in-node k)
+            :map  (let [s (try (node/sexpr k) (catch Exception _ nil))]
+                    (when (string? (:doc s)) (:doc s)))
+            nil))
+        (filtered-children c)))
+
+(defn- meta-region-tail
+  "The last non-metadata child of a metadata node, or nil: rewrite-clj
+  groups each heading with what follows it, so the run's tail — the
+  name — sits at the end of the innermost wrapper."
+  [meta-node]
+  (->> meta-node
+       filtered-children
+       (remove (fn [k] (= :meta (node/tag k))))
+       last))
+
+(defn- meta-heading-doc
+  "The first :doc string found in a metadata node's own nested forms:
+  maps and deeper metadata are scanned in order, so the merged run is
+  read first-to-last (TD-10). Returns nil when none. This scans heading
+  content only; the tail name is never claimed as a doc."
+  [meta-node]
+  (some (fn [k]
+          (case (node/tag k)
+            :meta (meta-heading-doc k)
+            :map  (let [s (try (node/sexpr k) (catch Exception _ nil))]
+                    (when (string? (:doc s)) (:doc s)))
+            nil))
+        (filtered-children meta-node)))
+
+(defn- read-meta-region
+  "Read the leading metadata run of a child sequence and return
+  [name-node doc] (TD-10, owner ruling 2026-12-16). The run's maps are
+  merged: read the first heading, then treat the remaining headings
+  recursively. rewrite-clj groups each heading with what follows it, so
+  a run like `^a ^b v` nests as (^a (^b v)); the reader descends to the
+  innermost wrapper, where a plain-symbol tail is the name and any map
+  on the way down contributes its string :doc. A non-symbol tail ends
+  the region unnamed; never guess. Returns [nil nil] when no metadata
+  run exists."
+  [children]
+  (when (= :meta (node/tag (first children)))
+    (loop [region (first children)]
+      (let [tail (meta-region-tail region)
+            nested (->> region filtered-children
+                        (filter (fn [k] (= :meta (node/tag k))))
+                        last)]
+        (cond
+          ;; A deeper wrapper carries the rest of the run: recurse.
+          nested
+          (recur nested)
+
+          ;; A plain-symbol tail is the name; any other tail degrades
+          ;; to unnamed.
+          (and tail (symbol? (token-sexpr tail)))
+          [tail (meta-heading-doc region)]
+
+          :else
+          [nil (meta-heading-doc region)])))))
 
 (defn- pre-name-walk
   "Walk the children after a head node and return [name-node doc].
-  Skip metadata nodes; for docstring-taking heads accept at most one
-  leading plain string as a doc candidate; require a following plain
-  symbol as the name. A string not followed by a plain symbol, or any
-  other non-metadata child before a name, degrades the whole form to
-  unnamed and claims no doc — a vector in the name position (malformed
-  input only) is never misread as a name."
+  The leading metadata run is read by read-meta-region (merged maps, TD-10):
+  its tail symbol is the name. For docstring-taking heads accept at most
+  one leading plain string as a legacy pre-name doc candidate; a string
+  not followed by a plain symbol, or any other non-metadata child before
+  a name, degrades the whole form to unnamed and claims no doc — a vector
+  in the name position (malformed input only) is never misread as a name."
   [children docstring-take?]
   (loop [[c & cs] children name-node nil doc nil string-seen? false]
     (cond
@@ -209,13 +259,9 @@
       (= :meta (node/tag c))
       (if name-node
         (recur cs name-node doc string-seen?)
-        ;; Rewrite-clj groups each metadata form with what follows it,
-        ;; so the definition name sits inside this metadata node's
-        ;; nested children (see trailing-name-node). Degrade to
-        ;; unnamed when that position is not a plain symbol.
-        (if-let [inner-name (trailing-name-node c)]
-          [inner-name doc]
-          [nil nil]))
+        ;; read-meta-region merges the run and finds the tail name.
+        (let [[inner-name inner-doc] (read-meta-region (list* c cs))]
+          [inner-name (when inner-name (or inner-doc doc))]))
 
       ;; At most one leading plain string; only for docstring-taking
       ;; heads. The doc is claimed later, only if a plain symbol
@@ -251,18 +297,6 @@
            (symbol? (try (node/sexpr c) (catch Exception _ nil))))
       (conj acc c)
       :else acc)))
-
-(defn- meta-doc-in-node
-  "Scan one metadata node and its nested metadata children for a map
-  form with a string :doc key; return the first such doc or nil."
-  [c]
-  (some (fn [k]
-          (case (node/tag k)
-            :meta (meta-doc-in-node k)
-            :map  (let [s (try (node/sexpr k) (catch Exception _ nil))]
-                    (when (string? (:doc s)) (:doc s)))
-            nil))
-        (filtered-children c)))
 
 (defn- explicit-meta-doc
   "Explicit ^{:doc \"...\"} doc from a node's leading metadata region,
@@ -334,9 +368,9 @@
                                (post-name-docstring children))]
                 {:name (when name-node (str (node/sexpr name-node)))
                  :type type
-                 ;; Post-name string wins, then pre-name string, then
-                 ;; explicit metadata — matching the compiler's order.
-                 :doc  (or post-doc doc meta-doc)})
+                 ;; Post-name string wins, then explicit metadata, then
+                 ;; a legacy pre-name string — per the 2026-12-16 ruling.
+                 :doc  (or post-doc meta-doc doc)})
               ;; Unrecognised head: unnamed, typed by the head keyword.
               {:name nil :type type :doc nil}))
           ;; List with no head or a non-symbol head: never named.

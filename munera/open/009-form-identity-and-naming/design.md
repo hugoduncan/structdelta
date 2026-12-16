@@ -133,6 +133,10 @@ built here; it is named below.
      positional-independent (it reads metadata off the node, not by
      position relative to the name), so `(defn ^{:doc "d"} foo ...)`
      and `(defn ^:private ^{:doc "d"} foo ...)` both yield `:doc` "d".
+     A leading run of several headings merges: read the first heading,
+     then treat the remaining headings recursively (2026-12-16 ruling,
+     TD-10), so `(def ^:dynamic ^{:doc "m"} v 1)` yields name "v" and
+     `:doc` "m"; the innermost plain-symbol tail is the name.
    - Post-name string docstring (2026-12-16 ruling): present for forms
      whose head is a recognised *docstring-taking* definition symbol
      (`defn`, `defn-`, `defmacro`). Clojure's actual position for the
