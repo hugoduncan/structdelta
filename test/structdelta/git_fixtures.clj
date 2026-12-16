@@ -59,6 +59,15 @@
           (str "expected error matching " pattern
                " but got: " e)))))
 
+(defn assert-error-mentions-path
+  "Assert result contains :error and its message names repo-path
+  verbatim (A4: the one error identifies the offending repo path)."
+  [result repo-path]
+  (let [e (assert-error-present result)]
+    (when e
+      (is (.contains ^String e repo-path)
+          "the error message names the offending repo path"))))
+
 (defn assert-error-equals-git
   "Pass-through guard for structdelta.core/changed-files-between: the
   facade must report an error equal to a direct structdelta.git-level
@@ -534,11 +543,15 @@
 
 (defn git-supports-sha256?
   "True when this runtime's git accepts --object-format=sha256. Used to
-  skip sha256 acceptance tests cleanly where support is absent."
+  skip sha256 acceptance tests cleanly where support is absent. Probes
+  inside a fresh temp directory: probing the project repo would fail
+  with 'different hash' on sha1 repositories, and probing cwd in
+  general could litter the worktree."
   []
-  (zero? (:exit (run-git-result "." "init" "-q"
-                                "--object-format=sha256"
-                                "--template="))))
+  (fs/with-temp-dir [temp-dir {:prefix "structdelta-sha256-probe"}]
+    (zero? (:exit (run-git-result temp-dir "init" "-q"
+                                  "--object-format=sha256"
+                                  "--template=")))))
 
 (defn create-status-matrix-fixture!
   "Create a git repo in dir whose second commit contains one entry of

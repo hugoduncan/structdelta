@@ -292,7 +292,9 @@
                       non-repo "abc" "def")
             via-git  (structdelta.git/changed-files non-repo "abc" "def")]
 
-        (fx/assert-error-equals-git result via-git "non-repo dir")))))
+        (fx/assert-error-equals-git result via-git "non-repo dir")
+        ;; A4: the one error names the offending repo path.
+        (fx/assert-error-mentions-path result non-repo)))))
 
 (deftest changed-files-between-unknown-revision-gives-error
   (testing "AC3: unknown revision in either argument returns {:error ...}"

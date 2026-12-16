@@ -129,3 +129,27 @@
 ## Implementation review (2026-12-15, second pass)
 
 - added 2 steps to be addressed
+
+## Follow-up steps, second pass (2026-12-15)
+
+- `git-supports-sha256?` fixed: the probe now runs inside a fresh
+  temp directory. The old `"."` probe failed inside this project repo
+  (`fatal: attempt to reinitialize repository with different hash`,
+  exit 128), so `git-supports-sha256?` always reported false under
+  standard invocation and A1b's sha256 branch never ran. Correction to
+  the earlier claim below ("sha256 IS supported, so that path ran for
+  real"): the *fixture* in the test uses `run-git-init-sha256!` on a
+  temp repo, which did run; but the guard predicate itself was broken,
+  so on this machine the sha256 acceptance test had been taking the
+  reason-stating skip path. After the fix, both runtimes report zero
+  skips: the 64-hex assertions execute for real. Verified: `clj -M:test`
+  and `bb test` green (119 tests, 563 assertions).
+- A4 naming check added: `non-repo-path-gives-error` and
+  `changed-files-non-repo-path-gives-error` (git_test.clj) and
+  `changed-files-between-non-repo-dir-gives-error` (core_test.clj) now
+  assert the error message includes the offending repo path verbatim,
+  in addition to the existing `not a git repository` pattern / git-
+  equality match. Implementation: new shared helper
+  `fx/assert-error-mentions-path` in git_fixtures.clj (review
+  suggestion: single-sources the assertion across the three sites).
+- Lint/format: clj-kondo and cljfmt clean (verified before commit).
