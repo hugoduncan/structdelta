@@ -80,3 +80,8 @@
   the JVM and in bb via Java interop" premise is false for this runtime;
   slice 3's locale-collation ordering (Q9/Q10) needs a human decision
   (e.g. plain compare under bb, ICU4J dependency, or revised ordering).
+
+<!-- IMPLEMENTATION_BLOCKER: START -->
+- blocker: design D9's collation ordering depends on java.text.Collator, which is stripped from the GraalVM native-image Babashka binary (v1.13.231): direct interop fails at analysis and reflection finds an empty stub; ICU4J classpath fallbacks also fail in the native image. Slices 3-5 cannot proceed without changing the ordering mechanism, which contradicts frozen design Q9/Q10.
+- required-human-action: decide the cross-runtime collation approach — e.g. add an ICU4J dependency available to both runtimes, use plain compare under bb with Collator on JVM only (accepting order divergence across runtimes), or revise Q9/Q10 to a runtime-independent deterministic ordering — then update design D9 and resume slice 3.
+<!-- IMPLEMENTATION_BLOCKER: END -->
