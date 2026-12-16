@@ -175,6 +175,10 @@
 
 - No material findings. All facets (implementation correctness, test completeness, documentation sweep) pass with no blocking or material issues. Advisory-only items noted: sha256 skip is a reason-stating assertion not a real skip (deliberate, documented); library-level A2 form coverage thinner than CLI (low risk given delegation); optional docstring wording tweak.
 
+## Code-shaper review (fourteenth pass, 2026-12-15)
+
+- added 5 steps to be addressed; facets: simplicity, consistency, robustness reviewed independently per sub-agent on range f586af4^..1e353c9. Dismissed as pre-existing/D4-accepted or already-resolved policy: parse-name-status token-walk depth, run-git plumbing duplication across core/fixtures (S3/S4), error-guard wording centralisation (S5), test docstring volume and fixture-wrapper sprawl (S6/S7), bang-suffix divergence in cli_test helpers (C2)
+
 ## Test review (2026-12-15)
 
 - No new actionable issues: all three facets (well-formedness, coverage, infra

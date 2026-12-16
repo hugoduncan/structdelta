@@ -1,5 +1,47 @@
 # Steps: broaden accepted commit refs
 
+## Code-shaper review (fourteenth pass, 2026-12-15)
+
+- [ ] Guard `diff-revision-range` (`core.clj`) with the repo check before
+      resolving revisions: it calls `git/resolve-revision` without a
+      `repo-or-error` guard, so a non-repo directory yields the misleading
+      `"cannot resolve revision: \"HEAD\""` instead of the standard
+      `"<path>: not a git repository"`. Every other public entry point
+      (`changed-files`, `checkout-revision`) guards first. Expose or reuse
+      the repo guard, and add the missing test
+      `diff-revision-range-non-repo-dir-gives-error` in `core_test.clj`
+      (asserts the error names the path and matches "not a git repository")
+      (robustness: enforceable invariants; closes R1/R4)
+- [ ] Flatten or collapse raw git stderr before surfacing it in error
+      messages (`git.clj`: `perform-checkout`'s init/fetch/checkout
+      failures and the diff-tree failure path pass `(:err r)` verbatim):
+      multi-line or locale-translated stderr flows into `cli.clj/fail!`,
+      which can break D-07's exactly-one-stderr-line contract. Pin C
+      locale in `run-git`'s env map (matching `core.clj/changed-lines-result`)
+      and collapse embedded newlines to spaces (or one summary line) at
+      the surfacing sites (robustness: enforceable invariants)
+- [ ] Extract the temp-dir/checkout lifecycle out of `diff-revision-range`
+      (`core.clj`, ~lines 350–387): the body nests eight levels and tracks
+      both temp dirs through `volatile!` + `try/finally`. Extract a private
+      helper (e.g. `with-two-checkouts`) so the "if second creation fails,
+      first is cleaned up" invariant is local rather than traced through
+      interleaved mutable-state code; the remaining body then reads
+      resolve → list → analyse at ≤3 levels (simplicity: locally
+      comprehensible; robustness: orthogonal concerns)
+- [ ] Deduplicate the resolve-pair idiom and drop the redundant re-resolution:
+      `diff-revision-range` resolves both revisions up front, then
+      `changed-files-between` → `git/changed-files` runs `repo-or-error`
+      plus two more `rev-parse` calls on the already-resolved SHA strings,
+      and the identical "resolve a; conditionally resolve b; merge errors"
+      block exists in both `core.clj` and `git.clj` with divergent binding
+      names (`resolve-error` vs `res-error`). Add one shared pair-resolution
+      helper (or a private diff/list path over resolved SHAs) so the
+      facade skips redundant spawns and the idiom has one definition
+      (simplicity: single responsibility; consistency: idioms/naming)
+- [ ] Rename `not-a-repo-error`'s parameter `path` to `repo-path`
+      (`git.clj`, ~line 96): every other public function in the namespace
+      uses `repo-path` for a repository path (consistency: naming)
+
 ## Code-shaper review (thirteenth pass, 2026-12-15)
 
 - [x] Fix `perform-checkout` (`git.clj`): the fetch source uses raw
