@@ -416,3 +416,5 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 - added `git-environment-is-unset-precondition-succeeds` guard for GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE/GIT_CONFIG_COUNT
 - `assert-error-mentions-path` failure message now includes expected path and actual error
 - `failure-option-looking-revision` pins "cannot resolve revision" in stderr, rejecting usage-echo regressions
+
+- docs review (2026-12-15): no material findings; README, bb.edn doc string, and source docstrings are consistent with the broadened revision acceptance
