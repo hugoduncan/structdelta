@@ -592,3 +592,4 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
     run-git makes ProcessBuilder throw and the test error.
   - Tests green on both runtimes (137 tests, 641 assertions); clj-kondo
     and cljfmt clean. Both steps marked done in steps.md.
+ - review (post-eighth-pass implementation): 3 facets reviewed c950fbb~1..HEAD. No blocking or material findings. All four items correct with non-vacuous tests.
