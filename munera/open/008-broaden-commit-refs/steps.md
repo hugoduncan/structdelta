@@ -1,5 +1,31 @@
 # Steps: broaden accepted commit refs
 
+## Code-shaper review (seventeenth pass, 2026-12-15)
+
+- [ ] Thread the canonical repo path from `prepare-checkout-dir`/
+      `canonicalize-pair` into `perform-checkout` instead of recomputing
+      `(fs/canonicalize repo-path)` there: the duplicate derivation is the
+      only plausible throw source behind `checkout-revision`'s new catch, so
+      passing it as data removes the exception-based flow control (simplicity:
+      xor(computation, flow_control); robustness: policy-validated path not
+      carried into mechanism). Give the remaining catch an honest generic label
+      rather than reusing `"git checkout failed: "`, which names a different
+      cause (consistency/robustness), and reassess whether
+      `checkout-revision-thrown-checkout-deletes-created-dir-succeeds` still
+      guards a reachable state
+- [ ] Record the `directory-not-empty?` policy decision: a failed inspection
+      (e.g. permission error, which would not fail later) is swallowed to
+      `false`, so checkout can proceed into a possibly non-empty directory;
+      separate "refuse when emptiness cannot be verified" from the list-dir
+      mechanism (tri-state return or propagate into the uniform `{:error msg}`
+      shape), and drop the dead single-arity of `canonicalize-one` whose `"path"`
+      label is off-vocabulary and has no caller (robustness: policy/mechanism;
+      simplicity/consistency: local comprehension, naming)
+- [ ] Apply the `one-line` idiom at the remaining raw-`ex-message` catch sites
+      in core.clj (`changed-lines-result` outer catch, `parse-root`,
+      `analyse-clojure-entry`, `with-two-checkouts`) or record that multi-line
+      throw messages are accepted there (consistency: idioms)
+
 ## Code-shaper review (fourteenth pass, 2026-12-15)
 
 - [x] Guard `diff-revision-range` (`core.clj`) with the repo check before

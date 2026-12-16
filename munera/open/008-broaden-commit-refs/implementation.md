@@ -546,3 +546,7 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
   canonicalize does not throw on NUL bytes; failure surfaces from
   perform-checkout instead).
 - Both runtimes green (130 tests, 622 assertions); cljfmt and clj-kondo clean.
+
+## Code-shaper review (seventeenth pass, 2026-12-15)
+
+- added 3 steps to be addressed; facets: simplicity, consistency, robustness reviewed independently per sub-agent on range ba10434..e7fd0d5. Only one material finding (duplicate canonicalization forcing exception flow-control); remainder polish and grouped by theme
