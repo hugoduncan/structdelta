@@ -157,6 +157,22 @@
   (when (= :token (node/tag c))
     (node/sexpr c)))
 
+(defn- safe-sexpr
+  "The sexpr of any node, or nil when reading throws (CS-A1). Some
+  malformed shapes — for example a metadata node wrapped around a
+  non-metadata value — throw on read; the never-throws contract routes
+  every read through this guard instead of open-coding try/catch."
+  [n]
+  (try (node/sexpr n)
+       (catch Exception _ nil)))
+
+(defn- doc-from-map-sexpr
+  "The string :doc of an already-read map sexpr, or nil when the value
+  is absent or not a string. The single home of this projection rule
+  (CS-A2), shared by every :doc reader."
+  [s]
+  (when (string? (:doc s)) (:doc s)))
+
 (def ^:private value-binding-heads
   "Recognised heads whose first argument is a plain symbol bound by
   the form (design Naming section; closed set)."
@@ -181,8 +197,7 @@
   (some (fn [k]
           (case (node/tag k)
             :meta (meta-doc-in-node k)
-            :map  (let [s (try (node/sexpr k) (catch Exception _ nil))]
-                    (when (string? (:doc s)) (:doc s)))
+            :map  (doc-from-map-sexpr (safe-sexpr k))
             nil))
         (filtered-children c)))
 
@@ -205,8 +220,7 @@
   (some (fn [k]
           (case (node/tag k)
             :meta (meta-heading-doc k)
-            :map  (let [s (try (node/sexpr k) (catch Exception _ nil))]
-                    (when (string? (:doc s)) (:doc s)))
+            :map  (doc-from-map-sexpr (safe-sexpr k))
             nil))
         (filtered-children meta-node)))
 
@@ -290,11 +304,11 @@
       (= :meta (node/tag c)) (recur cs (conj acc c) string-seen?)
       (and (not string-seen?)
            (= :token (node/tag c))
-           (string? (try (node/sexpr c) (catch Exception _ nil))))
+           (string? (safe-sexpr c)))
       (recur cs (conj acc c) true)
       ;; The name itself: a plain symbol closes the region.
       (and (= :token (node/tag c))
-           (symbol? (try (node/sexpr c) (catch Exception _ nil))))
+           (symbol? (safe-sexpr c)))
       (conj acc c)
       :else acc)))
 
@@ -328,8 +342,7 @@
       ;; claiming a doc through it (explicit ^{:doc} is read separately).
       (= :meta (node/tag c)) (recur cs)
       ;; The first plain string in the candidate region is the doc.
-      (and (= :token (node/tag c)) (string? (try (node/sexpr c)
-                                                 (catch Exception _ nil))))
+      (and (= :token (node/tag c)) (string? (safe-sexpr c)))
       (node/sexpr c)
       :else (recur cs))))
 
@@ -389,8 +402,7 @@
       {:name nil :type :meta
        :doc  (when-let [[m & _] (seq (filtered-children n))]
                (when (= :map (node/tag m))
-                 (let [s (try (node/sexpr m) (catch Exception _ nil))]
-                   (when (string? (:doc s)) (:doc s)))))}
+                 (doc-from-map-sexpr (safe-sexpr m))))}
 
       ;; Token shapes are literals.
       (= :token tag)
