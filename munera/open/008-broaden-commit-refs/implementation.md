@@ -550,3 +550,19 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 ## Code-shaper review (seventeenth pass, 2026-12-15)
 
 - added 3 steps to be addressed; facets: simplicity, consistency, robustness reviewed independently per sub-agent on range ba10434..e7fd0d5. Only one material finding (duplicate canonicalization forcing exception flow-control); remainder polish and grouped by theme
+
+## Seventeenth-pass follow-ups (2026-12-15) — completed 2026-12-15
+
+- **Step 1 (thread canonical path)**: Already implemented in a prior
+  commit. `perform-checkout` takes `repo-canonical` as data; the catch
+  label is `"unexpected error during checkout:"`; test matches that label
+  and comments explain the safety-net role.
+- **Step 2 (directory-not-empty policy + dead overload)**: Already
+  implemented. `directory-not-empty?` returns tri-state (`true`/`false`/
+  `{:error msg}`); `prepare-checkout-dir` refuses when inspection fails;
+  single-arity `canonicalize-one` dropped — now a two-arg function only.
+- **Step 3 (one-line idiom)**: Already implemented. All three raw
+  `ex-message` sites in core.clj (`changed-lines-result`, `parse-root`,
+  `analyse-clojure-entry`) wrap with `(one-line ...)`.
+  `with-two-checkouts` has no catch sites requiring the idiom.
+- Tests green (130 tests, 623 assertions). Marked all three steps done.
