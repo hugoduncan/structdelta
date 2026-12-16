@@ -85,11 +85,12 @@ built here; it is named below.
      For value-binding heads (`def` and friends) the name is the first
      argument after the head, skipping intervening metadata nodes: a
      plain symbol child is taken as the name. For definition heads with
-     optional docstring (`defn`, `defn-`, `defmacro`) the order follows
-     Clojure semantics — optional metadata, then an optional leading
-     string docstring, then the name; the first plain symbol after any
-     intervening metadata and at most one leading string is taken as the
-     name. For `ns` the name is the first-argument symbol (after any
+     optional docstring (`defn`, `defn-`, `defmacro`) the name is the
+     first plain symbol after any intervening metadata and an optional
+     legacy pre-name string; for valid Clojure that is simply the first
+     symbol after the head (2026-12-16 ruling: docstrings are claimed in
+     their real Clojure position, after the name — see concept 4). For
+     `ns` the name is the first-argument symbol (after any
      intervening metadata nodes), so an `ns` form appears as an ordinary
      named entry of type `:ns` (TD-06); a non-symbol or absent name
      position degrades to unnamed, consistent with the other heads. This
@@ -132,19 +133,21 @@ built here; it is named below.
      positional-independent (it reads metadata off the node, not by
      position relative to the name), so `(defn ^{:doc "d"} foo ...)`
      and `(defn ^:private ^{:doc "d"} foo ...)` both yield `:doc` "d".
-   - Leading string docstring: present for forms whose head is a
-     recognised *docstring-taking* definition symbol (`defn`, `defn-`,
-     `defmacro`) — following Clojure semantics the optional leading
-     string precedes the name (after any intervening metadata), so the
-     design walks the pre-name children in order: skip metadata nodes;
-     at most one leading plain string, if present, is the doc; the
-     following plain symbol is the name (the concept-2 rule — the
-     pre-name position holds only metadata and at most one string).
-     It is deliberately NOT read
+   - Post-name string docstring (2026-12-16 ruling): present for forms
+     whose head is a recognised *docstring-taking* definition symbol
+     (`defn`, `defn-`, `defmacro`). Clojure's actual position for the
+     docstring is after the name — `(defn foo "doc" ...)` — so the
+     design claims the first plain string child following the name,
+     stopping at the first list or vector child (an arity vector or the
+     body). A post-name string wins over an explicit `^{:doc}`, as the
+     compiler does. It is deliberately NOT read
      for other heads (for example `(def x "doc" 1)`, where the string is
      the value), so an absent doc never stands in for an unexamined
      one: absent means "no doc by these conventions", which is precise,
-     not silently lossy.
+     not silently lossy. A legacy pre-name string (a form Clojure does
+     not write this way, only reachable via hand-crafted input) is
+     claimed as a fallback below `^{:doc}`; when both a pre-name and a
+     post-name string are present, the post-name one wins.
 
    The entry always carries a `:doc` key; its value is the doc string or
    explicit `nil`. It is reported as absent, never dropped (R4).
@@ -205,10 +208,11 @@ be documented as such):
   the form: `def`, `defonce`, `defmulti`, `defprotocol`, `deftype`,
   `defrecord`.
 - **Definition heads with optional metadata and docstring** — head,
-  then optional metadata, then an optional leading string docstring,
-  then a plain-symbol name: `defn`, `defn-`, `defmacro`. These are the
-  same three heads as the docstring-taking sub-set, so this bullet is
-  also the only scope of leading-string doc extraction. A vector in the
+  then optional metadata, then a plain-symbol name; an optional string
+  docstring follows the name in real Clojure (`defn`, `defn-`,
+  `defmacro`; 2026-12-16 ruling). These are the same three heads as the
+  docstring-taking sub-set, so this bullet is also the only scope of
+  post-name string doc extraction. A vector in the
   name position (malformed input only) degrades to unnamed rather than
   having its first element taken as a name.
 - **`ns`** — a recognised naming head: entry name is its first-argument

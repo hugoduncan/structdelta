@@ -22,8 +22,10 @@ own correlation rules on top of these labels.
 Value-binding heads (`def`, `defonce`, `defmulti`, `defprotocol`,
 `deftype`, `defrecord`): name is the first argument symbol.
 Definition heads with optional docstring (`defn`,
-`defn-`, `defmacro`): optional metadata, then optional leading string
-docstring, then a plain-symbol name; a non-symbol in the name position
+`defn-`, `defmacro`): optional metadata, then a plain-symbol name; the
+optional string docstring follows the name in real Clojure position
+(2026-12-16 ruling — post-name claiming, post-name wins over `^{:doc}`).
+A non-symbol in the name position
 (in valid Clojure this cannot occur for these heads) degrades to
 unnamed. `ns`: recognised for entry naming (name = first-argument symbol,
 degrading to unnamed otherwise); separately drives the per-file namespace
@@ -39,7 +41,8 @@ Metadata is form content (R5): conversion includes it, an `^{:doc}` edit
 is one removal + one addition like any code edit, nested and top-level
 alike. Doc strings are never special-cased in detection; they are
 output-only descriptive projections extracted by two fixed conventions
-(`^{:doc}` on the form; leading string for `defn`/`defn-`/`defmacro`).
+(`^{:doc}` on the form; post-name string for `defn`/`defn-`/`defmacro`,
+which wins over `^{:doc}`, 2026-12-16 ruling).
 This supersedes task 001's metadata-stripping conversion.
 
 ## PD-04: diff output entries replace full form text (breaking)

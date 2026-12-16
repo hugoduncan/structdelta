@@ -30,12 +30,13 @@ a closed set of rules, recorded as project decisions (PD-01, PD-02):
   heads (`def`, `defonce`, `defmulti`, `defprotocol`, `deftype`,
   `defrecord`), docstring definition heads (`defn`, `defn-`,
   `defmacro`), and `ns`. The name is the first plain symbol after any
-  intervening metadata (and at most one leading string for
-  docstring-taking heads). Unrecognised or non-symbol heads, and forms
+  intervening metadata (and, for legacy hand-crafted input, at most one
+  leading string). Unrecognised or non-symbol heads, and forms
   whose name position is not a plain symbol, stay unnamed.
-- Doc: for a form with a recognised head, explicit `^{:doc "..."}`
-  metadata in the pre-name region (which wins), else a leading string
-  only for the docstring definition heads above; top-level metadata
+- Doc: for a form with a recognised head, a post-name string docstring
+  for the docstring definition heads above (the real Clojure position;
+  wins), else explicit `^{:doc "..."}` metadata in the pre-name region,
+  else a legacy leading string for those heads; top-level metadata
   forms report their own `:doc`. Otherwise nil.
 - Occurrence label: unnamed forms carry a 1-based index among identical
   unnamed forms within one output list; the label makes no

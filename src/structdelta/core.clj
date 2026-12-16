@@ -163,9 +163,10 @@
   '#{def defonce defmulti defprotocol deftype defrecord})
 
 (def ^:private docstring-definition-heads
-  "Definition heads taking optional metadata and an optional leading
-  string docstring, then a plain-symbol name. Also the only scope of
-  leading-string doc extraction (TD-03)."
+  "Definition heads taking optional metadata, then a plain-symbol name,
+  then an optional post-name string docstring (the real Clojure
+  position; 2026-12-16 ruling). Also the only scope of string doc
+  extraction (TD-03)."
   '#{defn defn- defmacro})
 
 (def ^:private named-heads
@@ -275,6 +276,29 @@
             (meta-doc-in-node c)))
         children))
 
+(defn- post-name-docstring
+  "For docstring-taking heads (defn, defn- and friends), claim the one
+  plain string child that follows the name as the docstring — Clojure's
+  actual position: (defn foo \"doc\" ...). The scan stops at the first
+  list or vector child (an arity vector or the body): only flat prefix
+  children between head and first structural child are candidates. A
+  post-name string wins over an explicit ^{:doc} in describe-node, as
+  the compiler does for defn. Returns the doc string or nil."
+  [children]
+  (loop [[c & cs] children]
+    (cond
+      (nil? c) nil
+      ;; Structural children end the candidate region.
+      (contains? #{:list :vector} (node/tag c)) nil
+      ;; A metadata node may carry nested metadata; skip without
+      ;; claiming a doc through it (explicit ^{:doc} is read separately).
+      (= :meta (node/tag c)) (recur cs)
+      ;; The first plain string in the candidate region is the doc.
+      (and (= :token (node/tag c)) (string? (try (node/sexpr c)
+                                                 (catch Exception _ nil))))
+      (node/sexpr c)
+      :else (recur cs))))
+
 (defn- describe-node
   "Derive {:name :type :doc} from one top-level form node by structure
   alone. Never throws: any unrecognised shape degrades to an unnamed
@@ -303,11 +327,16 @@
                     ;; part (an arity vector, a value), not to the
                     ;; definition head.
                     meta-doc (explicit-meta-doc (pre-name-region
-                                                 children))]
+                                                 children))
+                    ;; Clojure puts defn docstrings after the name and
+                    ;; claims that position over any ^{:doc}; mirror it.
+                    post-doc (when (and docstring-take? name-node)
+                               (post-name-docstring children))]
                 {:name (when name-node (str (node/sexpr name-node)))
                  :type type
-                 ;; Explicit metadata doc wins over a leading string.
-                 :doc  (or meta-doc doc)})
+                 ;; Post-name string wins, then pre-name string, then
+                 ;; explicit metadata — matching the compiler's order.
+                 :doc  (or post-doc doc meta-doc)})
               ;; Unrecognised head: unnamed, typed by the head keyword.
               {:name nil :type type :doc nil}))
           ;; List with no head or a non-symbol head: never named.

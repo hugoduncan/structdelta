@@ -57,3 +57,12 @@ project promotion unless stated otherwise.
   uses the same marker. Position metadata note: top-level nodes carry
   `{:row :col :end-row :end-col}` in metadata (`:start-pos` keys do not
   exist), so R4's line range reads those keys directly.
+
+- TD-09 (2026-12-16, owner ruling; implements review finding TS-01):
+  docstring claiming for `defn`/`defn-`/`defmacro` adopts the real
+  Clojure position — a post-name string is claimed and wins over an
+  explicit `^{:doc}` (the compiler's own order). A legacy pre-name
+  string is kept as a fallback below `^{:doc}`; when both exist,
+  post-name wins. Concept 2/4, the Naming section, PD-02/PD-03 and
+  docs/architecture.md updated to match. This closes the open owner
+  flag from the Slice 2 implementation note about docstring position.

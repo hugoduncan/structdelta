@@ -140,31 +140,41 @@
       (is (every? #(not (.contains % "the-form-text")) strs)))))
 
 (deftest compare-docstring-only-and-metadata-only-edits-succeeds
-  ;; A doc-string-only edit (leading string before the name, defn) and
-  ;; a metadata-only edit each report exactly one removal + one
-  ;; addition with equal descriptive fields otherwise.
-  ;; The design reads a leading string docstring only before the name
-  ;; ("(defn \"d\" foo ...)" shape), so the test uses that order; a
-  ;; docstring after the name is not claimed (named Clojure style) and
-  ;; still surfaces as one removal + one addition.
-  (testing "doc-string-only edit before the name claims each doc"
+  ;; A doc-string-only edit (post-name string, the Clojure position)
+  ;; and a metadata-only edit each report exactly one removal + one
+  ;; addition with equal descriptive fields otherwise. The design
+  ;; claims docs post-name for docstring heads, with that position
+  ;; winning over an explicit ^{:doc} (as the compiler does).
+  (testing "doc-string-only edit after the name claims each doc"
     (let [r (structdelta.core/compare-top-level-forms
-             "(defn \"old doc\" foo [] 1)"
-             "(defn \"new doc\" foo [] 1)")]
+             "(defn foo \"old doc\" [] 1)"
+             "(defn foo \"new doc\" [] 1)")]
       (is (= [{:name "foo" :type :defn :doc "old doc"}
               {:name "foo" :type :defn :doc "new doc"}]
              (map #(select-keys % [:name :type :doc])
                   (concat (:removed r) (:added r)))))))
-  (testing "doc-string after the name surfaces as one pair, unnamed docs"
-    (let [r (structdelta.core/compare-top-level-forms
-             "(defn foo \"old doc\" [] 1)"
-             "(defn foo \"new doc\" [] 1)")]
-      (is (= 1 (count (:added r))))
-      (is (= 1 (count (:removed r))))
-      (is (= [{:name "foo" :type :defn :doc nil}
-              {:name "foo" :type :defn :doc nil}]
-             (map #(select-keys % [:name :type :doc])
-                  (concat (:removed r) (:added r)))))))
+  (testing "post-name string wins over ^{:doc} metadata"
+    (is (= [{:name "foo" :type :defn :doc "s"}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(defn ^{:doc \"m\"} foo \"s\" [] 1)"))))))
+  (testing "^{:doc} metadata is claimed when no post-name string"
+    (is (= [{:name "foo" :type :defn :doc "m"}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(defn ^{:doc \"m\"} foo [] 1)"))))))
+  (testing "post-name scan stops at structural children"
+    ;; A string inside an arity vector or body is a value, not a doc.
+    (is (= [{:name "foo" :type :defn :doc nil}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(defn foo [] \"in body\")"))))))
+  (testing "non-docstring heads never claim post-name strings"
+    ;; In (def x "s" 1) the string is the value.
+    (is (= [{:name "x" :type :def :doc nil}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(def x \"s\" 1)"))))))
   (testing "metadata-only edit"
     (let [r (structdelta.core/compare-top-level-forms
              "(def x 1)"
