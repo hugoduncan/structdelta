@@ -10,6 +10,13 @@
   malformed invocation (TD-08). design.md updated (D2a/D3/D4/D5/D8, risks
   note, test outline); all design-steps checked off. Ready to re-review.
 
+- 2026-12-16: second review round — 2 new findings (renderer name
+  inconsistency, :ref raw-SHA contradiction). Both resolved per user
+  decisions: unified to render-result/render-entry (TD-09), :ref carries
+  the input token verbatim in all cases with no SHA-vs-ref
+  classification (TD-10). design.md Summary/D2/D9 updated; both new
+  design-steps checked off. Ready to re-review again.
+
 - 2026-12-16: re-review (requirements frozen, design + requirements
   consistency only) — added 2 new follow-up design steps: renderer
   function name inconsistent between Summary/D9 and D1; `:ref` shape for

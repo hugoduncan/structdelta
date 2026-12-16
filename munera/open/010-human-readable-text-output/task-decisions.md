@@ -24,3 +24,50 @@ fail fast and never touch the filesystem beyond usage text.
 `(no extension)` sorts first within the extension-group ordering. Chosen
 for determinism; collation of a synthetic label is not locale-stable,
 so a fixed position avoids machine-dependent order for this one group.
+
+## TD-05: :revisions assembled in diff-revision-range's success map
+
+Review follow-up. `core/diff-revision-range` builds its only success
+value inside the `with-two-checkouts` body; `:revisions` is conj-ed onto
+that map there, sourced directly from the `resolved` pair already in
+scope (D2a). No new plumbing, no extra git calls. Recorded in design.md
+D2a.
+
+## TD-06: copy statuses render as bare marker + both paths
+
+Review follow-up. Unknown two-path entries (git copy statuses, C100)
+render `? [status C100] from → to` — no similarity, no ranges, no
+rename framing. Resolves the Q14 conflict; replaces the withdrawn
+"treat like renames" risks note. Recorded in design.md D5/D8.
+
+## TD-07: short-SHA pinned at first 8 characters
+
+Review follow-up. Header `<short-sha>` = first 8 chars of each resolved
+full `:sha` from `:revisions`. Fixed length chosen over git's variable
+"auto" abbreviation for AC6 byte-stability; identical prefixes on both
+endpoints cannot mislabel because each renders in its own labelled
+position. Recorded in design.md D4.
+
+## TD-08: --help exits 1 after a malformed invocation
+
+Review follow-up. `-h`/`--help` returns 0 only when the invocation is
+otherwise well-formed; combined with any validation failure it prints
+the error and exits 1. Usage text is never a success path over an
+error. Recorded in design.md D3.
+
+## TD-09: public renderer name unified as render-result
+
+Re-review follow-up. Summary and D9 previously said `render` while D1
+pinned `render-result`/`render-entry`. Unified to `render-result`
+(full map) / `render-entry` (one file) everywhere, per user decision.
+Library seam R6 keeps the name stable. Recorded in design.md Summary/D9.
+
+## TD-10: :ref carries the input token verbatim in all cases
+
+Re-review follow-up. D2's earlier `:ref nil`-for-raw-SHA example
+contradicted D2a's "record the user-input string" rule. Resolved per
+user decision: `:ref` is the user-supplied token verbatim, always — no
+SHA-vs-ref classification (which would need extra git work or
+heuristics D2a avoids). On success both sides carry a non-nil `:ref`.
+Any collapsing of a `:ref` equal to its SHA is renderer presentation
+policy, not data shape. Recorded in design.md D2.

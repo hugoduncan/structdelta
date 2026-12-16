@@ -37,16 +37,20 @@ Actionable design-review findings. Check off when addressed.
   → Resolved: TD-08; help exits 0 only when otherwise well-formed,
   exits 1 when combined with a malformed invocation.
 
-- [ ] **Renderer function name inconsistent (re-review)**: the Summary
+- [x] **Renderer function name inconsistent (re-review)**: the Summary
   exposes `(render result) -> string` and D9 says "`render` never
   inspects anything outside its argument map", but D1 pins the public
   API as `render-result`/`render-entry`. The renderer is a library seam
   (R6), so pin one name consistently across Summary, D4, and D9.
-
-- [ ] **`:ref` for raw-SHA input contradicts itself (re-review)**: D2's
+  → Resolved: TD-09; unified to `render-result` (full map) /
+  `render-entry` (one file) in Summary, D4 and D9 per user decision.
+- [x] **`:ref` for raw-SHA input contradicts itself (re-review)**: D2's
   example shows `:ref nil` "input was a SHA", but D2a says
   `resolve-pair` records `:ref <user-input-string>` per side — under
   that, a raw-SHA input yields a non-nil `:ref`. Pin the rule: does
   `:revisions` set `:ref nil` when the user supplied a raw SHA, or carry
   the input token verbatim in all cases? Either is fine for R7; the
   design currently states both.
+  → Resolved: TD-10; input token verbatim in all cases, no SHA-vs-ref
+  classification; `:ref` non-nil on every successful resolution. Any
+  collapse of ref==SHA is renderer presentation policy (D2).

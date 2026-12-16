@@ -17,11 +17,11 @@ Three additions, all additive to the existing EDN contract:
    every `:files` entry carries `:status` per R8/PR-01.
 
 3. **A pure text renderer** — a new namespace `structdelta.text`
-   exposing `(render result) -> string`, consuming only the in-memory
-   result map (R5, R6). The CLI gains flag parsing (`--format text` /
-   `-f text`, any position; `--help`; unknown format = one stderr line,
-   exit 1) and selects between `pr-str` of the EDN form and
-   `(text/render result)` (D3).
+   exposing `(render-result result) -> string`, consuming only the
+   in-memory result map (R5, R6). The CLI gains flag parsing
+   (`--format text` / `-f text`, any position; `--help`; unknown format
+   = one stderr line, exit 1) and selects between `pr-str` of the EDN
+   form and `(text/render-result result)` (D3).
 
 No existing behaviour changes apart from the accepted additive schema
 keys. The renderer is a leaf: no git, no file reads, no evaluation.
@@ -44,18 +44,24 @@ keys. The renderer is a leaf: no git, no file reads, no evaluation.
 Result top level gains, alongside `:files`:
 
 ```edn
-:revisions {:before {:sha "abc..." :ref nil}      ; input was a SHA
-            :after  {:sha "def..." :ref "main~1"}}
+:revisions {:before {:sha "abc..." :ref "abc1234..."}  ; input token
+            :after  {:sha "def..." :ref "main~1"}}      ; verbatim, always
 ```
 
 `:sha` is the resolved full commit SHA; `:ref` is the user-supplied
-revision string, or `nil` when the user already supplied a raw SHA
-(as today `resolve-revision` resolves either kind and does not record
-which was which — see D2a). Recording both is free and keeps the
-header useful for humans without re-running git. `:error` results are
-unchanged (no identity on failure). `changed-files`/
-`changed-files-by-sha` are untouched — they have no revision strings
-in their contracts and R7 scopes identity to `diff-revision-range`.
+input string **verbatim in all cases** — including when the user typed
+a raw SHA (review follow-up, resolves an earlier contradiction). The
+design does not classify inputs as "SHA vs ref": that would need extra
+git work or heuristics D2a deliberately avoids, and R7 accepts either
+rule. `:ref` is nil only if no input string exists, which cannot occur
+for a successful resolution — so on success both sides always carry a
+non-nil `:ref`. Presentation policy (e.g. collapsing a `:ref` that
+merely repeats the SHA) belongs to the renderer, not the data shape.
+Recording both is free and keeps the header useful for humans without
+re-running git. `:error` results are unchanged (no identity on
+failure). `changed-files`/`changed-files-by-sha` are untouched — they
+have no revision strings in their contracts and R7 scopes identity to
+`diff-revision-range`.
 
 ### D2a — resolve-pair records the input ref (additive)
 
@@ -66,13 +72,35 @@ unaffected. Without it the renderer could not distinguish "user typed
 a SHA" from "user typed a ref that happens to be one", which R7 leaves
 open but D2 resolves in favour of carrying both faithfully.
 
+**Assembly path (review follow-up).** `diff-revision-range` already
+holds everything needed: its success branch has the full `resolved`
+map from `resolve-pair` in scope, and the only place it builds a
+success value is the map returned inside `with-two-checkouts`. The
+design pins that location — the `:revisions` key is conj-ed onto that
+returned map there, built directly from `resolved` (no new plumbing,
+no extra git calls):
+
+```edn
+:revisions {:before {:sha (:sha-a resolved) :ref (:ref-a resolved)}
+            :after  {:sha (:sha-b resolved) :ref (:ref-b resolved)}}
+```
+
+(Exact side-key names for the per-side `:ref` follow whatever shape
+D2a lands; the assembly point and data source are fixed by this note.)
+
 ### D3 — CLI flag parsing
 
 A small private `split-args`:
 
 - Extracts one of `--format <v>`, `--format=<v>`, `-f <v>` from any
   position; remaining positional args must be exactly two.
-- `-h`/`--help` prints usage to stdout and returns 0. Usage lists both
+- **Help exit status (review follow-up):** `-h`/`--help` prints usage
+  to stdout and returns 0 **only when the invocation is otherwise
+  well-formed** — i.e. no other arguments failed validation. A help
+  flag combined with a malformed invocation (bad format value, wrong
+  positional count) prints the error per the rules below and exits 1;
+  usage text is not shown as a success path over an error. This keeps
+  "help after a mistake" from reading as success. Usage lists both
   formats and shows the flag syntax.
 - Unknown/missing format value → one stderr line, exit 1 (existing
   convention). Format validation happens before any git work.
@@ -84,6 +112,17 @@ bad-format errors precede repository discovery so `-f text --help`
 style mistakes surface fast.
 
 ### D4 — Text renderer structure
+
+**Short-SHA rule (review follow-up).** `<short-sha>` in the header is
+the first 8 characters of each endpoint's resolved full `:sha`, taken
+from the `:revisions` map as rendered. Display abbreviation only: the
+structured result keeps full SHAs, and the renderer never truncates
+anything else. Fixed length (not git's variable "auto" abbreviation)
+keeps output byte-stable for AC6. If both endpoints happen to share
+the same 8-character prefix, each is still rendered in its own labelled
+position (`<before-ref> (<sha>) .. <after-ref> (<sha>)`), so no
+endpoint is mislabelled; the full SHA remains recoverable from the
+structured result.
 
 `render-result` returns a single newline-joined string (no trailing
 newline; the CLI's existing `println` supplies it):
@@ -153,6 +192,22 @@ Render rule for any status outside the known four (R4): one line with
 marker `?` naming the raw value, e.g. `? [status T] path`. The marker
 is greppable and never a guessed label.
 
+**Two-path unknown entries — copy statuses (review follow-up, resolves
+the risks note).** Git's copy statuses (`C100` etc.) carry two paths
+and parse into the unknown shape above with `:from`/`:to`. They render
+as the bare marker plus both paths and nothing else:
+
+```
+? [status C100] from → to
+```
+
+No similarity score, no range text, no rename-style framing — so Q14
+holds (whole-new-file data is never presented as change information)
+and R4's no-guess rule holds. The renderer never infers "this is a
+copy"; the raw status token is all it shows. This replaces the earlier
+"treat them like renames for path display" note, which conflicted with
+Q14; the risks note below now points here instead of deciding anything.
+
 ### D6 — Non-code lines (R3)
 
 Per entry, within its extension group (files without an extension form
@@ -208,6 +263,7 @@ One private marker table keeps the wording consistent and greppable:
 | per-file `:error` (diff or lines) | `! error: <msg>` |
 | `:lines {:error}` on non-code entry | `! error: <msg>` |
 | unknown file status | `? [status X]` |
+| copy status (two-path unknown) | `? [status C100] from → to` |
 | mode-only / empty change | `— no changed lines (content identical)` |
 
 No marker is ever silent: every condition produces a visible line or
@@ -221,7 +277,7 @@ header suffix.
   tiebreak is a design decision).
 - No sorting of form entries — source order from the EDN result is
   preserved verbatim.
-- `render` never inspects anything outside its argument map: no
+- `render-result` never inspects anything outside its argument map: no
   timestamps, no locale-mutable state beyond the fixed Collator, no
   randomness. Double render ⇒ byte-identical (AC6).
 
@@ -230,16 +286,20 @@ header suffix.
 - **Unit, renderer (library seam, AC7):** hand-built result maps —
   named/unnamed forms, removals, renamed Clojure file header (Q13),
   unknown/incomplete ns, per-file errors, `{:error msg}` lines, unknown
-  status entry, mode-only entry, rename with whole-new-file ranges
-  (Q14: assert no range text on the line). Each condition from D8 gets
+  status entry, copy-status two-path entry (D5: marker + both paths, no
+  range/similarity text), mode-only entry, rename with whole-new-file
+  ranges (Q14: assert no range text on the line). Short-SHA rendering
+  pinned at 8 characters from `:revisions`. Each condition from D8 gets
   a pin; double-render determinism asserted.
 - **Unit, parser (R8/AC9):** synthetic diff-tree output with an
   unknown status letter parsed without error and carried through;
   existing malformed-record errors still hold.
 - **CLI (AC2, AC5):** `--format text`/`-f text` in both positions,
   `--format=text`; unknown value → exit 1 + one stderr line; `--help`
-  prints usage including format selection; default invocation still
-  EDN with only additive `:revisions` key (AC1).
+  prints usage including format selection and exits 0 when otherwise
+  well-formed, but exits 1 when combined with a malformed invocation
+  (D3); default invocation still EDN with only additive `:revisions`
+  key (AC1).
 - **Integration (AC3, AC4):** the existing fixture infrastructure with
   a fixture covering two extensions, a mode-only change, a deletion,
   a rename, one renamed Clojure file, named and unnamed forms, one
@@ -257,8 +317,8 @@ header suffix.
 
 - `java.text.Collator` availability under Babashka: standard JVM
   class, expected fine; flagged for verification during planning.
-- Q14 interaction with the unknown-status shape: git's copy statuses
-  (C100 etc.) now carry through as unknown with both paths; the
-  renderer treats them like renames for path display but keeps the `?`
-  marker per R4's no-guess rule. This is a design choice worth
-  confirming at review.
+- Q14 interaction with the unknown-status shape: **resolved in D5/D8.**
+  Git's copy statuses (C100 etc.) now carry through as unknown with both
+  paths; they render as `? [status C100] from → to` — bare marker plus
+  both paths, no similarity or range claims. The earlier "treat them like
+  renames for path display" wording conflicted with Q14 and is withdrawn.
