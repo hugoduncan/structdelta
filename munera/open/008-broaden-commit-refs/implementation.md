@@ -98,3 +98,13 @@
   EDN map (prevents equality-with-garbage vacuity); over-long line wrapped.
 - Verification: `clj -M:test` and `bb test` green (118 tests, 544
   assertions); clj-kondo and cljfmt clean.
+
+## Slice 3 verification (2026-12-15)
+
+- `clj -M:test` and `bb test` both green (118 tests, 544 assertions).
+- sha256 behaviour: this machine's git supports `--object-format=sha256`,
+  so the sha256 acceptance test ran for real (64-hex abbreviated-SHA
+  resolution verified); the reason-stating skip path applies only where
+  support is absent.
+- All steps.md items ticked. Task implementation appears complete against
+  A1–A7; final review/close-out is a separate lifecycle step.

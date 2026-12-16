@@ -66,6 +66,6 @@
 
 ## Slice 3: dual-runtime verification and artifacts
 
-- [ ] `clj -M:test` green (A6)
-- [ ] `bb test` green (A6); note sha256 skip behaviour
-- [ ] Update steps.md, implementation.md; commit
+- [x] `clj -M:test` green (A6)
+- [x] `bb test` green (A6); note sha256 skip behaviour
+- [x] Update steps.md, implementation.md; commit
