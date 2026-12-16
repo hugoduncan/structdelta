@@ -520,3 +520,7 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
   pr-str wording. Both scoped reviews (code + test skills) found no
   must-fix issues; polish-only follow-ups applied. JVM (`clojure -M:test`)
   and bb (`bb test`) suites green; cljfmt and clj-kondo clean.
+
+## Code-shaper review (sixteenth pass, 2026-12-15)
+
+- added 4 steps to be addressed; facets: simplicity, consistency, robustness reviewed independently per sub-agent on range ba10434^..8cc2efd. Consistency facet clean; one-line-collapse duplication across namespaces (flagged by simplicity) dismissed as D4-accepted policy

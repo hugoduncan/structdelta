@@ -466,6 +466,48 @@
       convention by returning nil on failure so only the explanatory assertion
       surfaces (robustness: meaningful failures)
 
+## Code-shaper review (sixteenth pass, 2026-12-15)
+
+- [ ] Flatten `prepare-checkout-dir` (`git.clj`): the body now nests to
+      ~7 levels (`if-not` → `let` → `try/catch` → sentinel compare →
+      inner `let` → `cond`), and the `created?` flag is a
+      resource-lifecycle concern smuggled out of a try block via a
+      throwaway `_` binding. Extract e.g. a
+      `canonicalize-pair repo-path checkout-dir` helper returning
+      `[repo-canonical checkout-canonical]` or an error map, and handle
+      the create/track step at that boundary, so each branch is locally
+      comprehensible (simplicity: locally comprehensible; single
+      responsibility)
+- [ ] Make the cleanup in `checkout-revision` (`git.clj`) exception-safe:
+      the created-dir deletion sits after `perform-checkout` returns and
+      outside any try/finally. If `perform-checkout` throws (e.g. its
+      own unguarded `(fs/canonicalize repo-path)`), the created
+      directory leaks AND the "never throws" contract is broken by
+      propagation, so the documented invariant ("clean up on every
+      failure path") only holds when `perform-checkout` returns a map.
+      Wrap the call so cleanup keyed off `:created?` runs in a finally
+      (or catch-and-convert), and add a regression test using
+      `with-redefs` to make `perform-checkout` throw
+      (robustness: enforceable invariants)
+- [ ] Fix canonicalize error attribution in `prepare-checkout-dir`
+      (`git.clj`): both `canonicalize(repo-path)` and
+      `canonicalize(checkout-dir)` share one try, but the error names
+      only checkout-dir; if repo-path fails to canonicalise, the message
+      points at the wrong input (contradicts A4's "one error naming the
+      input"). Either give each call its own try/error or name both
+      values; correct the inline comment whose claim is stronger than
+      the code (robustness: enforceable invariants; consistency: data
+      shapes)
+- [ ] Record the precise invariant for `:created?` tracking
+      (`prepare-checkout-dir`, `git.clj`): `created?` is computed via
+      `fs/exists?` separately from `create-dirs`, so under a concurrent
+      creator a failed checkout can delete a directory this call did not
+      create. Given single-threaded use and best-effort deletion this is
+      acceptable, but the comment should state the invariant as "the dir
+      did not exist at check time" rather than implying "created by this
+      call", or use an atomic alternative if strictness matters
+      (robustness: enforceable invariants / latent fragility)
+
 ## Code-shaper review (fifteenth pass, 2026-12-15)
 
 - [x] Guard `repo-root` (`git.clj`) against non-string `dir`: it reaches
