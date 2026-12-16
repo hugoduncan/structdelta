@@ -181,3 +181,7 @@
   dependencies) returned advisory-only findings. Fixed one pre-existing
   formatting violation in git_test.clj found during the review; both runtimes
   green after.
+
+## Test-shaper review (2026-12-15)
+
+- added 2 steps to be addressed
