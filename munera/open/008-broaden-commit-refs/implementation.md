@@ -367,3 +367,7 @@ emphasis on honest test documentation.
 
 Verified: `clj -M:test` green (120 tests, 574 assertions); clj-kondo 0
 errors/0 warnings; cljfmt check clean.
+
+## Test-shaper review (eighth pass, 2026-12-15)
+
+- added 2 steps to be addressed
