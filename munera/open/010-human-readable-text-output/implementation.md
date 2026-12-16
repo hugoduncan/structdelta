@@ -46,3 +46,37 @@
   `:ref` nil-for-raw-SHA rule, contradicting D2/TD-10's verbatim-token
   rule. No scope questions raised; no other inconsistencies found
   (design-steps TD-05..TD-11 resolutions are consistent with design.md).
+
+- 2026-12-16: slice 1 implemented — git/resolve-pair carries verbatim
+  :ref-a/:ref-b; diff-revision-range success map gains additive
+  :revisions {:before {:sha :ref} :after {...}} assembled from `resolved`
+  at the D2a point; doc strings updated. Tests pin verbatim refs for
+  ref-style and raw-SHA inputs, :revisions shape on success, no
+  :revisions on :error. Existing success-map pins re-pointed per AC1/AC8:
+  empty-range pin (core_test), top-level key set (cli_test user.dir test),
+  broadened-form equality now on :files + resolved SHAs (:ref legitimately
+  differs by input spelling, TD-10), CLI equivalence likewise. Suite green
+  under bb test and clj -M:test.
+
+- 2026-12-16: slice 2 implemented — parse-name-status unknown-letter
+  branch carries through {:status :unknown :raw-status <token>} with
+  :path or :from/:to (two-path); status-without-path remains an error;
+  changed-files doc string swept of "unknown-status error" wording.
+  Two former gives-error pins re-pointed to carry-through assertions per
+  AC9, plus new no-path-boundary pin. Suite green under both runtimes
+  (153 tests).
+
+- 2026-12-16: slice 1 Collator recon — java.text.Collator is NOT usable
+  under this Babashka. bb v1.13.231 is a GraalVM native image; the class
+  exists (Class/forName resolves it) but is stripped to an empty stub:
+  zero declared methods, and reflective getInstance() throws
+  NoSuchMethodException. Direct interop (java.text.Collator/getInstance)
+  fails at bb analysis time. Workarounds attempted and failed: ICU4J jars
+  from ~/.m2 via babashka.classpath/add-classpath — the resource is
+  visible but Class/forName cannot define it, and URLClassLoader
+  construction hits MissingReflectionRegistrationError (native image).
+  java.text.Normalizer and BreakIterator do work, so the strip is
+  Collator-specific. Consequence: design D9's "java.text.Collator runs on
+  the JVM and in bb via Java interop" premise is false for this runtime;
+  slice 3's locale-collation ordering (Q9/Q10) needs a human decision
+  (e.g. plain compare under bb, ICU4J dependency, or revised ordering).

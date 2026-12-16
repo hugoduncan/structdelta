@@ -53,7 +53,9 @@
       from → to` (D5/D6/D8)
 - [ ] Ordering: one Collator per call, collation order with file-path
       tiebreak, code section first; double render byte-identical (D9,
-      AC6)
+      AC6) — **blocked**: java.text.Collator is stripped from the
+      native-image Babashka binary (see implementation.md); needs a
+      human decision on the ordering mechanism for both runtimes
 
 ## Slice 4: CLI format selection and integration coverage
 
