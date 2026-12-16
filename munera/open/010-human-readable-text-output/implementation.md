@@ -2,3 +2,15 @@
 - 2026-12-16: design review — added 4 follow-up design steps (design-steps.md):
   D2a ref-threading gap, copy-status vs Q14 display inconsistency,
   short-SHA abbreviation unspecified, --help exit status undecided.
+
+- 2026-12-16: all 4 design-review findings resolved per user decisions —
+  :revisions assembly pinned to diff-revision-range success map (TD-05),
+  copy statuses render as bare `? [status X]` + both paths, no ranges
+  (TD-06), short-SHA fixed at first 8 chars (TD-07), --help exits 1 after
+  malformed invocation (TD-08). design.md updated (D2a/D3/D4/D5/D8, risks
+  note, test outline); all design-steps checked off. Ready to re-review.
+
+- 2026-12-16: re-review (requirements frozen, design + requirements
+  consistency only) — added 2 new follow-up design steps: renderer
+  function name inconsistent between Summary/D9 and D1; `:ref` shape for
+  raw-SHA input contradicts itself between D2 example and D2a.
