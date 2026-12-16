@@ -83,13 +83,27 @@ requirements-questions.md during the first requirements review:
   namespace plus incomplete-analysis marker; Q6 stands.
 - QA5: R7 relaxed to equal-value determinism including contract order;
   byte-level identity dropped.
+- QA6 (occurrence labels): weak option — unique within one output list,
+  source-order index among identical unnamed forms; no cross-version
+  correlation promise, so line-position-derived labels are ruled out
+  (they would collide with Q2).
+- QA7 (reader conditionals): degrade to unnamed. Q6's exclusion extends
+  from `ns` to naming through top-level reader conditionals; the project
+  requirement on preserving reader conditionals is satisfied at parsing
+  level, and the naming gap is a documented known limitation for a
+  future fidelity task.
 
-The findings F1–F10 from that review pass were applied to this document
-in the same revision (purpose wording, per-side namespace placement,
-identity scope statement, conversion-filtering wording, unknown-head
-clause, outcome-not-mechanism phrasing, schema encoding left to design,
-R6 note on `diff-revision-range` shape change, enumerable degrade rule,
-terminology alignment).
+The findings from both review passes were applied: F1–F10 in commit
+8376a85 (purpose wording, per-side namespace placement, identity scope
+statement, conversion-filtering wording, unknown-head clause,
+outcome-not-mechanism phrasing, schema encoding left to design, R6 note
+on `diff-revision-range` shape change, enumerable degrade rule,
+terminology alignment), plus the second pass's eight findings in this
+revision (namespace listed inside R4; `:reader-macro`/`:meta` type
+representations and metadata-intervening name-argument handling made
+explicit in failure semantics; QA6/QA7 label basis recorded). The
+second-pass "byte identical" and Purpose-hedge findings were already
+resolved by 8376a85.
 
 ### Naming and identity
 
@@ -103,10 +117,13 @@ terminology alignment).
     expression) is identified as unnamed; each occurrence of an unnamed
     form carries a distinct label derived deterministically from the
     source (Q5 ruling), so identical unnamed forms are individually
-    identifiable in output. The label index is per source string and
-    assigned in source order among that file's top-level forms; it is
-    not promised to be stable across edits that insert or remove other
-    forms.
+    identifiable in output. The label basis is fixed by question-file
+    answer QA6: a source-order index among identical unnamed forms,
+    unique within one output list (weak option — no cross-version
+    correlation promised). It is per source string and NOT stable across
+    edits that insert or remove other forms. A definition wrapped in a
+    top-level reader conditional degrades to unnamed per the failure
+    semantics; naming through conditionals is out of scope (QA7 ruling).
   - Names that occur more than once at top level (redefinitions) are
     all reported; identity rules need not resolve which one "wins".
 - R2. Form type is reported for every form: the leading symbol of a
@@ -128,8 +145,9 @@ terminology alignment).
 
 - R4. Each changed (added or removed) top-level form entry in the diff
   output carries: name (when derivable), type, doc string where one is
-  present, and source line range (start row/col through end row/col as
-  they appear in the file being analysed). Line ranges are display-only:
+  present, source line range (start row/col through end row/col as they
+  appear in the file being analysed), and the per-file namespace context
+  from R3. Line ranges are display-only:
   they never feed change detection (Q2 ruling). Entries do NOT carry
   full form text (Q3 ruling). The doc field is output-level descriptive
   data only, extracted by two fixed conventions: a leading string child
@@ -233,9 +251,12 @@ entries do not carry file identity.
 - Invalid source: unchanged from task 001 — explicit failure value
   naming the failing input. No new failure modes are invented.
 - Forms that cannot be named or typed are not failures: they are valid
-  unnamed/typed-as-such entries (R1, R2).
-- A file with no `ns` form is not a failure: namespace is reported as
-  absent (R3).
+  unnamed/typed-as-such entries (R1, R2). Top-level `:reader-macro` and
+  `:meta` nodes get an explicit type representation of their own (not a
+  silent fall-through), and the name argument of a definition is read
+  from the form's structure with any intervening metadata accounted for.
+- A file with no `ns` form, or whose `ns` cannot be plainly extracted,
+  is not a failure: namespace is reported as absent (R3).
 
 ## Failure handling
 
