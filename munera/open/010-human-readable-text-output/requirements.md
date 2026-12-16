@@ -57,6 +57,13 @@ exist in the data before rendering can use it (R7).
 The following were asked of the human owner and answered; they are
 binding for design:
 
+- Q7 (a) [requirements review, requirements-questions.md]: extend the
+  file-entry contract so every entry carries `:status`, including
+  renames — an additive schema change to `changed-files`/
+  `diff-revision-range`. Unknown or future status values get a defined
+  text rendering rule under R4's no-silent-degradation rule. See R3,
+  R8.
+
 - Q1 (a): removed-form lines show the old-version line range, clearly
   labelled as old. This requires old-side positions to be plumbed
   through the comparison result (see R2).
@@ -117,6 +124,12 @@ alphabetically:
   ranges where ranges exist, rendered from the `:lines` records in the
   newer-version numbering. Deleted files have no newer-version ranges;
   their line reads per the status rule above without inventing ranges.
+- Per Q7 (R8): every file entry carries `:status` as part of the entry
+  contract, renames included. Rename entries keep their existing
+  `:from`/`:to`/`:similarity` fields; a rename line names both paths so
+  the old and new names are visible. The contract extension is
+  additive: it may widen what statuses exist (see R8), not reshape what
+  today's entries carry.
 - Entries with no changed lines (mode-only change, empty-file add or
   delete) still appear; they are changes the user must see. How such a
   line reads is a design decision, provided it is explicit and not
@@ -147,6 +160,28 @@ output must surface it rather than drop it:
   Clojure file whose `:diff` carries `:error`, must not be rendered as
   if fully analysed. The exact wording is a design decision; the rule
   is: no silent degradation.
+- An entry whose `:status` is outside the known set (for example a
+  future status letter for symlinks or submodules) renders with an
+  explicit unknown-status marker naming the raw status, never a guessed
+  label and never silently dropped (Q7).
+
+### R8 — File-entry contract: every entry carries :status
+
+The file-entry contract is extended so every `:files` entry carries
+`:status`, renames included (Q7). Today's rename entries already carry
+`:status :renamed`; the work is to make the contract explicit and to
+handle status values the current parser does not know instead of
+failing on them:
+
+- The entry parser must accept status values beyond today's known set
+  rather than erroring, carrying them through so renderers can apply
+  the unknown-status rule (R4).
+- The exact shape of carried unknown statuses is a design decision; it
+  must preserve the raw information and be additive to the existing
+  entry schema.
+- Consumers of `changed-files`/`diff-revision-range` see only additive
+  changes; tests pinning today's shapes are updated to the additive
+  change, recorded as an accepted decision.
 
 ### R5 — Compatibility and purity
 
@@ -197,10 +232,14 @@ before rendering (the result map is already fully realised).
 4. Non-code lines appear grouped by extension, groups alphabetical,
    each naming its file with a status marker and its changed line
    ranges where they exist; mode-only/empty changes still produce an
-   explicit line. A test pins this for a fixture with at least two
-   extensions and one mode-only change. (R3)
-5. An unknown namespace state and a per-file error both render as
-   visible markers, never silently omitted. Tests pin each. (R4)
+   explicit line; rename lines name both paths. A test pins this for a
+   fixture with at least two extensions and one mode-only change.
+   (R3)
+5. An unknown namespace state, a per-file error, and an unknown entry
+   status all render as visible markers, never silently omitted or
+   guessed. Tests pin each; the unknown-status test feeds an entry with
+   a status outside the known set through the parser without error.
+   (R4, R8)
 6. Two renders of the same result map produce byte-identical text;
    tests assert determinism by double-render. (R5)
 7. The renderer is callable from library code with a hand-built result
@@ -209,20 +248,27 @@ before rendering (the result map is already fully realised).
 8. `diff-revision-range` results carry revision identity for both
    endpoints; existing tests pass with only additive schema changes.
    (R7)
+9. Every file entry produced by `changed-files` carries `:status`; the
+   parser accepts unknown status values without error and preserves
+   them for rendering. Tests pin the contract and the unknown-status
+   passthrough. (R8)
 
 ## Review notes
 
 Normal-operation coverage: R1–R3 cover the happy path for both file
 kinds; R4 covers the adverse conditions present in today's schema
 (unknown ns state, per-file error, range-level error via existing CLI
-path); R7 covers the accepted schema growth. Lifecycle: none required
-— this is a rendering addition plus an additive schema change.
+path) plus unknown entry statuses; R7 covers the accepted revision
+identity schema growth; R8 covers the accepted entry-contract
+extension. Lifecycle: none required — this is a rendering addition plus
+additive schema changes.
 Failure tracing: R4 traces to docs/requirements.md "Isolation of
 individual source analysis failures" and "Explicit representation of
 uncertainty"; R5 traces to determinism and no-evaluation requirements;
 R1's unchanged default traces to not breaking the existing EDN
 contract; R7 traces to "Versioned EDN output containing revision
-identities".
+identities"; R8 traces to "Extensibility to additional source languages
+and structural entity types" and to explicit uncertainty handling.
 
 Complexity causes: inherent — two file categories with different shape
 of data, unnamed forms and unknown states that must still be legible.
@@ -230,7 +276,9 @@ Incidental — none identified if the renderer stays a pure function of
 the result map; any git or filesystem access in the renderer would add
 incidental complexity and violates R5/R6. The Q1 ruling adds inherent
 complexity: removed entries need old-side positions, which today's
-comparison result does not carry.
+comparison result does not carry. Q7 adds scope beyond rendering: an
+entry-contract extension in `changed-files`, though it is additive and
+small.
 
 ## Open questions for design (not scope-changing)
 
@@ -241,3 +289,5 @@ comparison result does not carry.
   ref, or both; key names).
 - How old-side locations for removed entries are exposed (shape of the
   schema addition under R2/Q1).
+- Shape of unknown-status carry-through in the entry contract (R8):
+  what a parsed-but-unknown entry looks like in EDN.
