@@ -76,6 +76,12 @@ binding for design:
 - Q11: deleted-file lines show old-side ranges, read from the existing
   `:old-start`/`:old-count` fields of the `:lines` records, clearly
   labelled as old — consistent with Q1's treatment of removed forms.
+- Q12 [requirements review, requirements-questions.md]: the un-versioned
+  status quo is accepted as-is. This task does not add a schema/version
+  key to the result; R-06 stays partially met after this task (revision
+  identities delivered by R7; the version marker remains deferred to a
+  separate future task, as task 009 already scoped it). No requirement
+  here may cite a version marker as satisfied.
 
   Note on Q9/Q10: "current locale" makes group order deterministic per
   run but potentially different across machines with different locales.
@@ -274,7 +280,10 @@ before rendering (the result map is already fully realised).
    show old-side ranges labelled as old; mode-only/empty changes still
    produce an explicit line; rename lines name both paths. A test pins
    this for a fixture with at least two extensions, one mode-only
-   change, and one deletion. (R3)
+   change, one rename of a non-Clojure file whose line pins both its
+   old and new paths under the rename marker (per R3's second bullet,
+   granted by the Q7(a) ruling in requirements-questions.md, answered
+   2026-12-16), and one deletion. (R3)
 5. An unknown namespace state, a per-file error, a non-Clojure entry
    whose `:lines` is `{:error msg}` (binary or forced-error fixture),
    and an unknown entry status all render as visible markers, never
