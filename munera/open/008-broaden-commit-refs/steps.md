@@ -626,3 +626,20 @@
       check after the containment (`starts-with?`) check so a permission
       error on an inside-repo path does not preempt the more actionable
       "must not be inside" error (robustness: error precedence)
+
+## Review follow-ups (post-eighteenth-pass second review, 2026-12-15)
+
+- [ ] Add a regression test for the `directory-not-empty?` tri-state
+      error branch in `prepare-checkout-dir` (`git.clj`): the new "could
+      not inspect checkout directory" path (when `list-dir` throws) has no
+      test. A `with-redefs` shim on `fs/list-dir` to throw, then assert
+      `checkout-revision` returns an error map naming the directory and
+      does not create or enter it, would pin this branch (robustness:
+      meaningful failures; the safety rationale — a failed inspection
+      cannot prove emptiness — is untested)
+- [ ] Add a test for NUL byte in a git *argument* (not just `dir`): the
+      guard `(some nul-byte-in? args)` is only exercised via the `dir`
+      disjunct. A test with NUL inside `revision` (e.g.
+      `resolve-revision repo "a\u0000b"`) would pin that half of the
+      condition; otherwise removing it passes all tests (robustness:
+      meaningful failures)
