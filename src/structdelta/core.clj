@@ -676,9 +676,12 @@
   endpoint is checked out into a fresh
   temporary directory (cleaned up on every return path). Clojure
   files (.clj, .cljc, .cljs) get a :diff key holding the result of
-  compare-top-level-forms. Non-Clojure entries get a :lines key
-  holding changed-range records from git diff -U0 against the two
-  resolved SHAs.
+  compare-top-level-forms: description entries with name, type, doc,
+  location and occurrence fields — never full form text. Form
+  descriptions carry no file identity; the enclosing entry's :path is
+  what tells two same-named forms in different files apart.
+  Non-Clojure entries get a :lines key holding changed-range records
+  from git diff -U0 against the two resolved SHAs.
 
   Returns {:files [...]} in the sorted order of changed-files-between
   (empty range yields {:files []}), or {:error msg} on expected

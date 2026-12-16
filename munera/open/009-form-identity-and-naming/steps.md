@@ -46,16 +46,25 @@
 
 ## Slice 3: diff-revision-range coverage and doc sweep
 
-- [ ] Add `diff-revision-range` test: same form name in two files is
+- [x] Add `diff-revision-range` test: same form name in two files is
       distinguished by the enclosing entry's `:path`, not by description
       fields (R3, R6); propagated `:diff` shape confirmed via the
-      literal-diff test updated in slice 2
-- [ ] Sweep user-facing text: `core.clj` doc strings, README diff-output
-      examples, docs/architecture.md — promote "Form identity and
-      matching rules" out of Deferred (labelling half done per PD-01),
-      cross-revision matching named as remaining follow-on
+      literal-diff test updated in slice 2. Added
+      `diff-revision-range-same-form-name-in-two-files-is-distinguished-
+      by-path-succeeds`: two files with identically-changed `(def dup ..)`
+      produce identical `:diff`s, so only `:path` separates the entries;
+      description key set pinned to `#{:name :type :doc :location
+      :occurrence}` (no file identity) after test review
+- [x] Sweep user-facing text: `core.clj` `diff-revision-range` doc
+      string documents the description-entry shape and `:path`
+      distinguishability; README usage section describes the output
+      entries; docs/architecture.md gains a "Form identity and
+      labelling" section and Deferred now lists only cross-revision
+      matching (plus conditional naming) as follow-on. Doc bullet
+      scoped to recognised heads / top-level metadata forms per review
 
 ## Slice 4: verification and artifacts
 
-- [ ] `clj -M:test` and `bb test` both green (exit 0)
-- [ ] Update this file's checkboxes, implementation.md, and commit
+- [x] `clj -M:test` and `bb test` both green (exit 0) — 147 tests,
+      720 assertions, both runtimes; cljfmt check and clj-kondo clean
+- [x] Update this file's checkboxes, implementation.md, and commit

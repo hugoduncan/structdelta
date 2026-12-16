@@ -705,6 +705,51 @@
                                        :occurrence nil}]}}
                  clj-entry)))))))
 
+(deftest diff-revision-range-same-form-name-in-two-files-is-distinguished-by-path-succeeds
+  ;; R3/R6, slice 3: two files carry the same form name and change in
+  ;; the same way, so the descriptions are identical. Only the
+  ;; enclosing entry's :path can tell the entries apart.
+  (testing "same form name in two files is distinguished by :path"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]}
+            (fx/create-two-commit-fixture!
+             temp-dir
+             #(do (fx/write-file! % "a.clj" "(def dup 1)\n")
+                  (fx/write-file! % "b.clj" "(def dup 1)\n"))
+             #(do (fx/write-file! % "a.clj" "(def dup 2)\n")
+                  (fx/write-file! % "b.clj" "(def dup 2)\n")))
+            result (structdelta.core/diff-revision-range repo sha1 sha2)]
+
+        (fx/assert-success result)
+        (is (= 2 (count (:files result)))
+            "exactly two entries appear")
+        (let [by-path  (fx/entries-by-path result)
+              a-entry  (by-path "a.clj")
+              b-entry  (by-path "b.clj")]
+          (is a-entry "expected an entry for a.clj")
+          (is b-entry "expected an entry for b.clj")
+          (doseq [[label entry] [["a.clj" a-entry] ["b.clj" b-entry]]]
+            (is (= {:status :modified :path label}
+                   (select-keys entry [:status :path])))
+            (let [diff    (:diff entry)
+                  removed (filter #(= "dup" (:name %)) (:removed diff))
+                  added   (filter #(= "dup" (:name %)) (:added diff))]
+              (is (= 1 (count removed))
+                  (str label ": expected one removed form named dup"))
+              (is (= 1 (count added))
+                  (str label ": expected one added form named dup"))
+              ;; Pin the description field set: descriptions carry no
+              ;; file identity, so a per-file stamp would show up here.
+              (doseq [entry (concat removed added)]
+                (is (= #{:name :type :doc :location :occurrence}
+                       (set (keys entry)))
+                    (str label ": description carries only the documented fields")))
+              (is (= :def (:type (first added)))
+                  (str label ": the added form is :def")))
+          ;; The diffs are equal, so only :path separates the entries.
+            (is (= (:diff a-entry) (:diff b-entry))
+                "the diffs are equal, so only :path separates them")))))))
+
 (deftest diff-revision-range-added-non-clojure-entry-has-single-line-hunk-succeeds
   ;; An added non-Clojure file reports one changed range covering all
   ;; its lines; no text or forms ever appear in the entry.
