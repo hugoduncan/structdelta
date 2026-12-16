@@ -66,7 +66,8 @@
   (let [e (assert-error-present result)]
     (when e
       (is (str/includes? e repo-path)
-          "the error message names the offending repo path"))))
+          (str "expected error to name repo-path " (pr-str repo-path)
+               "; got error: " (pr-str e))))))
 
 (defn assert-error-equals-git
   "Pass-through guard for structdelta.core/changed-files-between: the
@@ -171,22 +172,11 @@
     {:exit exit :out out :err err}))
 
 (defn run-git!
-  "Run git command in dir. Throws on non-zero exit. Shares the
-  suite precondition documented in run-git-result: an inherited
-  GIT_DIR reaches git and cannot be removed via a nil :env value."
+  "Run git command in dir. Throws on non-zero exit. Delegates to
+  run-git-result for env/hermiticity handling; see that function for
+  the suite precondition."
   [dir & args]
-  (let [{:keys [exit out err]}
-        (apply process/shell
-               ;; Forced C locale for the same reason as
-               ;; run-git-result (D24 analogue). Carries the same
-               ;; hermiticity caveat documented in run-git-result: an
-               ;; inherited GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, or
-               ;; GIT_CONFIG_COUNT / GIT_CONFIG_KEY_* /
-               ;; GIT_CONFIG_PARAMETERS also reaches git.
-               {:dir dir :out :string :err :string
-                :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""
-                      "LC_ALL" "C" "LC_MESSAGES" "C"}}
-               "git" args)]
+  (let [{:keys [exit out err]} (apply run-git-result dir args)]
     (when-not (zero? exit)
       (throw (ex-info (str "git failed: " (str/join " " args))
                       {:exit exit :out out :err err})))

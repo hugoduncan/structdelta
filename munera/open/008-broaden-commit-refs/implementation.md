@@ -412,4 +412,7 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 
 ## Test-shaper review (tenth pass, 2026-12-15)
 
-- added 4 steps to be addressed
+- `run-git!` now delegates to `run-git-result`; env map has one definition
+- added `git-environment-is-unset-precondition-succeeds` guard for GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE/GIT_CONFIG_COUNT
+- `assert-error-mentions-path` failure message now includes expected path and actual error
+- `failure-option-looking-revision` pins "cannot resolve revision" in stderr, rejecting usage-echo regressions

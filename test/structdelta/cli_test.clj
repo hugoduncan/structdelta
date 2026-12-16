@@ -163,7 +163,12 @@
           ;; The error names the option-looking input verbatim (the
           ;; valid full SHA resolves, so it is not named).
           (assert-cli-failure! (str "option-looking arg: " (pr-str args))
-                               r form))))))
+                               r form)
+          ;; Pin that option-looking args fail via revision resolution,
+          ;; not a usage-path echo.
+          (is (str/includes? (:err r) "cannot resolve revision")
+              (str "option-looking arg fails via revision resolution, not usage echo ("
+                   (pr-str args) "); got: " (:err r))))))))
 
 (deftest failure-wrong-argument-count
   (testing "0, 1, and 3 args exit 1 with a usage line naming <before> <after>"

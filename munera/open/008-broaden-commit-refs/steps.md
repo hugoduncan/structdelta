@@ -2,23 +2,23 @@
 
 ## Test-shaper review (tenth pass, 2026-12-15)
 
-- [ ] Implement `run-git!` (`git_fixtures.clj`) in terms of
+- [x] Implement `run-git!` (`git_fixtures.clj`) in terms of
       `run-git-result` so the hardened env map and hermiticity caveat have
       one definition; today both functions carry their own literal copy of
       the same env contract, so a future fix must be applied twice
       (simplicity/consistency: minimal incidental setup, fixtures)
-- [ ] Add an environment precondition `deftest` (git_test.clj, alongside
+- [x] Add an environment precondition `deftest` (git_test.clj, alongside
       `utf-8-native-encoding-precondition-succeeds`) asserting that
       `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, and
       `GIT_CONFIG_COUNT` are unset in `(System/getenv)`, with a message
       naming the variable. This supersedes the fourth-pass decision to skip
       the hermiticity guard for lack of precedent: that precedent does
       exist (robustness: deterministic, meaningful failures)
-- [ ] Include the offending values in `assert-error-mentions-path`'s
+- [x] Include the offending values in `assert-error-mentions-path`'s
       failure message (`git_fixtures.clj`): currently static text that omits
       both the expected path and the actual error, unlike every sibling
       helper in the file (consistency: assertion style, meaningful failures)
-- [ ] Pin the failure class in `failure-option-looking-revision`
+- [x] Pin the failure class in `failure-option-looking-revision`
       (`cli_test.clj`): assert the stderr message includes "cannot resolve
       revision" for each case, so a regression that rejects option-looking
       input via a different error path (e.g. a usage path echoing both

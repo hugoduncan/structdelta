@@ -120,6 +120,15 @@
                " non-ASCII fixture name 'wörld.txt'; sun.jnu.encoding="
                native-encoding)))))
 
+(deftest git-environment-is-unset-precondition-succeeds
+  (testing "no hostile inherited git environment variables leak into fixtures"
+    ;; Suite precondition for run-git!/run-git-result: GIT_DIR,
+    ;; GIT_WORK_TREE, GIT_INDEX_FILE, and GIT_CONFIG_COUNT must be
+    ;; unset. If any is set, fixture repos behave unpredictably.
+    (doseq [var ["GIT_DIR" "GIT_WORK_TREE" "GIT_INDEX_FILE" "GIT_CONFIG_COUNT"]]
+      (is (nil? (System/getenv var))
+          (str "precondition: " var " must be unset; got: " (System/getenv var))))))
+
 (deftest non-repo-path-gives-error
   (testing "non-repo path gives clear error"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
