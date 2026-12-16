@@ -1,0 +1,7 @@
+🎯 When structdelta delegates semantics to git, pin the contract — never git's incidental behaviour
+
+Task 008's ambiguity test first hard-asserted that git emits a stderr warning on tag/branch name collisions. That assertion is git-version-dependent and not part of any structdelta contract: the contract is "structdelta passes resolution through; exit 0; result equals live git output". A future git that suppresses or rewords the warning would cause a false failure, so the hard assertion was removed — replaced by (1) unconditional result/exit assertions against a live-git oracle and (2) at most a conditional check for structdelta's own behaviour (not passing stderr through when a warning exists).
+
+Supporting empirical facts (git 2.56): rev-parse always resolves tag/branch collisions (tag wins, with a warning) — a deterministic git-failing ambiguous input is not constructible; reflog specifiers require the braced `HEAD@0}` spelling; `git rev-parse -- <rev>` echoes `--` as a revision token, so option-looking inputs need `^{commit}` append plus trailing `--` instead.
+
+Pattern for future delegation boundaries: expected outcome may come from live git in-test (oracle), but assertions must target only behaviour structdelta owns.
