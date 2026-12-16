@@ -803,19 +803,21 @@
         ;; ambiguous name for structdelta to delegate successfully.
         (is (zero? (:exit raw))
             "precondition: git rev-parse succeeds on the ambiguous name")
-        ;; Informational only: some git versions suppress the collision
-        ;; warning, so this is not a hard precondition. The contract
-        ;; (delegate resolution to git) does not require git to emit
-        ;; warnings; structdelta does not surface them either way.
-        (when (not (str/blank? (:err raw)))
-          (is (not (.contains ^String (str result) ^String (:err raw)))
-              "structdelta does not pass through git stderr"))
         ;; The primary contract: structdelta matches live git output.
         (fx/assert-success result)
-        (is (= #{:sha} (set (keys result)))
-            "success carries only :sha, no warnings or diagnostics surfaced")
         (is (= {:sha live} result)
             "bare ambiguous name resolves exactly as live git resolves it")))))
+
+(deftest resolve-revision-success-result-carries-only-sha-key
+  (testing "A1a: success result carries only :sha, no warnings or diagnostics"
+    ;; Reuse an unambiguous case (HEAD) to verify the result shape
+    ;; invariant without depending on collision behaviour.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! temp-dir)
+            result         (structdelta.git/resolve-revision repo "HEAD")]
+        (fx/assert-success result)
+        (is (= #{:sha} (set (keys result)))
+            "success carries only :sha, no warnings or diagnostics surfaced")))))
 
 (deftest resolve-revision-uppercase-full-sha-equals-lowercase-succeeds
   (testing "A1b: an uppercase full SHA equals the lowercase result"

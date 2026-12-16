@@ -65,7 +65,7 @@
   [result repo-path]
   (let [e (assert-error-present result)]
     (when e
-      (is (.contains ^String e repo-path)
+      (is (str/includes? e repo-path)
           "the error message names the offending repo path"))))
 
 (defn assert-error-equals-git
@@ -190,6 +190,17 @@
                    (java.io.FileOutputStream. f) "UTF-8")]
       (.write w content))))
 
+(defn configure-repo!
+  "Apply deterministic git config to an existing repo.
+  Includes user identity, signing, line endings, and rename detection
+  so the fixture matches init-repo!'s hermiticity contract."
+  [dir]
+  (run-git! dir "config" "user.email" "test@example.com")
+  (run-git! dir "config" "user.name" "Test User")
+  (run-git! dir "config" "commit.gpgsign" "false")
+  (run-git! dir "config" "core.autocrlf" "input")
+  (run-git! dir "config" "diff.renames" "true"))
+
 (defn init-repo!
   "Create and initialise a hermetic git repo in dir: empty env, no
   global config, deterministic commit signing/line endings/rename
@@ -200,12 +211,7 @@
   ;; --template= overrides a host GIT_TEMPLATE_DIR so template files
   ;; cannot leak into the fixture .git directory.
   (run-git! dir "init" "-q" "--template=")
-  (run-git! dir "config" "user.email" "test@example.com")
-  (run-git! dir "config" "user.name" "Test User")
-  (run-git! dir "config" "commit.gpgsign" "false")
-  (run-git! dir "config" "core.autocrlf" "input")
-  ;; Keep rename detection independent of host git config.
-  (run-git! dir "config" "diff.renames" "true")
+  (configure-repo! dir)
   dir)
 
 (defn create-two-commit-fixture!
@@ -552,17 +558,6 @@
     (zero? (:exit (run-git-result temp-dir "init" "-q"
                                   "--object-format=sha256"
                                   "--template=")))))
-
-(defn configure-repo!
-  "Apply init-repo!'s deterministic git config to an existing repo.
-  Includes user identity, signing, line endings, and rename detection
-  so the fixture matches init-repo!'s hermiticity contract."
-  [dir]
-  (run-git! dir "config" "user.email" "test@example.com")
-  (run-git! dir "config" "user.name" "Test User")
-  (run-git! dir "config" "commit.gpgsign" "false")
-  (run-git! dir "config" "core.autocrlf" "input")
-  (run-git! dir "config" "diff.renames" "true"))
 
 (defn init-repo-sha256!
   "Create and initialise a hermetic sha256 git repo in dir, using the

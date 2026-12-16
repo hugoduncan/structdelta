@@ -61,7 +61,7 @@
         ;; Exactly one error line.
         (is (= 1 (count (filter seq (str/split-lines (:err r))))))
         ;; The message names the discovery directory and reports the failure.
-        (is (.contains ^String (:err r) dir)
+        (is (str/includes? (:err r) dir)
             "the error names the discovery directory")
         (is (re-find #"not a git repository" (:err r)))))))
 
