@@ -290,3 +290,7 @@ All five follow-ups addressed; no `src/` changes.
 
 Verified: `clj -M:test` and `bb test` green (120 tests, 588 assertions);
 clj-kondo 0 errors/0 warnings; cljfmt check clean.
+
+## Test-shaper review (fifth pass, 2026-12-15)
+
+- added 3 steps to be addressed
