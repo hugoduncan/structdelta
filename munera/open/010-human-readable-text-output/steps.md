@@ -51,11 +51,10 @@
       explicit marker; `:lines {:error msg}` marker; unknown status
       `? [status X]`; copy-style two-path unknowns `? [status C100]
       from → to` (D5/D6/D8)
-- [ ] Ordering: one Collator per call, collation order with file-path
+- [ ] Ordering: plain `(compare a b)` on group labels with file-path
       tiebreak, code section first; double render byte-identical (D9,
-      AC6) — **blocked**: java.text.Collator is stripped from the
-      native-image Babashka binary (see implementation.md); needs a
-      human decision on the ordering mechanism for both runtimes
+      AC6) — **unblocked 2026-12-16**: human decided simple alphabetical
+      (plain codepoint compare); Q9/Q10 and design D9 amended
 
 ## Slice 4: CLI format selection and integration coverage
 

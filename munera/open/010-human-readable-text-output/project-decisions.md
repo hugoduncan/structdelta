@@ -37,10 +37,13 @@ raw token preserved verbatim for rendering.
 ## PD-03 (candidate): text renderer is a pure leaf module
 
 `structdelta.text/render-result` consumes only the result map — no
-git, no filesystem, no evaluation — and group ordering uses one
-`java.text.Collator` created per render call (current locale), with
-file path as tiebreak when collation keys are equal. Determinism is
-per-run, not cross-machine, exactly as Q9/Q10 ruling requires.
+git, no filesystem, no evaluation — and group ordering uses plain
+`(compare a b)` on group labels, with file path as tiebreak when
+labels compare equal. Revised 2026-12-16 from per-render Collator to
+plain codepoint compare after slice recon found `java.text.Collator`
+stripped from the GraalVM native-image Babashka binary; human decision
+amended Q9/Q10 accordingly. Determinism is now cross-runtime: JVM and
+bb produce identical ordering.
 
 ## PD-04 (candidate): renamed entries render no range data
 

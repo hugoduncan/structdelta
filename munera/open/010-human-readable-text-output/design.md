@@ -162,16 +162,15 @@ other changes:
   R notes.md → readme.md
 ```
 
-Grouping and ordering (all deterministic per run; locale collation per
-Q9/Q10):
+Grouping and ordering (all deterministic per run; plain alphabetical
+order per Q9/Q10 as revised 2026-12-16):
 
 - **Code section** first (when non-empty), then the other-changes
-  section. Group headers of code groups sorted by
-  `(compare-with-collator a b)` where collator = `java.text.Collator`
-  default-locale instance; same for extension groups. One Collator is
-  created per render, giving per-run determinism (R5) as Q9/Q10
-  require. Babashka compatibility: `java.text.Collator` runs on the JVM
-  and in bb via Java interop; no other libraries involved.
+  section. Group headers of code groups sorted by `(compare a b)` on
+  the header labels; same for extension groups. Plain codepoint
+  compare is runtime-independent — identical ordering on the JVM and
+  under GraalVM native-image Babashka (which strips `java.text.Collator`;
+  see D9). No collation objects, no locale state involved.
 - **Code group header**: `ns-name file-path`, where `ns-name` is the
   newer side's `:namespace`; when `:ns-analysis` is not `:plain` (i.e.
   `nil`, `:absent` or `:incomplete`) the header shows
@@ -289,14 +288,20 @@ header suffix.
 
 ### D9 — Determinism and purity
 
-- One `Collator` per `render-result` call; group order = sorted by
-  collation, then by file path as tiebreak for stable output when two
-  extensions collide under equal collation keys (deterministic; the
-  tiebreak is a design decision).
+- Group order = sorted by plain `(compare a b)` on the group label,
+  then by file path as tiebreak for stable output when two labels
+  compare equal (deterministic; the tiebreak is a design decision).
+  Ordering is pure codepoint comparison — no collation library, no
+  locale state, identical result on JVM and GraalVM native-image
+  Babashka. (Revised 2026-12-16 from a per-render `java.text.Collator`
+  approach: slice recon found Collator stripped from the bb v1.13.231
+  native image — direct interop fails at analysis and reflection finds
+  an empty stub; classpath ICU4J fallbacks also fail in the native
+  image. Q9/Q10 were revised accordingly.)
 - No sorting of form entries — source order from the EDN result is
   preserved verbatim.
 - `render-result` never inspects anything outside its argument map: no
-  timestamps, no locale-mutable state beyond the fixed Collator, no
+  timestamps, no locale or other mutable state, no
   randomness. Double render ⇒ byte-identical (AC6).
 
 ## Test design (outline)
@@ -332,13 +337,16 @@ header suffix.
 - Cross-revision form matching (updated/renamed forms) — task 009
   follow-on work.
 - Schema/version marker for the result — deferred per Q12/PR-02.
-- Locale pinning or user-selectable collation — Q9/Q10 explicitly
-  accept current-locale order.
+- Locale pinning or user-selectable collation — Q9/Q10 (revised
+  2026-12-16) settle on plain codepoint order; there is no locale
+  dependency to pin.
 
 ## Risks / notes
 
-- `java.text.Collator` availability under Babashka: standard JVM
-  class, expected fine; flagged for verification during planning.
+- ~~`java.text.Collator` availability under Babashka~~ **resolved by
+  revision**: slice 1 recon confirmed Collator is stripped from the
+  GraalVM native-image bb binary. Ordering now uses plain `compare`,
+  which needs no verification beyond the suite (D9).
 - Q14 interaction with the unknown-status shape: **resolved in D5/D8.**
   Git's copy statuses (C100 etc.) now carry through as unknown with both
   paths; they render as `? [status C100] from → to` — bare marker plus

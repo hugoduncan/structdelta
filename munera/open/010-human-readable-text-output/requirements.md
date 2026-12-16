@@ -69,10 +69,14 @@ binding for design:
 - Q8: the correct recording date for the rulings in this section is
   2026-12-16; earlier 2026-12-17 entries were a mistake and are
   corrected here and in requirements-questions.md.
-- Q9: extension-group sort order uses the current locale's collation
-  order, not byte/codepoint order or explicit case folding.
-- Q10: code-change group headers are sorted (not first-appearance),
-  also using the current locale's collation order.
+- Q9 [revised 2026-12-16, after implementation blocker]: extension-group
+  sort order uses simple alphabetical order — plain codepoint compare of
+  the group labels (`compare`), not locale collation. The original
+  ruling ("current locale's collation order") is withdrawn: `java.text.Collator`
+  is unavailable under GraalVM native-image Babashka, and a runtime-
+  independent ordering keeps output identical on both runtimes.
+- Q10 [revised 2026-12-16, same reason]: code-change group headers are
+  sorted (not first-appearance), using the same plain codepoint compare.
 - Q11: deleted-file lines show old-side ranges, read from the existing
   `:old-start`/`:old-count` fields of the `:lines` records, clearly
   labelled as old — consistent with Q1's treatment of removed forms.
@@ -96,11 +100,10 @@ binding for design:
   differences). The underlying `:lines` data is unchanged — this is a
   rendering rule only.
 
-  Note on Q9/Q10: "current locale" makes group order deterministic per
-  run but potentially different across machines with different locales.
-  This is an accepted consequence of the ruling; per-run determinism
-  (R5, byte-identical double-render) is unaffected because one render
-  fixes one locale.
+  Note on Q9/Q10: plain codepoint compare makes group order fully
+  deterministic — identical per run, across machines, and across the
+  JVM and Babashka runtimes. Per-run determinism (R5, byte-identical
+  double-render) is a strict subset of this guarantee.
 
 - Q1 (a): removed-form lines show the old-version line range, clearly
   labelled as old. The comparison result already carries the needed
@@ -151,8 +154,9 @@ For each changed Clojure file's `:diff`:
   that range (for example multi-line spans beyond start/end row) is a
   design decision.
 - Code changes are grouped under "ns-name file-path" headers: one group
-  per namespace/file pair (Q2). Group headers are sorted using the
-  current locale's collation order (Q10). A renamed Clojure file's
+  per namespace/file pair (Q2). Group headers are sorted in simple
+  alphabetical order — plain codepoint compare of the header labels
+  (Q10). A renamed Clojure file's
   header shows both old and new paths (Q13). A file whose ns context is
   unknown (`:absent`/`:incomplete`) still renders, with an explicit
   unknown marker in the ns position of its header — never dropped,
@@ -162,7 +166,8 @@ For each changed Clojure file's `:diff`:
 ### R3 — Text rendering of non-code changes
 
 Non-Clojure entries are grouped by file extension and groups sorted
-alphabetically using the current locale's collation order (Q9):
+in simple alphabetical order — plain codepoint compare of the group
+labels (Q9):
 
 - Each line names the file, carries a status marker (`:added`,
   `:modified`, `:deleted`, `:renamed` — from the entry's existing
@@ -289,14 +294,15 @@ before rendering (the result map is already fully realised).
    error line. The usage message lists both formats; `--help` prints it
    including format selection. (R1)
 3. With text format selected, code changes appear under "ns-name
-   file-path" headers sorted by current-locale collation, with one line
+   file-path" headers sorted in simple alphabetical order (plain
+   codepoint compare), with one line
    per added/removed form showing name (or type-plus-range for unnamed
    forms), type, and a labelled line range — newer version for added,
    old version for removed. A test pins this for a fixture diff with
    named and unnamed forms, at least one removal, and one renamed
    Clojure file whose header shows both old and new paths (Q13). (R2)
-4. Non-code lines appear grouped by extension, groups in
-   current-locale collation order, each naming its file with a status
+4. Non-code lines appear grouped by extension, groups in simple
+   alphabetical order (plain codepoint compare), each naming its file with a status
    marker and its changed line ranges where they exist; deleted files
    show old-side ranges labelled as old; renamed files show only their
    `:from`/`:to` paths with no range claim even when their `:lines`

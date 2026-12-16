@@ -24,6 +24,9 @@ fail fast and never touch the filesystem beyond usage text.
 `(no extension)` sorts first within the extension-group ordering. Chosen
 for determinism; collation of a synthetic label is not locale-stable,
 so a fixed position avoids machine-dependent order for this one group.
+Still in force after the 2026-12-16 plain-compare revision (Q9/Q10): a
+fixed first position remains deterministic and avoids the synthetic
+label's leading `(` sorting unpredictably among codepoint labels.
 
 ## TD-05: :revisions assembled in diff-revision-range's success map
 

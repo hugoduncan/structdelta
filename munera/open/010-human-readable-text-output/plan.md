@@ -27,8 +27,8 @@ No existing behaviour changes beyond the accepted additive schema keys
    for CLI use. Public: `render-result` (whole result map → single
    newline-joined string, no trailing newline) and `render-entry`
    (one file entry's lines, for fixture-level test pinning). Pure
-   leaf: consumes only its argument map; one `java.text.Collator` per
-   call; group headers sorted by collation with file-path tiebreak;
+   leaf: consumes only its argument map; group headers sorted by plain
+   `(compare a b)` with file-path tiebreak;
    the D8 marker table is one private structure. All uncertainty
    conditions (D8) render as visible lines/header suffixes, never
    silence.
@@ -45,9 +45,11 @@ No existing behaviour changes beyond the accepted additive schema keys
    contract.
 
 Verification obligations: both runtimes (`clj -M:test` and
-`bb test`) after every slice that changes code. Babashka compatibility
+`bb test`) after every slice that changes code. ~~Babashka compatibility
 of `java.text.Collator` (risks note) is verified early, in slice 1's
-recon step, so a problem surfaces before the renderer depends on it.
+recon step~~ — done 2026-12-16: the recon **failed** (Collator stripped
+from the native image); ordering revised to plain `compare`, Q9/Q10 and
+D9 amended. See implementation.md blocker record.
 
 Implementation order: slice 1 (data), slice 2 (parser), slice 3
 (renderer — the largest slice, unit-testable independently of git),
@@ -59,11 +61,12 @@ Each slice keeps the suite green.
 
 Steps:
 
-1. Recon: confirm `java.text.Collator` works under Babashka via a
-   throwaway `bb -e` check (risks note; read-only). Check: bb evaluates
-   a Collator construction and compare without error. If it fails,
-   record the blocker in implementation.md before proceeding — slice 3
-   depends on this assumption.
+1. Recon: ~~confirm `java.text.Collator` works under Babashka~~ —
+   done 2026-12-16, **failed**: Collator is stripped from the bb v1.13.231
+   native image (interop fails at analysis; reflection finds an empty
+   stub; classpath ICU4J fallbacks also fail). Blocker recorded in
+   implementation.md; ordering revised to plain `compare` per human
+   decision (Q9/Q10 amendment). No further recon needed.
 2. Extend `git/resolve-pair` per D2a: add `:ref-a` / `:ref-b` carrying
    the user input strings verbatim (PD-01/TD-10). Additive; existing
    callers read only `:sha-a`/`:sha-b`. Update the doc string. Update
@@ -139,8 +142,8 @@ Steps:
    `? [status C100] from → to` (D5/D8). Files with no diff entries get
    a header plus explicit marker, never an empty group (D7 note/R4).
    Check: fixture pins each D6/D8 condition and the Q14 rename case.
-5. Implement ordering (D9): one Collator per call; extension groups by
-   `(compare-with-collator)` with file-path tiebreak; code section
+5. Implement ordering (D9): plain `(compare a b)` on group labels with
+   file-path tiebreak; code section
    before other-changes. Check: double render is byte-identical on a
    fixture exercising multiple extensions and namespaces (AC6).
 

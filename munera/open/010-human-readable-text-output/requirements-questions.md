@@ -10,9 +10,11 @@ Unanswered human choices from the requirements review. Only a human answers or c
 
 - [x] REQUIREMENTS_QUESTION: R3 mandates alphabetical group sort by extension and leaves the no-extension group's placement to design ("must be deterministic"), but a case-folded vs byte/codepoint ordering for extensions is unruled and can order groups differently (for example `B` before `a`). Which ordering rule is binding?
   Answer: Use the current locale's collation order for extension groups. Human ruling, 2026-12-16.
+  [Revised 2026-12-16: `java.text.Collator` is unavailable under GraalVM native-image Babashka; human decision — use simple alphabetical order (plain codepoint compare) instead. See requirements.md Q9.]
 
 - [x] REQUIREMENTS_QUESTION: R2 pins "deterministic source order the EDN result already guarantees" for form lines but does not say whether group headers are sorted or follow first-appearance order of the entry stream. When two namespaces own files that sort into different positions (for example `my.a` vs `my_b`, where `_` sorts before `.`), which ordering rule applies to code-change groups?
   Answer: Code-change group headers are sorted, using the current locale's collation order. Human ruling, 2026-12-16.
+  [Revised 2026-12-16: same Babashka Collator finding; human decision — plain codepoint compare. See requirements.md Q10.]
 
 - [x] REQUIREMENTS_QUESTION: R3 says deleted-file lines render "per the status rule above without inventing ranges", but no record settles whether the renderer reads old-side range data (the `:old-start`/`:old-count` fields already in each `:lines` record) or shows ranges only for files with a newer version. Which reading is binding?
   Answer: Show old-side ranges for deleted files, read from the existing :old-start/:old-count fields, clearly labelled as old. Human ruling, 2026-12-16.
