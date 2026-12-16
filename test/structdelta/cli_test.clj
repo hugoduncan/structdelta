@@ -48,14 +48,22 @@
             (is (= :added (:status notes)))))))))
 
 (deftest failure-outside-repo
-  (testing "a non-repo discovery directory exits 1 with the fixed not-a-repo message and no stdout"
-    ;; repo-root resolves to nil for a temp dir that is not a
-    ;; repository.
+  (testing "a non-repo discovery directory exits 1 with one error naming the directory and no stdout"
+    ;; A4 at the CLI: one error naming the input. The discovery
+    ;; directory is named so the user knows which path failed.
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
-      (let [r (run-cli ["HEAD~1" "HEAD"] (.toString td))]
+      (let [dir (.toString td)
+            r   (run-cli ["HEAD~1" "HEAD"] dir)]
         (is (= 1 (:status r)))
         (is (= "" (:out r)))
-        (is (= "structdelta: not inside a git repository\n" (:err r)))))))
+        ;; D-07: one stderr line prefixed "structdelta:".
+        (is (str/starts-with? (:err r) "structdelta: "))
+        ;; Exactly one error line.
+        (is (= 1 (count (filter seq (str/split-lines (:err r))))))
+        ;; The message names the discovery directory and reports the failure.
+        (is (.contains ^String (:err r) dir)
+            "the error names the discovery directory")
+        (is (re-find #"not a git repository" (:err r)))))))
 
 (deftest failure-bad-revision
   (testing "an unresolvable revision exits 1 and stderr names the bad ref"

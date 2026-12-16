@@ -35,7 +35,7 @@
              (fail! err (:error result))
              (do (print-line! out (pr-str result))
                  0)))
-         (fail! err "not inside a git repository"))))))
+         (fail! err (str dir ": not a git repository")))))))
 
 (defn -main
   "Entry point. Expects two revision arguments, <before> <after>.

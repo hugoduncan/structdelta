@@ -2,7 +2,7 @@
 
 ## Review follow-ups (third pass, 2026-12-15)
 
-- [ ] Reconcile A4's CLI clause ("one error naming the input, per D-07
+- [x] Reconcile A4's CLI clause ("one error naming the input, per D-07
       at the CLI") with `cli_test.clj/failure-outside-repo`, which pins a
       fixed message (`structdelta: not inside a git repository`) that
       names no path, because the CLI takes a discovery directory rather

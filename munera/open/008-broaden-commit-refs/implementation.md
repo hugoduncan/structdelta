@@ -157,3 +157,16 @@
 ## Implementation review (2026-12-15, third pass)
 
 - added 1 step to be addressed
+
+## Follow-up steps, third pass (2026-12-15)
+
+- A4 CLI outside-repo error: chose option (b) — name the discovery
+  directory in the error. Changed `cli.clj` from `"not inside a git
+  repository"` to `(str dir ": not a git repository")`, consistent with
+  the library-level `repo-or-error` wording pattern (`<path>: not a git
+  repository`). Updated `failure-outside-repo` test to assert: (1) the
+  message names the discovery directory verbatim, (2) the message matches
+  `"not a git repository"`, (3) D-07 shape (one `structdelta:`-prefixed
+  line, empty stdout, exit 1). This satisfies A4's "one error naming the
+  input, per D-07 at the CLI" directly. Both runtimes green (119 tests,
+  566 assertions); clj-kondo and cljfmt clean.
