@@ -535,19 +535,50 @@
         (is (not (fs/exists? checkout-dir))
             "no side effect: checkout-dir type guard ran before directory creation")))))
 
-(deftest parse-name-status-unknown-status-gives-error
-  (testing "fabricated unknown status token returns {:error ...}, never throws"
-    (let [nul (str (char 0))]
-      (fx/assert-error-matching
-       (#'structdelta.git/parse-name-status (str "U" nul "some/path.txt" nul))
-       #"unknown diff-tree status"))))
+(deftest parse-name-status-unknown-status-carries-through-succeeds
+  ;; Task 010 D5 / PD-02 (re-pointed from the former gives-error pins):
+  ;; an unknown status letter parses without error and carries through
+  ;; with the full raw token verbatim.
+  (testing "fabricated unknown status token carries through as :unknown"
+    (let [nul    (str (char 0))
+          result (#'structdelta.git/parse-name-status
+                  (str "U" nul "some/path.txt" nul))]
+      (fx/assert-success result)
+      (is (= [{:status :unknown :raw-status "U" :path "some/path.txt"}]
+             (:files result))
+          "the full raw status token and path are carried verbatim"))))
 
-(deftest parse-name-status-two-letter-unknown-status-gives-error
-  (testing "a two-letter status with an unknown first letter still errors"
-    (let [nul (str (char 0))]
-      (fx/assert-error-matching
-       (#'structdelta.git/parse-name-status (str "X99" nul "some/path.txt" nul))
-       #"unknown diff-tree status"))))
+(deftest parse-name-status-two-letter-unknown-status-carries-through-succeeds
+  ;; AC9 re-pointing: a two-letter unknown token (copy-style) with two
+  ;; following paths carries both as :from/:to; no similarity, no
+  ;; guessed label.
+  (testing "C100-style copy record carries both paths"
+    (let [nul    (str (char 0))
+          result (#'structdelta.git/parse-name-status
+                  (str "C100" nul "orig.txt" nul "copy.txt" nul))]
+      (fx/assert-success result)
+      (is (= [{:status :unknown :raw-status "C100"
+               :from "orig.txt" :to "copy.txt"}]
+             (:files result))
+          "both paths carried, raw token verbatim")))
+
+  (testing "a two-letter status with an unknown first letter carries through"
+    (let [nul    (str (char 0))
+          result (#'structdelta.git/parse-name-status
+                  (str "X99" nul "some/path.txt" nul))]
+      (fx/assert-success result)
+      (is (= [{:status :unknown :raw-status "X99" :path "some/path.txt"}]
+             (:files result))
+          "the full raw token survives verbatim"))))
+
+(deftest parse-name-status-unknown-status-without-path-gives-error
+  ;; Boundary of the carry-through branch: a status token with no path
+  ;; at all is still unparsable.
+  (testing "a lone unknown status token errors"
+    (let [nul    (str (char 0))
+          result (#'structdelta.git/parse-name-status
+                  (str "U" nul))]
+      (fx/assert-error-matching result #"status record without a path"))))
 
 (deftest parse-name-status-malformed-rename-gives-error
   (testing "fabricated malformed rename record returns {:error ...}, never throws"
@@ -1133,3 +1164,30 @@
       (fx/assert-error-matching
        (structdelta.git/changed-files (str "/tmp" nul "/repo") "a" "b")
        #"not a git repository"))))
+
+(deftest resolve-pair-carries-refs-verbatim-succeeds
+  ;; Task 010 D2a / PD-01 / TD-10: each side records the user input
+  ;; string verbatim alongside its resolved SHA. A raw SHA input is
+  ;; recorded exactly as typed — no SHA-vs-ref classification.
+  (testing "ref-style and raw-SHA inputs are both carried verbatim"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-revision-refs-fixture! temp-dir)
+            branch    (fx/run-git! repo "symbolic-ref" "--short" "HEAD")
+            result    (structdelta.git/resolve-pair repo "HEAD~1" sha2)]
+
+        (fx/assert-success result)
+        (is (= "HEAD~1" (:ref-a result))
+            "ref-style input recorded verbatim on side a")
+        ;; Deliberately pass the raw branch name, not its SHA: the
+        ;; token must survive verbatim.
+        (let [named (structdelta.git/resolve-pair repo "HEAD~1" branch)]
+          (fx/assert-success named)
+          (is (= branch (:ref-b named))
+              "branch ref recorded verbatim on side b"))
+        ;; A raw-SHA endpoint is also verbatim, not normalised away.
+        (let [raw (structdelta.git/resolve-pair repo sha1 sha2)]
+          (fx/assert-success raw)
+          (is (= sha1 (:ref-a raw))
+              "raw SHA input recorded verbatim on side a")
+          (is (= sha2 (:ref-b raw))
+              "raw SHA input recorded verbatim on side b"))))))

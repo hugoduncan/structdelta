@@ -320,15 +320,23 @@
   (or (:from entry) (:path entry)))
 
 (def ^:private status-kinds
-  "Closed vocabulary mapping diff-tree status letters to entry kinds."
+  "Closed vocabulary mapping diff-tree status letters to entry kinds.
+  Letters outside this map carry through as :unknown entries (D5); the
+  map itself stays the closed set of *known* kinds."
   {"A" :added    "M" :modified
    "D" :deleted  "R" :renamed})
 
 (defn- parse-name-status
   "Parse git diff-tree -r --name-status -M -z NUL-delimited output
   into a sorted vector of file entries. Returns {:files [...]} on
-  success, or {:error msg} for unknown statuses or malformed records;
-  never throws."
+  success, or {:error msg} for malformed records; never throws.
+
+  Status letters outside `status-kinds` carry through (task 010 D5 /
+  PD-02) as {:status :unknown :raw-status <full-token> :path ...},
+  with :from/:to instead of :path when two path tokens follow the
+  status (copy statuses like C100). Malformed rename records, junk
+  suffixes on known single-path letters, and empty status tokens
+  remain errors exactly as before."
   [out]
   (let [nul         (str (char 0))
         tokens      (str/split out (re-pattern nul))
@@ -359,7 +367,31 @@
               ;; overflow on huge digit strings.
               (cond
                 (nil? kind)
-                {:error (str "unknown diff-tree status: " status)}
+                ;; Unknown letter: carry through verbatim (D5). When
+                ;; two path tokens follow (copy statuses), record both
+                ;; as :from/:to; otherwise one :path. Any remaining
+                ;; token shape still parses: the raw status token is
+                ;; all the renderer is allowed to claim.
+                (let [first-path (inc i)
+                      second-path (+ i 2)]
+                  (cond
+                    (<= second-path (dec token-count))
+                    (recur (+ i 3)
+                           (conj acc {:status     :unknown
+                                      :raw-status status
+                                      :from       (nth tokens first-path)
+                                      :to         (nth tokens second-path)}))
+
+                    (< first-path token-count)
+                    (recur (+ i 2)
+                           (conj acc {:status     :unknown
+                                      :raw-status status
+                                      :path       (nth tokens first-path)}))
+
+                    ;; Status token with no path at all: unparsable.
+                    :else
+                    {:error (str "unparsable diff-tree output: status record"
+                                 " without a path " status)}))
 
                 (= kind :renamed)
                 (let [score      (subs status 1)
@@ -389,9 +421,12 @@
                                " status record " status)})))))))))
 
 (defn resolve-pair
-  "Resolve two revisions in repo-path. Returns {:sha-a s :sha-b s} on
-  success, or {:error msg} on failure. Single definition of the
-  'resolve a; conditionally resolve b; merge errors' idiom."
+  "Resolve two revisions in repo-path. Returns {:sha-a s :ref-a s
+  :sha-b s :ref-b s} on success, or {:error msg} on failure. Each
+  :ref carries the user-supplied input string verbatim (task 010 D2a /
+  PD-01): a raw SHA is recorded exactly as typed, with no
+  SHA-vs-ref classification. Single definition of the 'resolve a;
+  conditionally resolve b; merge errors' idiom."
   [repo-path revision-a revision-b]
   (let [ra       (resolve-revision repo-path revision-a)
         rb       (when-not (:error ra)
@@ -399,7 +434,8 @@
         res-error (or (:error ra) (:error rb))]
     (if res-error
       {:error res-error}
-      {:sha-a (:sha ra) :sha-b (:sha rb)})))
+      {:sha-a (:sha ra) :ref-a revision-a
+       :sha-b (:sha rb) :ref-b revision-b})))
 
 (defn- diff-tree-by-sha
   "Run diff-tree between two already-resolved SHA strings in repo-path.
@@ -446,8 +482,10 @@
                 resolve-revision for the accepted forms
   revision-b  - target revision, same syntax as revision-a
 
-  Status letters outside the closed vocabulary in `status-kinds` (e.g.
-  `T`, type change) are reported as an unknown-status error."
+  Status letters outside the closed vocabulary (e.g. `T`, type change;
+  `C100`, copies) carry through (task 010 D5 / PD-02) as
+  {:status :unknown :raw-status <full-token> ...} entries, with
+  :path for one-path records and :from/:to for two-path records."
   [repo-path revision-a revision-b]
   (if-let [repo-error (repo-or-error repo-path)]
     repo-error

@@ -722,12 +722,19 @@
             "same error when the bad revision is the second endpoint")))))
 
 (deftest diff-revision-range-empty-range-gives-no-files-succeeds
-  (testing "same revision twice yields {:files []}"
+  ;; Task 010 AC1/AC8 re-pointing: the success map gained the additive
+  ;; :revisions key; this pin now checks the empty-range files against
+  ;; that shape instead of the bare {:files []} map.
+  (testing "same revision twice yields {:files []} plus :revisions"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)]
+      (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)
+            result (structdelta.core/diff-revision-range repo sha1 sha1)]
 
-        (is (= {:files []}
-               (structdelta.core/diff-revision-range repo sha1 sha1)))))))
+        (fx/assert-success result)
+        (is (= [] (:files result)))
+        (is (= {:before {:sha sha1 :ref sha1}
+                :after  {:sha sha1 :ref sha1}}
+               (:revisions result)))))))
 
 (deftest diff-revision-range-broadened-form-equals-full-sha-succeeds
   (testing "A2 at library level: HEAD~1 gives the same result as the full SHA"
@@ -737,8 +744,16 @@
             via-broad (structdelta.core/diff-revision-range repo "HEAD~1" sha2)]
         (fx/assert-success via-full)
         (fx/assert-success via-broad)
-        (is (= via-full via-broad)
-            "broadened form produces results identical to the full SHA")))))
+        ;; Task 010 note: full-map equality no longer holds because the
+        ;; additive :revisions key records each invocation's input refs
+        ;; verbatim (TD-10); "HEAD~1" and the full SHA legitimately
+        ;; differ there. Equivalence is on :files plus the resolved
+        ;; SHAs, which spelling cannot change.
+        (is (= (:files via-full) (:files via-broad))
+            "broadened form produces identical files to the full SHA")
+        (is (= (mapv :sha ((juxt :before :after) (:revisions via-full)))
+               (mapv :sha ((juxt :before :after) (:revisions via-broad))))
+            "resolved SHAs identical across revision spellings")))))
 
 (deftest diff-revision-range-edited-clojure-file-gives-literal-diff-succeeds
   ;; Literal-content guard: unlike AC1, which checks the entry's :diff
@@ -1495,3 +1510,42 @@
                   "the path appears pr-str wrapped in the message")
               (is (str/includes? e "boom second line")
                   "git's multi-line stderr is collapsed"))))))))
+
+(deftest diff-revision-range-success-carries-revisions-succeeds
+  ;; Task 010 D2/D2a, AC8: a successful result carries :revisions with
+  ;; per-side {:sha :ref}; :ref records the input token verbatim in all
+  ;; cases (TD-10), including raw-SHA inputs.
+  ;; Each case builds its fixture in its own fresh temp dir: the
+  ;; changed-files fixture renames into a kept/ subdirectory, so two
+  ;; fixtures must never share one parent directory.
+  (testing "ref-style endpoints record verbatim refs"
+    (fs/with-temp-dir [td {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! (str td))
+            via-refs (structdelta.core/diff-revision-range repo "HEAD~1" sha2)]
+        (fx/assert-success via-refs)
+        (is (= {:before {:sha sha1 :ref "HEAD~1"}
+                :after  {:sha sha2 :ref sha2}}
+               (:revisions via-refs))
+            "refs recorded verbatim next to resolved SHAs")))))
+
+(deftest diff-revision-range-success-carries-raw-sha-refs-succeeds
+  ;; Raw-SHA inputs are still verbatim: no SHA-vs-ref classification.
+  (testing "raw SHA endpoints record their own tokens"
+    (fs/with-temp-dir [td {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! (str td))
+            via-shas (structdelta.core/diff-revision-range repo sha1 sha2)]
+        (fx/assert-success via-shas)
+        (is (= {:before {:sha sha1 :ref sha1}
+                :after  {:sha sha2 :ref sha2}}
+               (:revisions via-shas))
+            "raw SHA inputs recorded verbatim")))))
+
+(deftest diff-revision-range-error-results-carry-no-revisions-succeeds
+  ;; AC8 boundary: :error results are unchanged, with no :revisions.
+  (testing "an unresolvable endpoint yields an error with no :revisions key"
+    (fs/with-temp-dir [td {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! (str td))
+            via-error (structdelta.core/diff-revision-range repo sha1 "no-such-ref")]
+        (fx/assert-error-present via-error "bad second endpoint")
+        (is (not (contains? via-error :revisions))
+            ":error results are unchanged, with no :revisions key")))))

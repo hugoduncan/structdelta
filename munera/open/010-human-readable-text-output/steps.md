@@ -2,27 +2,29 @@
 
 ## Slice 1: revision identity in the structured result
 
-- [ ] Confirm `java.text.Collator` works under Babashka (`bb -e` check);
-      record result/blocker in implementation.md (D9 risks note)
-- [ ] Extend `git/resolve-pair` with verbatim per-side input tokens
+- [x] Confirm `java.text.Collator` works under Babashka (`bb -e` check);
+      record result/blocker in implementation.md (D9 risks note) —
+      **fails**: class stripped from the native-image bb; see
+      implementation.md blocker below
+- [x] Extend `git/resolve-pair` with verbatim per-side input tokens
       `:ref-a` / `:ref-b` alongside `:sha-a` / `:sha-b` (D2a, PD-01);
       update doc string; add test incl. raw-SHA input recorded verbatim
       (TD-10)
-- [ ] Add `:revisions {:before {:sha :ref} :after {:sha :ref}}` to the
+- [x] Add `:revisions {:before {:sha :ref} :after {:sha :ref}}` to the
       `diff-revision-range` success map at the D2a assembly point, from
       `resolved` in scope; `:error` results unchanged; update doc string
-- [ ] Test: `:revisions` shape and verbatim refs on success for ref and
+- [x] Test: `:revisions` shape and verbatim refs on success for ref and
       raw-SHA inputs (AC1 additive-key check); re-point existing pins
       on today's success-map shape (e.g. empty-range `{:files []}`) to
       the additive key — suite green post-update (AC1/AC8)
 
 ## Slice 2: open status vocabulary in the entry parser
 
-- [ ] Change `parse-name-status`'s unknown-letter branch to carry
+- [x] Change `parse-name-status`'s unknown-letter branch to carry
       through `{:status :unknown :raw-status <token> :path ...}` with
       `:from`/`:to` for two-path records; keep existing error cases
       (D5, PD-02); sweep doc strings for stale "unknown errors" wording
-- [ ] Tests on synthetic diff-tree output: unknown letter parses
+- [x] Tests on synthetic diff-tree output: unknown letter parses
       without error; two-token record carries both paths; malformed
       rename and empty-status-token records still error (R8/AC9).
       Re-point the two existing pins that assert unknown statuses

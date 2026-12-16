@@ -85,8 +85,12 @@
 
 (defn- assert-cli-equivalence!
   "Assert r meets the D-07 success shape and equals the oracle run:
-  exit 0, empty stderr, one EDN diff on stdout identical to the
-  full-SHA baseline. label identifies the case in failures."
+  exit 0, empty stderr, one EDN diff on stdout whose :files matches
+  the full-SHA baseline. Task 010 note: the runs are no longer
+  byte-identical because the additive :revisions key records each
+  invocation's input refs verbatim (TD-10), so two different spellings
+  of the same revision legitimately differ there; equivalence is on
+  :files, plus the resolved SHAs inside :revisions."
   [label baseline r]
   (is (= 0 (:status r))
       (str "exit 0 for broadened form (" label ")"))
@@ -94,8 +98,17 @@
   ;; One EDN diff on stdout, exactly equal to the full-SHA run.
   (is (re-find #"\S\n\z" (:out r))
       (str "stdout is one form for (" label ")"))
-  (is (= (:out baseline) (:out r))
-      (str "stdout identical to the full-SHA run (" label ")")))
+  (let [base-form (edn/read-string (:out baseline))
+        form      (edn/read-string (:out r))]
+    (is (= (:files base-form) (:files form))
+        (str "file listing identical to the full-SHA run (" label ")"))
+    ;; The resolved SHAs are also stable across spellings; only :ref
+    ;; differs, and it must carry the input verbatim.
+    (is (= (mapv (fn [side] (:sha side))
+                 ((juxt :before :after) base-form))
+           (mapv (fn [side] (:sha side))
+                 ((juxt :before :after) form)))
+        (str "resolved SHAs identical to the full-SHA run (" label ")"))))
 
 (defn- assert-non-empty-diff-baseline!
   "Assert baseline result succeeded and its stdout parses as an EDN
@@ -206,7 +219,9 @@
             (is (= "" (.toString err)))
             (let [form (edn/read-string (.toString out))]
               (is (map? form))
-              (is (= #{:files} (set (keys form))))))
+              ;; Task 010 AC1 re-pointing: the success map gained the
+              ;; additive :revisions key.
+              (is (= #{:files :revisions} (set (keys form))))))
           (finally
             (System/setProperty "user.dir" orig-dir)))))))
 

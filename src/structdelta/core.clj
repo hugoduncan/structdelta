@@ -747,9 +747,15 @@
   Non-Clojure entries get a :lines key holding changed-range records
   from git diff -U0 against the two resolved SHAs.
 
-  Returns {:files [...]} in the sorted order of changed-files-between
-  (empty range yields {:files []}), or {:error msg} on expected
-  failure, reusing that function's error convention. Never throws.
+  Returns {:files [...] :revisions {...}} in the sorted order of
+  changed-files-between (empty range yields {:files []}), or
+  {:error msg} on expected failure, reusing that function's error
+  convention. Never throws.
+
+  :revisions carries the revision identity per endpoint (task 010 D2 /
+  PD-01): {:before {:sha <full SHA> :ref <input string verbatim>}
+  :after {...}}. Every successful resolution records both sides; an
+  error result carries no :revisions key.
 
   Both revisions are resolved once up front; the resulting SHAs are
   used for the file listing and for both checkouts, so concurrent
@@ -770,7 +776,11 @@
             ;; Extract temp-dir/checkout lifecycle into helper.
             (with-two-checkouts repo-path sha-a sha-b
               (fn [{:keys [path-a path-b]}]
-                {:files (mapv
+                {:revisions {:before {:sha (:sha-a resolved)
+                                      :ref  (:ref-a resolved)}
+                             :after  {:sha (:sha-b resolved)
+                                      :ref  (:ref-b resolved)}}
+                 :files (mapv
                          (fn [entry]
                            (if (clojure-file? entry)
                              (analyse-clojure-entry entry path-a path-b)
