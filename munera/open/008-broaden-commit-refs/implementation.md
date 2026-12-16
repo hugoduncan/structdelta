@@ -125,3 +125,7 @@
   `core_test.clj`, passing `HEAD~1` (broadened form) to `diff-revision-range` and
   asserting the result equals the equivalent full-SHA run. This provides library-level
   coverage of A2 rather than relying solely on CLI end-to-end tests.
+
+## Implementation review (2026-12-15, second pass)
+
+- added 2 steps to be addressed

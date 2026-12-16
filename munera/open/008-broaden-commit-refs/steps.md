@@ -1,5 +1,20 @@
 # Steps: broaden accepted commit refs
 
+## Review follow-ups (second pass, 2026-12-15)
+
+- [ ] Fix `git-supports-sha256?` in `git_fixtures.clj`: probe inside a
+      temp directory instead of `"."`; the current probe fails inside
+      the project repo, so A1b's sha256 acceptance branch never runs
+      under standard invocation (and a successful probe would leave a
+      stray `.git` in the worktree). Re-run both runtimes, confirm the
+      64-hex assertions actually execute on this machine, and correct
+      the implementation.md claim that they did
+- [ ] Assert that the non-repo-path error message names the offending
+      repo path (A4 "one error naming the input"): add an inclusion
+      check to the existing `non-repo-path-gives-error` tests in
+      `git_test.clj`/`core_test.clj`, instead of matching only
+      `#"not a git repository"`
+
 ## Slice 1: resolve-revision rewrite and acceptance tests
 
 - [x] Rewrite `resolve-revision` per design Algorithm: single
