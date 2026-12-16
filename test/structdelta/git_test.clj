@@ -849,7 +849,9 @@
   ;; Assertion-style note: resolve-revision success assertions use
   ;; full-map equality throughout (e.g. (= {:sha s} result)); the key
   ;; set check below is the one deliberate projection, pinning "only
-  ;; :sha" — a claim full-map equality cannot make.
+  ;; :sha". Though full-map equality elsewhere also fails on extra
+  ;; keys; this test's residual value is named documentation of the
+  ;; invariant (economy: deliberate redundancy for readability).
   (testing "Result shape: success carries only :sha, no warnings or diagnostics"
     ;; Reuse an unambiguous case (HEAD) to verify the result shape
     ;; invariant without depending on collision behaviour.

@@ -390,4 +390,22 @@ green; clj-kondo 0 errors/0 warnings; cljfmt check clean.
 
 ## Test-shaper review (ninth pass, 2026-12-15)
 
-- added 3 steps to be addressed
+Completed all three items:
+
+1. Extracted `assert-non-empty-diff-baseline!` helper in `cli_test.clj`
+   from the inline validation block in `success-broadened-revisions-match-full-sha-run`.
+   Helper asserts exit 0, parses stdout as EDN map, checks non-empty files.
+   Test body replaced with a single call; comment condensed since detail
+   moved to docstring.
+
+2. Corrected comment on `resolve-revision-success-result-carries-only-sha-key`
+   (`git_test.clj`): old text claimed full-map equality "cannot" pin the key
+   set, which is wrong — `(= {:sha expected} result)` fails on extra keys.
+   New text states that the test's residual value is named documentation of
+   the invariant (deliberate redundancy for readability), kept not deleted.
+
+3. Changed `create-revision-refs-fixture!` post thunk to return
+   `{:tag "v1.0"}` instead of `{}`, matching the `create-status-matrix-fixture!`
+   idiom. Docstring updated to document `:tag` in the return shape.
+
+Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.

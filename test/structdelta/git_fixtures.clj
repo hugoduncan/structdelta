@@ -523,7 +523,7 @@
   parent specifiers (branch~1 / HEAD~1) exist and HEAD has at least
   two reflog entries (HEAD@{0} and HEAD@{1} differ; callers assert
   this precondition). A lightweight tag v1.0 is placed on commit 1.
-  Returns {:repo :sha1 :sha2}.
+  Returns {:repo :sha1 :sha2 :tag}.
 
   Hermiticity comes from init-repo!."
   [dir]
@@ -534,7 +534,7 @@
    (fn [fixture]
      (let [{:keys [repo sha1]} fixture]
        (run-git! repo "tag" "v1.0" sha1)
-       {}))))
+       {:tag "v1.0"}))))
 
 (defn create-remote-fixture!
   "Create a git repo in dir with two commits, then clone it to

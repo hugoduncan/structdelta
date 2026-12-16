@@ -97,6 +97,18 @@
   (is (= (:out baseline) (:out r))
       (str "stdout identical to the full-SHA run (" label ")")))
 
+(defn- assert-non-empty-diff-baseline!
+  "Assert baseline result succeeded and its stdout parses as an EDN
+  diff map with at least one file entry. Guards the equivalence
+  checks below from vacuous passes on a broken baseline."
+  [baseline]
+  (is (= 0 (:status baseline)))
+  (let [form (edn/read-string (:out baseline))]
+    (is (map? form)
+        "baseline stdout is a parsed EDN diff, not garbage")
+    (is (seq (:files form))
+        "baseline diff is non-empty: fixture regression guard")))
+
 (deftest success-broadened-revisions-match-full-sha-run
   ;; A2 at the CLI: each broadened revision form must give exit 0 with
   ;; stdout identical to the CLI run that passes both endpoint full
@@ -115,17 +127,8 @@
             ;; The reflog form names commit 1, not the tip.
             head-at-1 (fx/run-git! repo "rev-parse" "HEAD@{1}")
             baseline  (run-cli [sha1 sha2] repo)]
-        ;; Precondition guards on the oracle itself, so a broken
-        ;; baseline cannot make every comparison vacuously equal: it
-        ;; must succeed and its stdout must parse as an EDN diff map
-        ;; with at least one file entry (an empty diff would let all
-        ;; equivalence checks pass vacuously).
-        (is (= 0 (:status baseline)))
-        (let [form (edn/read-string (:out baseline))]
-          (is (map? form)
-              "baseline stdout is a parsed EDN diff, not garbage")
-          (is (seq (:files form))
-              "baseline diff is non-empty: fixture regression guard"))
+        ;; Guard the oracle before equivalence checks.
+        (assert-non-empty-diff-baseline! baseline)
         (is (= sha1 head-at-1)
             "fixture precondition: the reflog form names commit 1")
         ;; Commit-1 forms in the before position:
