@@ -591,17 +591,18 @@
         ;; A4: the one error names the offending repo path.
         (fx/assert-error-mentions-path result non-repo)))))
 
-(deftest changed-files-unknown-revision-gives-error  (testing "AC3: unknown revision strings return {:error ...}, not a throw"
-                                                       (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-                                                         (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)]
+(deftest changed-files-unknown-revision-gives-error
+  (testing "AC3: unknown revision strings return {:error ...}, not a throw"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-changed-files-fixture! temp-dir)]
 
-                                                           (fx/assert-error-matching
-                                                            (structdelta.git/changed-files repo sha1 "no-such-ref")
-                                                            #"cannot resolve revision")
+        (fx/assert-error-matching
+         (structdelta.git/changed-files repo sha1 "no-such-ref")
+         #"cannot resolve revision")
 
-                                                           (fx/assert-error-matching
-                                                            (structdelta.git/changed-files repo "no-such-ref" sha1)
-                                                            #"cannot resolve revision")))))
+        (fx/assert-error-matching
+         (structdelta.git/changed-files repo "no-such-ref" sha1)
+         #"cannot resolve revision")))))
 
 (deftest parse-name-status-preserves-whitespace-padded-filename-succeeds
   (testing "a filename with only whitespace characters is kept"

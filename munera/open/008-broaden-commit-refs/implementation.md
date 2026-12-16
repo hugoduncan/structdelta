@@ -174,3 +174,10 @@
 ## Implementation review (2026-12-15, fourth pass)
 
 - No material findings. All facets (implementation correctness, test completeness, documentation sweep) pass with no blocking or material issues. Advisory-only items noted: sha256 skip is a reason-stating assertion not a real skip (deliberate, documented); library-level A2 form coverage thinner than CLI (low risk given delegation); optional docstring wording tweak.
+
+## Test review (2026-12-15)
+
+- No new actionable issues: all three facets (well-formedness, coverage, infra
+  dependencies) returned advisory-only findings. Fixed one pre-existing
+  formatting violation in git_test.clj found during the review; both runtimes
+  green after.
