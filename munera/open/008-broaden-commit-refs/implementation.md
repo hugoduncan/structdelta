@@ -577,3 +577,18 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 - follow-up fix (2026-12-15): replaced vacuous `resolve-revision-caret-input-gives-error` test with `with-redefs` shim on `run-git` returning `{:exit 0 :out "^malformed" :err ""}`, directly exercising the hex-output validation branch. Removed unused `real-run-git` var-get and temp-dir fixture (no real git needed). Tests green: 135 tests, 633 assertions.
 - review (1394da5, 2026-12-15): facets simplicity/consistency/robustness reviewed HEAD~1..HEAD; added 2 follow-up steps.
 - review (post-eighth-pass second review, 2026-12-15): correctness, code-quality, test-quality facets reviewed range a62b328..HEAD. No material production-code findings; mutation-tested caret and NUL tests confirmed non-vacuous. Added 2 follow-up steps (tri-state error branch untested; NUL-in-args disjunct untested).
+- follow-up fix (2026-12-15): added the two missing regression tests.
+  - `checkout-revision-uninspectable-checkout-dir-gives-error`: the
+    planned `with-redefs` shim on `babashka.fs/list-dir` does not take
+    effect (git_test still saw success with a real checkout), so the
+    shim targets `structdelta.git/directory-not-empty?` instead,
+    returning its error shape. Asserts the error names the directory,
+    matches "could not inspect checkout directory", and that no
+    directory was created. Verified discriminating: forcing the
+    tri-state check to be ignored makes the test fail.
+  - `resolve-revision-nul-byte-in-argument-gives-error`: NUL inside the
+    revision argument on a valid repo pins the `(some nul-byte-in? args)`
+    disjunct. Verified discriminating: removing that disjunct from
+    run-git makes ProcessBuilder throw and the test error.
+  - Tests green on both runtimes (137 tests, 641 assertions); clj-kondo
+    and cljfmt clean. Both steps marked done in steps.md.

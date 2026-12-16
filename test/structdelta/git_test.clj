@@ -984,6 +984,42 @@
         (is (:error result)
             (str "expected error for NUL checkout-dir, got: " result))))))
 
+(deftest checkout-revision-uninspectable-checkout-dir-gives-error
+  (testing "checkout-revision: a failed emptiness check refuses the checkout"
+    ;; A failed inspection cannot prove the directory is empty, so
+    ;; prepare-checkout-dir must refuse rather than proceed. Shim the
+    ;; tri-state check to return its error shape; fs/list-dir itself
+    ;; is not shim-able because babashka.fs calls it internally in
+    ;; ways that bypass the redefinition. Assert the error names the
+    ;; directory and that no directory was created or entered.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
+            checkout-dir        (str temp-dir "/checkout")]
+        (with-redefs [structdelta.git/directory-not-empty?
+                      (fn [_dir]
+                        {:error (str "could not inspect checkout directory: "
+                                     (pr-str checkout-dir) ": boom")})]
+          (let [result (structdelta.git/checkout-revision
+                        repo sha1 checkout-dir)]
+            (fx/assert-error-matching result #"could not inspect checkout directory")
+            (is (str/includes? (:error result) checkout-dir)
+                "the error message names the checkout directory")
+            (is (not (fs/exists? checkout-dir))
+                "the checkout directory was not created")))))))
+
+(deftest resolve-revision-nul-byte-in-argument-gives-error
+  (testing "resolve-revision: a NUL byte inside the revision returns {:error ...}, never throws"
+    ;; Pins the `(some nul-byte-in? args)` half of run-git's guard:
+    ;; the repo-path disjunct is covered by other tests; this one has
+    ;; no NUL in repo-path. Removing the args check lets the string
+    ;; reach process/shell, where it may throw or misbehave.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! temp-dir)
+            nul            (str (char 0))]
+        (fx/assert-error-matching
+         (structdelta.git/resolve-revision repo (str "a" nul "b"))
+         #"cannot resolve revision")))))
+
 (deftest checkout-revision-failed-checkout-deletes-created-dir-succeeds
   (testing "a failed perform-checkout leaves no directory when this call created it"
     ;; prepare-checkout-dir creates the dir, then git fetch fails
