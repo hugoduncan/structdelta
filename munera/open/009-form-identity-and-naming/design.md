@@ -1,0 +1,213 @@
+# Design: Form identity and naming in diff output
+
+## Summary
+
+`compare-top-level-forms` stops returning raw converted form values
+and starts returning descriptive entries: each `:added` / `:removed`
+entry is a shallow map carrying name, type, doc (where present),
+source line range, and an occurrence label for unnamed forms — never
+the full form text (Q3). The comparison itself still keys on whole-
+form structural equality; the change is that converted values now
+include metadata (R5: metadata participates in change detection), so
+the conversion pipeline's `:meta` handling changes from "strip" to
+"convert uniformly".
+
+On top of that, each side of the comparison gains an explicit namespace
+context block (`:before` / `:after`) reporting the file's `(ns ...)`
+name plus a plain/absent/incomplete analysis status (R3, Q6, QA4).
+
+This design promotes the deferred "Form identity and matching rules"
+architecture decision as far as *labelling* goes. Cross-revision form
+matching (updated/renamed detection) is follow-on work and is not
+built here; it is named below.
+
+## Concepts and ownership
+
+1. **Conversion with metadata (changed)** — owns R5, R7.
+   `form-value` in `structdelta.core` changes for `:meta` nodes only:
+   instead of discarding the metadata and converting the annotated
+   form alone, a `:meta` node converts to
+   `[:structdelta.core/meta <metadata-form> <annotated-form>]`, where
+   both parts are converted by the same recursive rules. Metadata is
+   therefore part of the form value like any other content: an
+   `^{:doc "..."}` edit changes the value and reports as one removal
+   plus one addition, at top level and nested alike. A leading string
+   docstring needs no special handling — it was always an ordinary
+   child node (R5). Everything else about conversion is unchanged:
+   whitespace/comment/reader-discarded filtering (task 001), the
+   `:fn` / syntax-quote / eval sentinels, tagged literals. The "strip
+   metadata" docstring note in `form-value` is deleted; configurable
+   metadata *treatment* remains out of scope.
+
+2. **Identity extraction (new)** — owns R1, R2, Q4, Q5, QA6, QA7.
+   A new private layer over the parsed rewrite-clj root, producing one
+   description per top-level form from node structure alone (no
+   evaluation, no loading). Given a top-level form node it derives:
+
+   - **Type** (`R2`). For a list form whose head is a plain symbol, the
+     type is that head as a keyword (`defn` → `:defn`). Non-list and
+     non-symbol-head forms get fixed sentinel keywords, one per rewrite-
+     clj node tag: `:vector`, `:map`, `:set`, `:literal` (all token
+     kinds), `:reader-macro` (tagged literals), `:meta` (a top-level
+     metadata form), and `:unknown-head` for a list whose head is not a
+     plain symbol (e.g. `((fn [] 1))`). The sentinel set is enumerated,
+     closed, and documented; any node shape outside it degrades to
+     unnamed with its tag's sentinel rather than throwing. Keyword-
+     conversion of user symbols cannot collide with the fixed sentinels
+     in practice (sentinels are never used as head symbols in analysed
+     code); the possibility is a known, accepted edge case, consistent
+     with existing sentinel documentation for `:fn`/`:eval`.
+
+   - **Name** (`R1`, Q4). Recognised definition-like heads (fixed set,
+     documented as a project decision — see the Naming section below).
+     For those heads the name is read from the first argument after the
+     head, skipping intervening metadata nodes and any leading string
+     docstring: a plain symbol child is taken as the name; for
+     multi-arity function forms the name position may be a vector of
+     symbols, in which case its first element is the name. If the name
+     position holds anything else, or the head is unrecognised or
+     non-symbolic, the form is unnamed — it is never misreported as
+     named (R2 failure semantics).
+
+   - **Occurrence label** (`R1`, Q5, QA6). For unnamed forms only: a
+     1-based index among *identical* unnamed forms within one output
+     list (`:added` or `:removed`), counted in source order. "Identical"
+     means equal descriptive fields (name, type) plus equal converted
+     form value; this makes the label unique within its list without
+     promising any cross-version correlation. Named entries carry no
+     occurrence label (their name plus position is the identifier).
+
+   Redefinitions (same name twice at top level) need no resolution: all
+   occurrences are labelled with their own names and both appear in
+   output if they change (R1).
+
+3. **Pairing values with descriptions (changed)** — owns R4, R7, Q2, Q3.
+   `top-level-forms` returns each top-level form as a pair: the
+   converted value (used for equality and multiset differencing exactly
+   as today) and its description entry. Change detection compares only
+   converted values; descriptions ride along on entries that survive
+   into `:added` / `:removed`, in source order. Because line ranges are
+   display-only (Q2), reformatting that moves numbers without changing
+   any form value reports no changes, exactly as before.
+
+4. **Doc extraction (new, output-only)** — owns R4, QA1, Q1.
+   Doc is a projection computed when building an entry; it never feeds
+   identity or change detection. Two fixed conventions only:
+
+   - `^{:doc "..."}` metadata on the form: read the `:doc` key of the
+     top-level `:meta` map(s) directly off the node.
+   - Leading string docstring: present for forms whose head is a
+     recognised *docstring-taking* definition symbol (`defn`, `defn-`,
+     `defmacro`) — the first argument after the name position, if it is
+     a plain string node, is the doc. It is deliberately NOT read for
+     other heads (for example `(def x "doc" 1)`, where the string is
+     the value), so an absent doc never stands in for an unexamined
+     one: absent means "no doc by these conventions", which is precise,
+     not silently lossy.
+
+   The entry always carries a `:doc` key; its value is the doc string or
+   explicit `nil`. It is reported as absent, never dropped (R4).
+
+5. **Namespace context (new)** — owns R3, Q6, QA4, QA7.
+   Per source side, the comparison result gains a `:before` / `:after`
+   key holding a small map: `{:namespace s :ns-analysis status}`.
+   Extraction rule, fixed and plain: find the first top-level list form
+   whose head is the plain symbol `ns`; if its name position holds a
+   plain symbol, that symbol's name (as a string) is the namespace and
+   status is `:plain`. If no such form exists: when the file contains
+   any top-level reader-conditional node, status is `:incomplete`
+   (the ns may be hidden inside one — QA4); otherwise status is
+   `:absent`. A candidate `ns` whose name position is not a plain
+   symbol likewise degrades to absent namespace with `:incomplete`
+   status. Namespace appears per side, so an `ns` rename is visible as
+   two differing contexts. Form descriptions carry no file identity; in
+   `diff-revision-range`, per-file context remains the enclosing entry's
+   `:path` (QA3, R6).
+
+6. **Output shape (changed, breaking by ruling)** — owns Q3, R4, R6, R7.
+   Each added/removed entry is a shallow map with these keys, all
+   always present so absence is explicit and never silent:
+
+   - `:name` — string or `nil` (unnamed).
+   - `:type` — keyword as per concept 2.
+   - `:doc` — string or `nil`.
+   - `:location` — nested map `{:start-row r :start-col c :end-row r
+     :end-col c}`, taken from the form node's rewrite-clj metadata
+     (the project's only position source). 1-based rows/cols as they
+     appear in the analysed file. Display-only.
+   - `:occurrence` — integer or `nil` (named forms, and per QA6 no
+     cross-version promise for unnamed ones either way).
+
+   All values are EDN-compatible; nothing is derived from map iteration
+   order, gensyms, or locale (R7). Ordering contract: `:added` and
+   `:removed` each stay in source order of their side. QA5's relaxation
+   stands: equal values including contract ordering, not byte identity.
+
+   `compare-top-level-forms` returns
+   `{:before {...} :after {...} :added [...] :removed [...]}` (or the
+   unchanged `{:error msg}` convention). `diff-revision-range` embeds
+   this whole result under each Clojure entry's `:diff`, so its shape
+   changes along with it; that propagation is accepted by R6's note and
+   needs no extra work in that function. The CLI passes results through
+   unchanged (Q7).
+
+## Naming: the recognised head-symbol set
+
+Fixed by design, recorded as a project decision (R1 requires the rules
+be documented as such):
+
+- **Value-binding heads** — first argument is a plain symbol bound by
+  the form: `def`, `defonce`, `defmulti`, `defprotocol`, `deftype`,
+  `defrecord`.
+- **Definition heads with optional docstring and multi-arity** — head,
+  then optional metadata and an optional leading string docstring, then
+  a name (symbol, or vector of arity-signature symbols for
+  `defn`/`defmacro`): `defn`, `defn-`, `defmacro`. The docstring-taking
+  sub-set (`defn`, `defn-`, `defmacro`) is the only scope of leading-
+  string doc extraction.
+- **`ns`** — special-cased for namespace context; its name position
+  follows the same symbol rule but never contributes a form-level name
+  (the ns form itself is typed `:ns` and may also carry its own name in
+  entries for uniformity — decision: it does, first-argument symbol).
+
+Explicitly excluded, with reasons: `declare` (introduces no binding, so
+not definition-like), `defmethod`/`definline`/incubator variants (name
+is not the first argument, or not a single binding; adding them would
+require per-head arity rules without a demonstrated need). The set is
+closed: an unrecognised head yields an unnamed entry of type = its head
+keyword. Extending the set is a future documentation-level change, not
+a schema change.
+
+## Follow-on work (named, not implemented)
+
+- **Updated/renamed/moved detection**: with per-file labels in hand, a
+  future task can correlate labelled forms across revisions (name +
+  type matching, with position as display evidence) and report an edit
+  as one "updated" change instead of removal+addition. The weak
+  occurrence labels built here are explicitly NOT that correlation key;
+  the future work defines its own cross-version identity rules. This is
+  the remaining half of the deferred "Form identity and matching
+  rules" decision.
+- **Naming through top-level reader conditionals** (QA7's documented
+  known limitation): a fidelity task could name forms guarded by
+  feature dispatch. The project requirement on preserving reader
+  conditionals is met at parsing level today.
+- **Public EDN schema**: entry shape above is a design commitment but
+  the schema task stays deferred per docs/architecture.md.
+
+## Failure semantics
+
+Unchanged in kind: invalid source still returns `{:error msg}` naming
+the failing input (task 001 convention); unnamable/untypable forms are
+valid entries, never failures; a missing or unreadable `ns` is an
+absent namespace with explicit status, never an error and never silence.
+Identity extraction enumerates node tags and degrades rather than
+throws; errors remain values, never exceptions.
+
+## Testing orientation (per acceptance criteria)
+
+Each acceptance row maps to one test on the public API surface
+(`compare-top-level-forms` directly; `diff-revision-range` for the
+`:path` distinguishability case), comparing returned values per QA5.
+Tests needing fixtures construct small inline source strings. No new
+test infrastructure is required.
