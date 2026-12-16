@@ -149,7 +149,10 @@ built here; it is named below.
 
 5. **Namespace context (new)** — owns R3, Q6, QA4, QA7.
    Per source side, the comparison result gains a `:before` / `:after`
-   key holding a small map: `{:namespace s :ns-analysis status}`.
+   key holding a small map `{:namespace ns-or-nil :ns-analysis status}` —
+`ns-or-nil` is the namespace string or explicit `nil` when absent, so
+absence is never silent (R3); `status` is `:plain`, `:absent`, or
+`:incomplete`.
    Extraction rule, fixed and plain: find the first top-level list form
    whose head is the plain symbol `ns`; if its name position holds a
    plain symbol, that symbol's name (as a string) is the namespace and
