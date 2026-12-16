@@ -170,3 +170,7 @@
   line, empty stdout, exit 1). This satisfies A4's "one error naming the
   input, per D-07 at the CLI" directly. Both runtimes green (119 tests,
   566 assertions); clj-kondo and cljfmt clean.
+
+## Implementation review (2026-12-15, fourth pass)
+
+- No material findings. All facets (implementation correctness, test completeness, documentation sweep) pass with no blocking or material issues. Advisory-only items noted: sha256 skip is a reason-stating assertion not a real skip (deliberate, documented); library-level A2 form coverage thinner than CLI (low risk given delegation); optional docstring wording tweak.
