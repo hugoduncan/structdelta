@@ -524,3 +524,25 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 ## Code-shaper review (sixteenth pass, 2026-12-15)
 
 - added 4 steps to be addressed; facets: simplicity, consistency, robustness reviewed independently per sub-agent on range ba10434^..8cc2efd. Consistency facet clean; one-line-collapse duplication across namespaces (flagged by simplicity) dismissed as D4-accepted policy
+
+## Sixteenth-pass code-shaper follow-up implementation (2026-12-15)
+
+- **Step 1 (flatten prepare-checkout-dir)**: Extracted `canonicalize-one`,
+  `canonicalize-pair`, `create-checkout-dir!`, and `directory-not-empty?` as
+  private helpers. `prepare-checkout-dir` now uses a flat cond dispatch at
+  ≤3 levels with no throwaway `_` binding.
+- **Step 2 (exception-safe cleanup)**: `checkout-revision` wraps
+  `perform-checkout` in try/catch so the created-dir cleanup runs even when
+  `perform-checkout` throws, and the "never throws" contract is preserved.
+  Regression test added via `with-redefs`.
+- **Step 3 (canonicalize error attribution)**: Each `fs/canonicalize` call
+  gets its own try in `canonicalize-one`, so the error message names the
+  correct input (repo-path vs checkout-dir). Comment corrected.
+- **Step 4 (:created? invariant)**: Comments on `create-checkout-dir!` and
+  the cleanup site state "the dir did not exist at check time" rather than
+  implying "created by this call", with a note on the concurrent-creator
+  caveat.
+- Updated NUL-byte test to accept platform-dependent error wording (macOS
+  canonicalize does not throw on NUL bytes; failure surfaces from
+  perform-checkout instead).
+- Both runtimes green (130 tests, 622 assertions); cljfmt and clj-kondo clean.

@@ -976,10 +976,11 @@
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
             nul                 (str (char 0))]
+        ;; The error names checkout-dir, the input that failed.
         (fx/assert-error-matching
          (structdelta.git/checkout-revision repo sha1
                                             (str temp-dir "/a" nul "b"))
-         #"could not canonicalize path")))))
+         #"could not canonicalize checkout-dir")))))
 
 (deftest checkout-revision-failed-checkout-deletes-created-dir-succeeds
   (testing "a failed perform-checkout leaves no directory when this call created it"
@@ -1026,3 +1027,21 @@
             (fx/assert-error-matching result #"git fetch failed")
             (is (fs/directory? checkout-dir)
                 "the pre-existing empty directory was left in place")))))))
+
+(deftest checkout-revision-thrown-checkout-deletes-created-dir-succeeds
+  (testing "a throwing perform-checkout yields an error map and leaves no directory"
+    ;; If perform-checkout throws (e.g. an unguarded canonicalize or a
+    ;; process failure), checkout-revision must convert the throw to an
+    ;; error, never propagate it, and still clean up the directory it
+    ;; created.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
+            checkout-dir        (str temp-dir "/checkout")]
+        (with-redefs [structdelta.git/perform-checkout
+                      (fn [_repo-path _sha _checkout-dir]
+                        (throw (ex-info "boom" {})))]
+          (let [result (structdelta.git/checkout-revision
+                        repo sha1 checkout-dir)]
+            (fx/assert-error-matching result #"git checkout failed")
+            (is (not (fs/exists? checkout-dir))
+                "the created checkout directory was cleaned up")))))))

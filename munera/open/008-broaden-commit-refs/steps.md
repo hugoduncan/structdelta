@@ -468,7 +468,7 @@
 
 ## Code-shaper review (sixteenth pass, 2026-12-15)
 
-- [ ] Flatten `prepare-checkout-dir` (`git.clj`): the body now nests to
+- [x] Flatten `prepare-checkout-dir` (`git.clj`): the body now nests to
       ~7 levels (`if-not` → `let` → `try/catch` → sentinel compare →
       inner `let` → `cond`), and the `created?` flag is a
       resource-lifecycle concern smuggled out of a try block via a
@@ -478,7 +478,7 @@
       the create/track step at that boundary, so each branch is locally
       comprehensible (simplicity: locally comprehensible; single
       responsibility)
-- [ ] Make the cleanup in `checkout-revision` (`git.clj`) exception-safe:
+- [x] Make the cleanup in `checkout-revision` (`git.clj`) exception-safe:
       the created-dir deletion sits after `perform-checkout` returns and
       outside any try/finally. If `perform-checkout` throws (e.g. its
       own unguarded `(fs/canonicalize repo-path)`), the created
@@ -489,7 +489,7 @@
       (or catch-and-convert), and add a regression test using
       `with-redefs` to make `perform-checkout` throw
       (robustness: enforceable invariants)
-- [ ] Fix canonicalize error attribution in `prepare-checkout-dir`
+- [x] Fix canonicalize error attribution in `prepare-checkout-dir`
       (`git.clj`): both `canonicalize(repo-path)` and
       `canonicalize(checkout-dir)` share one try, but the error names
       only checkout-dir; if repo-path fails to canonicalise, the message
@@ -498,7 +498,7 @@
       values; correct the inline comment whose claim is stronger than
       the code (robustness: enforceable invariants; consistency: data
       shapes)
-- [ ] Record the precise invariant for `:created?` tracking
+- [x] Record the precise invariant for `:created?` tracking
       (`prepare-checkout-dir`, `git.clj`): `created?` is computed via
       `fs/exists?` separately from `create-dirs`, so under a concurrent
       creator a failed checkout can delete a directory this call did not

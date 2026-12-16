@@ -109,51 +109,90 @@
       (when-not (git-ok? (run-git repo-path "rev-parse" "--git-dir"))
         {:error (not-a-repo-error repo-path)})))
 
-(defn- prepare-checkout-dir
-  "Validate and create checkout-dir.
-  Returns {:created? b} on success (:created? true when this call
-  created the directory), or {:error msg}. Guards non-string
-  checkout-dir so the public entry points never throw."
+(defn- canonicalize-one
+  "Canonicalise one path. Returns {:canonical s} on success, or
+  {:error msg} when it throws (some inputs throw; e.g. an embedded NUL
+  byte). The error names the input that failed, so callers can tell a
+  repo-path failure from a checkout-dir failure."
+  ([path] (canonicalize-one path "path"))
+  ([path label]
+   (try
+     {:canonical (str (fs/canonicalize path))}
+     (catch Exception _e
+       {:error (str "could not canonicalize " label ": " (pr-str path))}))))
+
+(defn- canonicalize-pair
+  "Canonicalise repo-path and checkout-dir, each in its own try so the
+  error message names the input that actually failed to canonicalise.
+  Returns [repo-canonical checkout-canonical], or {:error msg}."
   [repo-path checkout-dir]
-  (if-not (string? checkout-dir)
+  (let [repo     (canonicalize-one repo-path "repo-path")
+        checkout (canonicalize-one checkout-dir "checkout-dir")]
+    (cond
+      (:error repo) repo
+      (:error checkout) checkout
+      :else [(:canonical repo) (:canonical checkout)])))
+
+(defn- create-checkout-dir!
+  "Create checkout-dir with parents when it does not exist. Returns
+  {:created? b} on success, or {:error msg}. :created? means the
+  directory did not exist at check time. The check and the creation
+  are separate steps, so under a concurrent creator this call could
+  create (and later clean up) a directory that another process made
+  between the two; single-threaded use makes this safe."
+  [checkout-dir]
+  (try
+    (let [existed? (fs/exists? checkout-dir)]
+      (fs/create-dirs checkout-dir)
+      {:created? (not existed?)})
+    (catch Exception e
+      {:error (str "could not create checkout directory: "
+                   (pr-str checkout-dir)
+                   ": " (str/replace (ex-message e) #"\n+" " "))})))
+
+(defn- directory-not-empty?
+  "True when checkout-dir exists and holds entries. Returns false for
+  invalid paths (the OS layer rejects some, e.g. embedded NUL bytes);
+  such paths fail later anyway."
+  [checkout-dir]
+  (try
+    (and (fs/directory? checkout-dir) (seq (fs/list-dir checkout-dir)))
+    (catch Exception _e false)))
+
+(defn- prepare-checkout-dir
+  "Validate and create checkout-dir. Returns {:created? b} on success
+  (see create-checkout-dir! for the meaning of :created?) or
+  {:error msg}. Guards non-string checkout-dir so the public entry
+  points never throw."
+  [repo-path checkout-dir]
+  (cond
+    (not (string? checkout-dir))
     {:error (str "checkout-dir must be a string, got: "
                  (pr-str checkout-dir))}
-    ;; canonicalize throws on some inputs (e.g. an embedded NUL byte),
-    ;; so map exceptions to the same error shape as the other failures
-    ;; below and keep 'never throws' true for string inputs. The
-    ;; canonicalize step has its own try so its failure message cannot
-    ;; be confused with a create-dirs failure.
-    (let [canonical (try
-                      [(str (fs/canonicalize repo-path))
-                       (str (fs/canonicalize checkout-dir))]
-                      (catch Exception _e ::canonicalize-failed))]
-      (if (= ::canonicalize-failed canonical)
-        {:error (str "could not canonicalize path: "
-                     (pr-str checkout-dir))}
-        (let [[repo-canonical checkout-canonical] canonical]
+
+    :else
+    (let [pair (canonicalize-pair repo-path checkout-dir)]
+      ;; Every failure branch returns the same {:error msg} map shape,
+      ;; so callers can check one key regardless of which step failed.
+      (if-let [err (:error pair)]
+        err
+        (let [[repo-canonical checkout-canonical] pair]
           (cond
             (or (= checkout-canonical repo-canonical)
                 (str/starts-with? checkout-canonical
                                   (str repo-canonical fs/file-separator)))
             {:error "checkout directory must not be inside the source repository"}
 
-            (and (fs/directory? checkout-dir)
-                 (seq (fs/list-dir checkout-dir)))
+            (directory-not-empty? checkout-dir)
             {:error "checkout directory already exists and is not empty"}
 
             :else
             ;; Track whether the directory pre-existed: when a failed
             ;; checkout would otherwise leave partial state, only a
-            ;; directory this call created is cleaned up; a pre-existing
-            ;; empty directory is caller-visible state and stays.
-            (try
-              (let [created? (not (fs/exists? checkout-dir))
-                    _        (fs/create-dirs checkout-dir)]
-                {:created? created?})
-              (catch Exception e
-                {:error (str "could not create checkout directory: "
-                             (pr-str checkout-dir)
-                             ": " (str/replace (ex-message e) #"\n+" " "))}))))))))
+            ;; directory that did not exist at check time is cleaned
+            ;; up; a pre-existing empty directory is caller-visible
+            ;; state and stays.
+            (create-checkout-dir! checkout-dir)))))))
 
 (defn- perform-checkout
   "Initialize repo, fetch revision, and checkout FETCH_HEAD in
@@ -215,7 +254,15 @@
               dir-error     (:error prepared)]
           (if dir-error
             {:error dir-error}
-            (let [result (perform-checkout repo-path sha checkout-dir)]
+            ;; Cleanup is exception-safe: if perform-checkout throws,
+            ;; convert the throw to an error map so cleanup still runs
+            ;; and this function keeps its "never throws" contract.
+            (let [result (try
+                           (perform-checkout repo-path sha checkout-dir)
+                           (catch Exception e
+                             {:error (str "git checkout failed: "
+                                          (str/replace (ex-message e)
+                                                       #"\n+" " "))}))]
               ;; Clean up by construction: when this call created the
               ;; checkout directory and the checkout failed, remove it
               ;; so no partial state is left behind. A directory that
