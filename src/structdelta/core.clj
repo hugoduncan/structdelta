@@ -7,6 +7,13 @@
             [rewrite-clj.parser :as p]
             [structdelta.git :as git]))
 
+(defn- one-line
+  "Trim s and collapse any runs of newlines to single spaces, so a
+  surfaced error message stays on one line. Mirrors git.clj's inline
+  idiom (D4 accepts this small duplication)."
+  [s]
+  (str/replace (str/trim s) #"\n+" " "))
+
 (defn- parse-root
   "Parse a Clojure source string.
   Returns the parsed root, or an error value {:error msg}.
@@ -15,7 +22,7 @@
   (try
     (p/parse-string-all source)
     (catch Exception e
-      {:error (ex-message e)})))
+      {:error (one-line (ex-message e))})))
 
 (def ^:private tagged-literal-discriminator #{::tagged-literal})
 
@@ -177,13 +184,6 @@
   [repo-path revision-a revision-b]
   (git/changed-files repo-path revision-a revision-b))
 
-(defn- one-line
-  "Trim s and collapse any runs of newlines to single spaces, so a
-  surfaced error message stays on one line. Mirrors git.clj's inline
-  idiom (D4 accepts this small duplication)."
-  [s]
-  (str/replace (str/trim s) #"\n+" " "))
-
 (def ^:private clojure-extensions
   "File extensions (without the leading dot, matching fs/extension)
   that identify a Clojure source file."
@@ -292,7 +292,7 @@
             :else
             {:lines (vec records)}))))
     (catch Exception e
-      {:error (ex-message e)})))
+      {:error (one-line (ex-message e))})))
 
 (defn- analyse-non-clojure-entry
   "Report changed line ranges for the non-Clojure file behind entry.
@@ -334,7 +334,7 @@
             (read-checkout-source checkout-a (entry-old-path entry))
             (read-checkout-source checkout-b (entry-new-path entry))))
     (catch Exception e
-      (assoc entry :diff {:error (ex-message e)}))))
+      (assoc entry :diff {:error (one-line (ex-message e))}))))
 
 (defn- with-two-checkouts
   "Create two temp dirs, check out sha-a and sha-b into them, and call

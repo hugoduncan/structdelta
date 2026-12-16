@@ -10,12 +10,24 @@
 ;; the pattern keeps `parse-long` from ever throwing on overflow.
 (def ^:private score-re #"[0-9]{1,3}$")
 
+(defn- nul-byte-in?
+  "Return true when s is a string containing a NUL byte."
+  [s]
+  (and (string? s) (.contains ^String s "\u0000")))
+
 (defn- run-git
   "Run git with args in dir. Returns {:exit n :out s :err s}.
   Never throws for non-zero git exits or missing directories."
   [dir & args]
-  (if-not (fs/directory? dir)
+  (cond
+    (or (nul-byte-in? dir)
+        (some nul-byte-in? args))
+    {:exit 128 :out "" :err "argument contains NUL byte"}
+
+    (not (fs/directory? dir))
     {:exit 128 :out "" :err (str "not a directory: " dir)}
+
+    :else
     (let [{:keys [exit out err]}
           (apply process/shell
                  ;; babashka.process turns a nil :env value into an empty
@@ -76,9 +88,15 @@
       ;; names the input verbatim.
       (let [r (run-git repo-path "rev-parse" "--verify"
                        (str revision "^{commit}") "--")]
-        (if (git-ok? r)
-          {:sha (:out r)}
-          {:error (str "cannot resolve revision: " (pr-str revision))})))))
+        (if-not (git-ok? r)
+          {:error (str "cannot resolve revision: " (pr-str revision))}
+          (let [sha (:out r)]
+            ;; Validate the output is a hex SHA; some inputs (e.g.
+            ;; those beginning with ^) can make git echo back a
+            ;; malformed value.
+            (if (re-matches #"[0-9a-f]+" sha)
+              {:sha sha}
+              {:error (str "cannot resolve revision: " (pr-str revision))})))))))
 
 (defn repo-root
   "Return the git repository root for dir as a string, or nil when dir
@@ -110,16 +128,16 @@
         {:error (not-a-repo-error repo-path)})))
 
 (defn- canonicalize-one
-  "Canonicalise one path. Returns {:canonical s} on success, or
-  {:error msg} when it throws (some inputs throw; e.g. an embedded NUL
-  byte). The error names the input that failed, so callers can tell a
-  repo-path failure from a checkout-dir failure."
-  ([path] (canonicalize-one path "path"))
-  ([path label]
-   (try
-     {:canonical (str (fs/canonicalize path))}
-     (catch Exception _e
-       {:error (str "could not canonicalize " label ": " (pr-str path))}))))
+  "Canonicalise one path with a descriptive label for error messages.
+  Returns {:canonical s} on success, or {:error msg} when the
+  underlying call throws (e.g. an embedded NUL byte causes
+  InvalidPathException). No string-type guard here; callers are
+  expected to have already checked."
+  [path label]
+  (try
+    {:canonical (str (fs/canonicalize path))}
+    (catch Exception _e
+      {:error (str "could not canonicalize " label ": " (pr-str path))})))
 
 (defn- canonicalize-pair
   "Canonicalise repo-path and checkout-dir, each in its own try so the
@@ -151,17 +169,26 @@
                    ": " (str/replace (ex-message e) #"\n+" " "))})))
 
 (defn- directory-not-empty?
-  "True when checkout-dir exists and holds entries. Returns false for
-  invalid paths (the OS layer rejects some, e.g. embedded NUL bytes);
-  such paths fail later anyway."
+  "Tri-state emptiness check for checkout-dir: true when the directory
+  exists and holds entries, false when it is missing or empty, or an
+  {:error msg} map when listing throws (e.g. a permission error). The
+  tri-state matters because a failed inspection cannot prove emptiness;
+  silently returning false would let checkout proceed into a possibly
+  non-empty directory."
   [checkout-dir]
   (try
-    (and (fs/directory? checkout-dir) (seq (fs/list-dir checkout-dir)))
-    (catch Exception _e false)))
+    (if (and (fs/directory? checkout-dir)
+             (seq (fs/list-dir checkout-dir)))
+      true
+      false)
+    (catch Exception e
+      {:error (str "could not inspect checkout directory: "
+                   (pr-str checkout-dir)
+                   ": " (str/replace (ex-message e) #"\n+" " "))})))
 
 (defn- prepare-checkout-dir
-  "Validate and create checkout-dir. Returns {:created? b} on success
-  (see create-checkout-dir! for the meaning of :created?) or
+  "Validate and create checkout-dir. Returns {:created? b :repo-canonical s}
+  on success (see create-checkout-dir! for the meaning of :created?) or
   {:error msg}. Guards non-string checkout-dir so the public entry
   points never throw."
   [repo-path checkout-dir]
@@ -176,31 +203,42 @@
       ;; so callers can check one key regardless of which step failed.
       (if-let [err (:error pair)]
         err
-        (let [[repo-canonical checkout-canonical] pair]
-          (cond
-            (or (= checkout-canonical repo-canonical)
-                (str/starts-with? checkout-canonical
-                                  (str repo-canonical fs/file-separator)))
-            {:error "checkout directory must not be inside the source repository"}
+        (let [[repo-canonical checkout-canonical] pair
+              empty-check (directory-not-empty? checkout-dir)]
+          ;; Refuse when emptiness cannot be verified; a failed
+          ;; inspection is not proof the directory is empty.
+          (if (:error empty-check)
+            empty-check
+            (cond
+              (or (= checkout-canonical repo-canonical)
+                  (str/starts-with? checkout-canonical
+                                    (str repo-canonical fs/file-separator)))
+              {:error "checkout directory must not be inside the source repository"}
 
-            (directory-not-empty? checkout-dir)
-            {:error "checkout directory already exists and is not empty"}
+              empty-check
+              {:error "checkout directory already exists and is not empty"}
 
-            :else
-            ;; Track whether the directory pre-existed: when a failed
-            ;; checkout would otherwise leave partial state, only a
-            ;; directory that did not exist at check time is cleaned
-            ;; up; a pre-existing empty directory is caller-visible
-            ;; state and stays.
-            (create-checkout-dir! checkout-dir)))))))
+              :else
+              ;; Track whether the directory pre-existed: when a failed
+              ;; checkout would otherwise leave partial state, only a
+              ;; directory that did not exist at check time is cleaned
+              ;; up; a pre-existing empty directory is caller-visible
+              ;; state and stays.
+              (let [created (create-checkout-dir! checkout-dir)]
+                (if (:error created)
+                  created
+                  (assoc created :repo-canonical repo-canonical))))))))))
 
 (defn- perform-checkout
   "Initialize repo, fetch revision, and checkout FETCH_HEAD in
   checkout-dir. Returns {:path s :sha s} on success, or {:error msg}
-  on failure."
-  [repo-path sha checkout-dir]
-  (let [repo-canonical (str (fs/canonicalize repo-path))
-        init (run-git checkout-dir "init" "-q")]
+  on failure.
+
+  repo-canonical is the already-canonicalised source repository path;
+  it is passed in as data so this function has no throw-prone path
+  derivation of its own."
+  [repo-canonical sha checkout-dir]
+  (let [init (run-git checkout-dir "init" "-q")]
     (if (git-ok? init)
       ;; Git accepts a plain local path as a fetch source; a `file://`
       ;; URL would need percent-encoding for paths containing spaces,
@@ -248,26 +286,25 @@
     (let [resolved (resolve-revision repo-path revision)]
       (if-let [err (:error resolved)]
         {:error err}
-        (let [sha           (:sha resolved)
-              prepared      (prepare-checkout-dir repo-path
-                                                  checkout-dir)
-              dir-error     (:error prepared)]
-          (if dir-error
+        ;; prepare-checkout-dir owns all validation (non-string and
+        ;; canonicalization errors) and returns :repo-canonical on
+        ;; success, so no second canonicalise-pair call is needed.
+        (let [prepared  (prepare-checkout-dir repo-path checkout-dir)]
+          (if-let [dir-error (:error prepared)]
             {:error dir-error}
-            ;; Cleanup is exception-safe: if perform-checkout throws,
-            ;; convert the throw to an error map so cleanup still runs
-            ;; and this function keeps its "never throws" contract.
-            (let [result (try
-                           (perform-checkout repo-path sha checkout-dir)
+            (let [{:keys [repo-canonical]} prepared
+                  sha                      (:sha resolved)
+                  ;; Clean up by construction: when this call
+                  ;; created the checkout directory and the checkout
+                  ;; failed, remove it so no partial state is left
+                  ;; behind. A directory that already existed (empty)
+                  ;; is caller-visible state and stays untouched.
+                  result (try
+                           (perform-checkout repo-canonical sha checkout-dir)
                            (catch Exception e
-                             {:error (str "git checkout failed: "
+                             {:error (str "unexpected error during checkout: "
                                           (str/replace (ex-message e)
                                                        #"\n+" " "))}))]
-              ;; Clean up by construction: when this call created the
-              ;; checkout directory and the checkout failed, remove it
-              ;; so no partial state is left behind. A directory that
-              ;; already existed (empty) is caller-visible state and
-              ;; stays untouched.
               (when (and (:error result) (:created? prepared))
                 (delete-tree-best-effort! checkout-dir))
               result)))))))

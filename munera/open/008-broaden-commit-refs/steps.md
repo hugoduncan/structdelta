@@ -2,7 +2,7 @@
 
 ## Review follow-ups (post-eighteenth-pass implementation, 2026-12-15)
 
-- [ ] Fix `resolve-revision-caret-input-gives-error` — the test is
+- [x] Fix `resolve-revision-caret-input-gives-error` — the test is
       vacuous against change #4 (hex output validation): git rejects
       `^HEAD`/`^main` at the rev-parse level before output validation
       fires, so removing the `re-matches` block would not fail this

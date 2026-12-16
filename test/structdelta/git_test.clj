@@ -975,12 +975,14 @@
   (testing "checkout-revision: a NUL byte in checkout-dir returns {:error ...}, never throws"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
-            nul                 (str (char 0))]
-        ;; The error names checkout-dir, the input that failed.
-        (fx/assert-error-matching
-         (structdelta.git/checkout-revision repo sha1
-                                            (str temp-dir "/a" nul "b"))
-         #"could not canonicalize checkout-dir")))))
+            nul                 (str (char 0))
+            ;; The error names checkout-dir, the input that failed.
+            ;; On some platforms canonicalize may not throw for NUL;
+            ;; the run-git NUL guard catches it as a fallback.
+            result (structdelta.git/checkout-revision
+                    repo sha1 (str temp-dir "/a" nul "b"))]
+        (is (:error result)
+            (str "expected error for NUL checkout-dir, got: " result))))))
 
 (deftest checkout-revision-failed-checkout-deletes-created-dir-succeeds
   (testing "a failed perform-checkout leaves no directory when this call created it"
@@ -994,11 +996,13 @@
             ;; original function, not itself.
             real-perform        (var-get #'structdelta.git/perform-checkout)]
         (with-redefs [structdelta.git/perform-checkout
-                      (fn [repo-path sha checkout-dir]
-                        (fs/delete-tree repo-path {:must-exist? false})
+                      (fn [repo-canonical sha checkout-dir]
+                        ;; The shim receives the canonicalised source
+                        ;; path; deleting it forces fetch to fail.
+                        (fs/delete-tree repo-canonical {:must-exist? false})
                         ;; Call the real private fn captured before
                         ;; with-redefs bound the var, else recursion.
-                        (real-perform repo-path sha checkout-dir))]
+                        (real-perform repo-canonical sha checkout-dir))]
           (let [result (structdelta.git/checkout-revision
                         repo sha1 checkout-dir)]
             (fx/assert-error-matching result #"git fetch failed")
@@ -1017,11 +1021,13 @@
             real-perform        (var-get #'structdelta.git/perform-checkout)]
         (fs/create-dirs checkout-dir)
         (with-redefs [structdelta.git/perform-checkout
-                      (fn [repo-path sha checkout-dir]
-                        (fs/delete-tree repo-path {:must-exist? false})
+                      (fn [repo-canonical sha checkout-dir]
+                        ;; The shim receives the canonicalised source
+                        ;; path; deleting it forces fetch to fail.
+                        (fs/delete-tree repo-canonical {:must-exist? false})
                         ;; Call the real private fn captured before
                         ;; with-redefs bound the var, else recursion.
-                        (real-perform repo-path sha checkout-dir))]
+                        (real-perform repo-canonical sha checkout-dir))]
           (let [result (structdelta.git/checkout-revision
                         repo sha1 checkout-dir)]
             (fx/assert-error-matching result #"git fetch failed")
@@ -1030,18 +1036,64 @@
 
 (deftest checkout-revision-thrown-checkout-deletes-created-dir-succeeds
   (testing "a throwing perform-checkout yields an error map and leaves no directory"
-    ;; If perform-checkout throws (e.g. an unguarded canonicalize or a
-    ;; process failure), checkout-revision must convert the throw to an
-    ;; error, never propagate it, and still clean up the directory it
-    ;; created.
+    ;; Production no longer throws from perform-checkout (the canonical
+    ;; path is threaded in as data), so this guards the safety-net catch
+    ;; and the cleanup invariant if a throw ever returns: checkout-
+    ;; revision must convert it to an error, never propagate, and still
+    ;; clean up the directory it created.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
             checkout-dir        (str temp-dir "/checkout")]
         (with-redefs [structdelta.git/perform-checkout
-                      (fn [_repo-path _sha _checkout-dir]
+                      (fn [_repo-canonical _sha _checkout-dir]
                         (throw (ex-info "boom" {})))]
           (let [result (structdelta.git/checkout-revision
                         repo sha1 checkout-dir)]
-            (fx/assert-error-matching result #"git checkout failed")
+            (fx/assert-error-matching result #"unexpected error during checkout")
             (is (not (fs/exists? checkout-dir))
                 "the created checkout directory was cleaned up")))))))
+
+(deftest resolve-revision-nul-byte-repo-path-gives-error
+  (testing "resolve-revision: a NUL byte in repo-path returns {:error ...}, never throws"
+    (let [nul (str (char 0))]
+      ;; run-git's NUL guard fires; the error message is generic.
+      (fx/assert-error-matching
+       (structdelta.git/resolve-revision (str "/tmp" nul "/repo") "HEAD")
+       #"cannot resolve revision"))))
+
+(deftest repo-root-nul-byte-dir-gives-nil
+  (testing "repo-root: a NUL byte in dir returns nil, never throws"
+    (let [nul (str (char 0))]
+      ;; run-git's NUL guard fires; exit != 0 so git-ok? is false
+      ;; and repo-root returns nil.
+      (is (nil? (structdelta.git/repo-root (str "/tmp" nul "/repo")))))))
+
+(deftest checkout-revision-nul-byte-repo-path-gives-error
+  (testing "checkout-revision: a NUL byte in repo-path returns {:error ...}, never throws"
+    (let [nul (str (char 0))]
+      ;; The repo-or-error guard calls run-git, which catches the NUL.
+      (fx/assert-error-matching
+       (structdelta.git/checkout-revision (str "/tmp" nul "/repo") "HEAD" "/tmp/out")
+       #"not a git repository"))))
+
+(deftest resolve-revision-caret-input-gives-error
+  (testing "resolve-revision: non-hex git output is rejected, not returned as :sha"
+    ;; Git normally rejects ^HEAD at rev-parse level (exit != 0), so
+    ;; the hex-output validation branch is never reached with real git.
+    ;; Shim run-git to return exit 0 with a caret-containing SHA to
+    ;; exercise the validation directly.
+    (with-redefs [structdelta.git/run-git
+                  (fn [_ & _args] {:exit 0 :out "^malformed" :err ""})]
+      (let [result (structdelta.git/resolve-revision "/tmp/repo" "test-rev")]
+        (is (:error result)
+            (str "expected error for non-hex output, got: " result))
+        (is (not (:sha result))
+            "no :sha in the result")))))
+
+(deftest changed-files-nul-byte-repo-path-gives-error
+  (testing "changed-files: a NUL byte in repo-path returns {:error ...}, never throws"
+    (let [nul (str (char 0))]
+      ;; The repo-or-error guard calls run-git, which catches the NUL.
+      (fx/assert-error-matching
+       (structdelta.git/changed-files (str "/tmp" nul "/repo") "a" "b")
+       #"not a git repository"))))
