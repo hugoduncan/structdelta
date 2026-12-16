@@ -553,6 +553,28 @@
                                   "--object-format=sha256"
                                   "--template=")))))
 
+(defn configure-repo!
+  "Apply init-repo!'s deterministic git config to an existing repo.
+  Includes user identity, signing, line endings, and rename detection
+  so the fixture matches init-repo!'s hermiticity contract."
+  [dir]
+  (run-git! dir "config" "user.email" "test@example.com")
+  (run-git! dir "config" "user.name" "Test User")
+  (run-git! dir "config" "commit.gpgsign" "false")
+  (run-git! dir "config" "core.autocrlf" "input")
+  (run-git! dir "config" "diff.renames" "true"))
+
+(defn init-repo-sha256!
+  "Create and initialise a hermetic sha256 git repo in dir, using the
+  same deterministic settings as init-repo! (commit signing, line
+  endings, rename detection). Use when the test needs a repo whose
+  hash algorithm is sha256 rather than the default sha1."
+  [dir]
+  (fs/create-dirs dir)
+  (run-git! dir "init" "-q" "--template=" "--object-format=sha256")
+  (configure-repo! dir)
+  dir)
+
 (defn create-status-matrix-fixture!
   "Create a git repo in dir whose second commit contains one entry of
   every status matrix case used by the acceptance tests: an edited

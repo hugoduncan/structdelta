@@ -185,3 +185,23 @@
 ## Test-shaper review (2026-12-15)
 
 - added 2 steps to be addressed
+
+## Follow-up steps, fourth pass (2026-12-15)
+
+- Extracted sha256 fixture helpers: moved `run-git-init-sha256!` and
+  `configure-repo!` from git_test.clj into git_fixtures.clj as public
+  functions. Renamed to `init-repo-sha256!` for consistency with the
+  `init-repo!` naming convention. Fixed config drift: the old inline
+  `configure-repo!` was missing `core.autocrlf` and `diff.renames`; the
+  extracted version now matches all five settings from `init-repo!`.
+  Updated the sha256 test to call `(fx/init-repo-sha256! repo)` in one
+  call instead of two.
+- Downgraded git-version-dependent stderr warning assertion: removed
+  the hard `is` on non-blank stderr; replaced with a conditional check
+  that only verifies structdelta does not pass through stderr when a
+  warning is present. The primary contract (exit 0, result equals live
+  git output) remains as unconditional assertions. Rationale: the
+  structdelta contract delegates resolution to git and does not require
+  git to emit warnings; a git version that suppresses the collision
+  warning should not cause a false test failure. Both runtimes green
+  (119 tests, 566 assertions); clj-kondo and cljfmt clean.

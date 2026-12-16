@@ -112,13 +112,13 @@
 
 ## Review follow-ups (test-shaper pass, 2026-12-15)
 
-- [ ] Extract sha256 fixture helpers (`run-git-init-sha256!`, `configure-repo!`)
+- [x] Extract sha256 fixture helpers (`run-git-init-sha256!`, `configure-repo!`)
       into `git_fixtures.clj` as a named fixture function; ensure the
       sha256 repo applies the same hermiticity settings (`core.autocrlf`,
       `diff.renames`) as `init-repo!` to prevent config drift. Replace
       inline setup in `resolve-revision-sha256-repository-resolves-succeeds`
       with the extracted fixture call.
-- [ ] Remove or downgrade the git-version-dependent stderr warning assertion
+- [x] Remove or downgrade the git-version-dependent stderr warning assertion
       in `resolve-revision-ambiguous-name-matches-live-git-succeeds`; the
       contract (structdelta delegates resolution to git) does not require
       git to emit warnings, so a version that suppresses the warning causes
