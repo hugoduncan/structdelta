@@ -496,3 +496,27 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 - Added 5 follow-up steps to steps.md. No prior review notes covered
   these; simplicity-facet nesting suggestions were judged non-material
   and not recorded.
+
+## Fifteenth-pass code-shaper follow-up implementation (2026-12-15)
+
+- **Step 1 (repo-root guard)**: `repo-root` (`git.clj`) returns nil for
+  non-string input instead of reaching `fs/directory?`, so
+  `diff-revision-range :foo "a" "b"` returns the standard not-a-repo
+  error rather than throwing. Regression test added in core_test.clj.
+- **Step 2 (checkout cleanup)**: `prepare-checkout-dir` reports a
+  `:created?` flag; `checkout-revision` best-effort deletes the
+  directory it created when the checkout fails, so no partial state is
+  left behind. Docstring documents the behaviour.
+- **Step 3 (NUL-byte paths)**: both `fs/canonicalize` calls in
+  `prepare-checkout-dir` are wrapped so a NUL-byte path maps to the
+  existing "could not ..." error shape instead of throwing.
+- **Step 4 (error-message hygiene)**: user-supplied path values at the
+  core.clj/git.clj surfacing sites are `pr-str` wrapped; newlines are
+  collapsed by a private one-line helper (D4-style duplication comment).
+- **Step 5 (docstring fix)**: `with-two-checkouts` docstring corrected to
+  describe what f receives (`{:path-a :sha-a ...}`) and that the function
+  returns f's result.
+- Tests added for each fix; three pre-existing assertions updated for the
+  pr-str wording. Both scoped reviews (code + test skills) found no
+  must-fix issues; polish-only follow-ups applied. JVM (`clojure -M:test`)
+  and bb (`bb test`) suites green; cljfmt and clj-kondo clean.
