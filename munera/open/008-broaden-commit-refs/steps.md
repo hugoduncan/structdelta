@@ -1,5 +1,25 @@
 # Steps: broaden accepted commit refs
 
+## Code-shaper review (thirteenth pass, 2026-12-15)
+
+- [ ] Fix `perform-checkout` (`git.clj`): the fetch source uses raw
+      string concatenation `(str "file://" repo-canonical)`, which
+      produces an invalid URL for repo paths containing spaces, `#`,
+      `%`, or non-ASCII characters. Git accepts plain local paths
+      without the `file://` scheme. Remove the scheme prefix (pass
+      the canonicalised path directly to `git fetch`) or percent-encode
+      via `java.net.URI`. Add a fixture test with a space in the repo
+      path (robustness: enforceable invariants)
+- [ ] Resolve revisions once in `diff-revision-range` (`core.clj`):
+      the function resolves both revisions twice — once inside
+      `changed-files-between` and again via `git/checkout-revision`.
+      In a repo with concurrent writers the listing and checkouts can
+      disagree silently. Resolve both SHAs up front (via
+      `structdelta.git/resolve-revision`), pass them to the listing
+      and both checkouts, and delete the docstring caveat that
+      acknowledges the current design (robustness: orthogonal
+      concerns)
+
 ## Code-shaper review (twelfth pass, 2026-12-15)
 
 - [x] Wrap `path` in `(pr-str path)` inside `not-a-repo-error`

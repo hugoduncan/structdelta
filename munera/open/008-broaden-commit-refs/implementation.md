@@ -441,3 +441,7 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 - Renamed `cli-equivalence!` to `assert-cli-equivalence!` in
   `cli_test.clj` (definition plus both call sites) to match the
   `assert-*!` sibling pattern.
+
+## Code-shaper review (thirteenth pass, 2026-12-15)
+
+- added 2 steps to be addressed
