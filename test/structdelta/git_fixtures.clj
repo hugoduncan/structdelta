@@ -151,6 +151,15 @@
                ;; to remove it (git rejects GIT_DIR=""). Empirically
                ;; git's discovery still honours --dir on every case
                ;; tried; a hostile inherited value is out of scope.
+               ;; Hermiticity caveat: the same merge means other
+               ;; inherited git environment variables also reach the
+               ;; fixtures and the code under test — GIT_WORK_TREE,
+               ;; GIT_INDEX_FILE, and GIT_CONFIG_COUNT /
+               ;; GIT_CONFIG_KEY_* / GIT_CONFIG_PARAMETERS are not
+               ;; cleared here. A suite-level guard that fails fast
+               ;; when any of them is set could be added if this ever
+               ;; bites; deliberately not done yet (no precedent for a
+               ;; suite-wide assertion hook in this project).
                {:dir dir :out :string :err :string :continue true
                 :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""
                       ;; Forced C locale (D24 analogue for fixtures):
@@ -169,7 +178,11 @@
   (let [{:keys [exit out err]}
         (apply process/shell
                ;; Forced C locale for the same reason as
-               ;; run-git-result (D24 analogue).
+               ;; run-git-result (D24 analogue). Carries the same
+               ;; hermiticity caveat documented in run-git-result: an
+               ;; inherited GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, or
+               ;; GIT_CONFIG_COUNT / GIT_CONFIG_KEY_* /
+               ;; GIT_CONFIG_PARAMETERS also reaches git.
                {:dir dir :out :string :err :string
                 :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""
                       "LC_ALL" "C" "LC_MESSAGES" "C"}}

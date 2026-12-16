@@ -757,9 +757,9 @@
 
 (deftest resolve-revision-equivalence-accepted-specifiers-succeeds
   (testing "A1: every representative accepted specifier equals live git rev-parse output"
-    ;; Fixture notes: three commits give branch~1; v1.0 is a lightweight
-    ;; tag on commit 1, so HEAD@{1} (a second reflog entry) differs from
-    ;; HEAD@{0}, asserted below before the comparison.
+    ;; Fixture notes: two commits make branch~1 and HEAD~1 valid — both
+    ;; name commit 1; v1.0 is a lightweight tag on commit 1, so HEAD@1} (a second reflog entry)
+    ;; differs from HEAD@0}, asserted below before the comparison.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo]} (fx/create-revision-refs-fixture! temp-dir)
             ;; The abbreviated SHA is derived from live git's own HEAD,
@@ -798,9 +798,14 @@
     ;; git rev-parse always resolves tag/branch collisions (tag wins)
     ;; with a warning, never an error. See implementation.md.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
+      (let [{:keys [repo sha1 sha2]} (fx/create-simple-fixture! temp-dir)
+            ;; Discriminating fixture: the tag and the branch point at
+            ;; different commits (sha1 / sha2), so every resolution
+            ;; outcome differs from every alternative pick; a
+            ;; wrong-precedence regression cannot pass green. The
+            ;; expected value stays live-git-derived (live below).
             _                   (fx/run-git! repo "tag" "shared-name" sha1)
-            _                   (fx/run-git! repo "branch" "shared-name" sha1)
+            _                   (fx/run-git! repo "branch" "shared-name" sha2)
             raw                 (fx/run-git-result repo "rev-parse" "--verify"
                                                    "shared-name^{commit}" "--")
             result              (structdelta.git/resolve-revision
@@ -882,11 +887,11 @@
               "abbreviated SHA resolves in a sha256 repository too"))))))
 
 (deftest resolve-revision-unresolvable-inputs-give-one-line-errors
-  ;; Naming convention: this file's error-path tests end in -gives-error;
-  ;; the old fused "-give-one-line-error-succeeds" suffix read as a
-  ;; success claim. The test also covers blank inputs now: verbatim
-  ;; inclusion is vacuously true for "", so those cases assert
-  ;; non-blankness plus one line instead.
+  ;; Naming note: this name deliberately departs from the file's
+  ;; -gives-error suffix family: it asserts plural one-line errors and
+  ;; also blank inputs. (The older fused "-...-succeeds" suffix read as a
+  ;; success claim.) Verbatim inclusion is vacuously true for "", so the
+  ;; blank cases assert non-blankness plus one line instead.
   (testing "A3: unresolvable and option-looking inputs each give one error naming the input"
     ;; The trailing `--` keeps option-looking strings out of git's
     ;; argument parsing: they fail as revisions, not as flags. Never a

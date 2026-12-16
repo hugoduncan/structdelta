@@ -47,6 +47,23 @@
             (is (= :modified (:status src)))
             (is (= :added (:status notes)))))))))
 
+(defn- assert-cli-failure!
+  "Assert r is a handled CLI failure: exit 1, empty stdout, exactly one
+  stderr line prefixed \"structdelta:\", and the line includes msg.
+  label identifies the case in failures."
+  [label r msg]
+  (is (= 1 (:status r)) (str "exit 1 for (" label ")"))
+  (is (= "" (:out r)) (str "stdout empty for (" label ")"))
+  ;; D-07: one stderr line prefixed "structdelta:".
+  (is (str/starts-with? (:err r) "structdelta: ")
+      (str "handled failure has structdelta prefix for (" label
+           "); got: " (:err r)))
+  (is (= 1 (count (filter seq (str/split-lines (:err r)))))
+      (str "exactly one stderr line for (" label ")"))
+  (is (str/includes? (:err r) msg)
+      (str "error names the offending input for (" label
+           "); got: " (:err r))))
+
 (deftest failure-outside-repo
   (testing "a non-repo discovery directory exits 1 with one error naming the directory and no stdout"
     ;; A4 at the CLI: one error naming the input. The discovery
@@ -54,29 +71,17 @@
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [dir (.toString td)
             r   (run-cli ["HEAD~1" "HEAD"] dir)]
-        (is (= 1 (:status r)))
-        (is (= "" (:out r)))
-        ;; D-07: one stderr line prefixed "structdelta:".
-        (is (str/starts-with? (:err r) "structdelta: "))
-        ;; Exactly one error line.
-        (is (= 1 (count (filter seq (str/split-lines (:err r))))))
         ;; The message names the discovery directory and reports the failure.
-        (is (str/includes? (:err r) dir)
-            "the error names the discovery directory")
-        (is (re-find #"not a git repository" (:err r)))))))
+        (assert-cli-failure! "outside-repo" r dir)
+        (is (str/includes? (:err r) "not a git repository")
+            "the error reports the repository failure")))))
 
 (deftest failure-bad-revision
   (testing "an unresolvable revision exits 1 and stderr names the bad ref"
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo sha1]} (fx/create-clj-change-fixture! td)
             r (run-cli [sha1 "no-such-ref"] repo)]
-        (is (= 1 (:status r)))
-        (is (= "" (:out r)))
-        ;; R4-mandated fixed prefix on every handled failure.
-        (is (str/starts-with? (:err r) "structdelta: "))
-        (is (re-find #"cannot resolve revision: no-such-ref" (:err r)))
-        ;; Exactly one error line.
-        (is (= 1 (count (filter seq (str/split-lines (:err r))))))))))
+        (assert-cli-failure! "bad-revision" r "cannot resolve revision: no-such-ref")))))
 
 (defn- cli-equivalence!
   "Assert r meets the D-07 success shape and equals the oracle run:
@@ -140,20 +145,10 @@
         (doseq [form ["--help" "--upload-pack=evil"]
                 args [[sha1 form] [form sha1] [form form]]
                 :let [r (run-cli args repo)]]
-          (is (= 1 (:status r))
-              (str "exit 1 for option-looking arg: " (pr-str args)))
-          (is (= "" (:out r)))
-          (is (str/starts-with? (:err r) "structdelta: ")
-              (str "handled failure has structdelta prefix; got: "
-                   (:err r)))
-          ;; Exactly one error line naming the offending input.
-          (is (= 1 (count (filter seq (str/split-lines (:err r))))))
           ;; The error names the option-looking input verbatim (the
           ;; valid full SHA resolves, so it is not named).
-          (is (re-find (re-pattern (java.util.regex.Pattern/quote form))
-                       (:err r))
-              (str "error names the offending input; got: "
-                   (:err r))))))))
+          (assert-cli-failure! (str "option-looking arg: " (pr-str args))
+                               r form))))))
 
 (deftest failure-wrong-argument-count
   (testing "0, 1, and 3 args exit 1 with a usage line naming <before> <after>"
@@ -163,13 +158,9 @@
       (let [cases [[[]] [["only-one"]] [["a" "b" "c"]]]]
         (doseq [args cases]
           (let [r (run-cli args (.toString td))]
-            (is (= 1 (:status r)) (str "args: " (pr-str args)))
-            (is (= "" (:out r)))
-            (is (re-find #"<before> <after>" (:err r))
-                (str "usage line names the signature; got: " (:err r)))
-            (is (str/starts-with? (:err r) "structdelta: ")
-                (str "handled failure has structdelta prefix; got: " (:err r)))
-            (is (= 1 (count (filter seq (str/split-lines (:err r))))))))))))
+            ;; Usage line names the signature.
+            (assert-cli-failure! (str "args: " (pr-str args))
+                                 r "<before> <after>")))))))
 
 (deftest default-discovery-directory-is-user-dir
   ;; Pins R2 wiring at the only place it can be tested directly: with

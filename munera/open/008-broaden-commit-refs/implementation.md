@@ -258,3 +258,35 @@ assertions); clj-kondo 0 errors/0 warnings; cljfmt check clean.
   note the earlier claim that
   `resolve-revision-unresolvable-inputs-give-one-line-errors` "matched
   the file's error-path naming family" is inaccurate (see new step).
+
+## Test-shaper follow-up pass (fourth pass, 2026-12-15)
+
+All five follow-ups addressed; no `src/` changes.
+
+- A1a fixture now discriminating: the `shared-name` branch points at
+  `sha2` while the tag stays on `sha1`, so each resolution outcome
+  differs from every alternative pick. Expected value remains
+  live-git-derived in-test.
+- Extracted `assert-cli-failure!` in `cli_test.clj` (exit 1, empty
+  stdout, one `structdelta:`-prefixed stderr line, message inclusion);
+  used by `failure-outside-repo`, `failure-bad-revision`,
+  `failure-option-looking-revision`, and `failure-wrong-argument-count`.
+  The option-looking test's `Pattern/quote`+`re-find` check is now a
+  `str/includes?` inside the helper.
+- Naming contradiction resolved: kept
+  `resolve-revision-unresolvable-inputs-give-one-line-errors` (plural)
+  and recorded in the test comment that the departure from the
+  `-gives-error` family is deliberate — the test asserts plural one-line
+  errors and covers blank inputs. Corrected the earlier inaccurate
+  implementation.md claim that the rename "matched the family".
+- Fixed the fixture-notes comment: two commits make `branch~1`/`HEAD~1`
+  valid (both name commit 1), not three.
+- Documented the full git-env hermiticity caveat in
+  `run-git-result`/`run-git!`: inherited `GIT_WORK_TREE`,
+  `GIT_INDEX_FILE`, and `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_*`/
+  `GIT_CONFIG_PARAMETERS` also reach the fixtures and code under test.
+  Skipped the optional fail-fast guard: no suite-level assertion hook
+  precedent exists in this project; reason recorded in the comment.
+
+Verified: `clj -M:test` and `bb test` green (120 tests, 588 assertions);
+clj-kondo 0 errors/0 warnings; cljfmt check clean.
