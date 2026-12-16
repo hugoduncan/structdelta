@@ -490,3 +490,9 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 - **Step 5 (rename parameter)**: `not-a-repo-error` parameter renamed
   from `path` to `repo-path`.
 - All 123 tests pass on both JVM and bb; formatting clean.
+
+## Fifteenth-pass code-shaper review (2026-12-15)
+
+- Added 5 follow-up steps to steps.md. No prior review notes covered
+  these; simplicity-facet nesting suggestions were judged non-material
+  and not recorded.

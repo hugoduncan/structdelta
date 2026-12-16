@@ -465,3 +465,43 @@
       equality failure against production; match the existing oracle-helper
       convention by returning nil on failure so only the explanatory assertion
       surfaces (robustness: meaningful failures)
+
+## Code-shaper review (fifteenth pass, 2026-12-15)
+
+- [ ] Guard `repo-root` (`git.clj`) against non-string `dir`: it reaches
+      `fs/directory?` unguarded, so `(diff-revision-range :foo "a" "b")`
+      throws instead of returning an error, contradicting the
+      "Never throws" docstring (verified: IllegalArgumentException from
+      `:as-file`). Every other public entry point guards via
+      `repo-path-error`. Guard in `repo-root` (return nil for non-strings)
+      or in `diff-revision-range` via the shared `repo-path-error`, and add
+      a regression test (robustness: enforceable invariants; closes R4)
+- [ ] Clean up the checkout directory when `perform-checkout` fails
+      (`git.clj`): `prepare-checkout-dir` creates the dir, then any init/
+      fetch/checkout failure returns an error leaving partial state behind
+      for direct `checkout-revision` callers (the CLI path cleans up its own
+      temp dirs in `with-two-checkouts`). Have `prepare-checkout-dir` report
+      whether it created the directory and best-effort delete on failure
+      paths, or document the caller obligation; prefer cleanup by
+      construction (robustness: orthogonal concerns)
+- [ ] Move both `fs/canonicalize` calls in `prepare-checkout-dir` inside a
+      try mapping exceptions to the existing "could not ..." error shape:
+      a path containing a NUL byte throws outside the current try, so
+      `checkout-revision` can throw on string input (verified), contradicting
+      its contract (robustness: enforceable invariants)
+- [ ] Sanitise remaining raw interpolations in surfaced error messages and
+      collapse embedded newlines at core.clj surfacing sites: path/
+      checkout-dir values are interpolated without `pr-str`
+      (`git.clj` "could not create checkout directory", `core.clj` git-diff
+      failure and "no hunk headers ... for" sites), and the `core.clj` diff
+      error uses only `str/trim`, which does not collapse embedded newlines,
+      unlike the `\n+` → space replacement in git.clj. Paths may contain
+      newlines, so multi-line text can reach D-07's one-line rule; use
+      `pr-str` for user-supplied values and a shared one-line-collapse
+      helper (robustness: enforceable invariants; consistency: idioms)
+- [ ] Correct the `with-two-checkouts` docstring (`core.clj`): it claims f
+      receives and it returns `{:path-a s :path-b s}`, but f actually
+      receives `{:path-a :sha-a :path-b :sha-b}` and the function returns
+      f's result (the `{:files ...}` shape) on success. Fix at this
+      cross-namespace seam where callers depend on documented shapes
+      (consistency: data shapes)
