@@ -758,8 +758,8 @@
 (deftest resolve-revision-equivalence-accepted-specifiers-succeeds
   (testing "A1: every representative accepted specifier equals live git rev-parse output"
     ;; Fixture notes: two commits make branch~1 and HEAD~1 valid — both
-    ;; name commit 1; v1.0 is a lightweight tag on commit 1, so HEAD@1} (a second reflog entry)
-    ;; differs from HEAD@0}, asserted below before the comparison.
+    ;; name commit 1; v1.0 is a lightweight tag on commit 1, so HEAD@{1} (a second reflog entry)
+    ;; differs from HEAD@{0}, asserted below before the comparison.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo]} (fx/create-revision-refs-fixture! temp-dir)
             ;; The abbreviated SHA is derived from live git's own HEAD,
