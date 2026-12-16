@@ -355,6 +355,21 @@
       (is (= (:sha result)
              (fx/run-git! checkout-dir "rev-parse" "HEAD"))))))
 
+(deftest checkout-repo-path-with-space-succeeds
+  (testing "fetch accepts a plain local path, including one with a space"
+    ;; A `file://` URL would be invalid for such a path; git fetch
+    ;; takes the canonicalised path directly.
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture!
+                                 (str temp-dir "/a dir"))
+            checkout-dir        (str temp-dir "/out dir/checkout")
+            result              (structdelta.git/checkout-revision
+                                 repo sha1 checkout-dir)]
+
+        (fx/assert-success result)
+        (is (= "version 1\n"
+               (slurp (str checkout-dir "/file.txt"))))))))
+
 (deftest checkout-has-no-remotes-succeeds
   (testing "init+fetch approach leaves no remote configuration"
     (with-checkout-fixture

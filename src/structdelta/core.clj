@@ -343,39 +343,45 @@
   (empty range yields {:files []}), or {:error msg} on expected
   failure, reusing that function's error convention. Never throws.
 
-  Consistency caveat: revisions are resolved more than once - once for
-  the listing and again per endpoint at checkout time. With full-SHA
-  inputs this is harmless; if a branch or tag name moves mid-call, the
-  listed file set can describe different commits than the checkouts.
-  The result structure does not preclude resolving the SHAs once up
-  front and reusing them everywhere."
+  Both revisions are resolved once up front; the resulting SHAs are
+  used for the file listing and for both checkouts, so concurrent
+  writers cannot make the listed file set disagree with the checked-out
+  commits."
   [repo-path revision-a revision-b]
-  (let [listed (changed-files-between repo-path revision-a revision-b)]
-    (if (:error listed)
-      listed
-      ;; create-temp-dir returns a java.nio Path; checkout-revision
-      ;; and the file reads below need strings. Both creations live
-      ;; inside the try so a failure of the second cannot leak the
-      ;; first (D17); delete-temp-tree! tolerates nil paths.
-      (let [dir-a (volatile! nil)
-            dir-b (volatile! nil)]
-        (try
-          (vreset! dir-a (str (fs/create-temp-dir)))
-          (vreset! dir-b (str (fs/create-temp-dir)))
-          (let [ca (git/checkout-revision repo-path revision-a @dir-a)
-                cb (when-not (:error ca)
-                     (git/checkout-revision repo-path revision-b @dir-b))]
-            (if-let [err (or (:error ca) (:error cb))]
-              {:error err}
-              ;; The resolved SHAs are the line-range endpoints, so
-              ;; named refs need not remain resolvable mid-call (D4).
-              {:files (mapv
-                       (fn [entry]
-                         (if (clojure-file? entry)
-                           (analyse-clojure-entry entry (:path ca) (:path cb))
-                           (analyse-non-clojure-entry entry repo-path
-                                                      (:sha ca) (:sha cb))))
-                       (:files listed))}))
-          (finally
-            (when-let [d @dir-a] (delete-temp-tree! d))
-            (when-let [d @dir-b] (delete-temp-tree! d))))))))
+  (let [ra       (git/resolve-revision repo-path revision-a)
+        rb       (when-not (:error ra)
+                   (git/resolve-revision repo-path revision-b))
+        resolve-error (or (:error ra) (:error rb))]
+    (if resolve-error
+      {:error resolve-error}
+      (let [listed (changed-files-between repo-path (:sha ra) (:sha rb))]
+        (if (:error listed)
+          listed
+            ;; create-temp-dir returns a java.nio Path; checkout-revision
+            ;; and the file reads below need strings. Both creations live
+            ;; inside the try so a failure of the second cannot leak the
+            ;; first (D17); delete-temp-tree! tolerates nil paths.
+          (let [dir-a (volatile! nil)
+                dir-b (volatile! nil)]
+            (try
+              (vreset! dir-a (str (fs/create-temp-dir)))
+              (vreset! dir-b (str (fs/create-temp-dir)))
+                ;; Pass the already-resolved SHAs, so a name that moves
+                ;; mid-call cannot change what is checked out (D4).
+              (let [ca (git/checkout-revision repo-path (:sha ra) @dir-a)
+                    cb (when-not (:error ca)
+                         (git/checkout-revision repo-path (:sha rb) @dir-b))]
+                (if-let [err (or (:error ca) (:error cb))]
+                  {:error err}
+                    ;; The resolved SHAs are the line-range endpoints, so
+                    ;; named refs need not remain resolvable mid-call (D4).
+                  {:files (mapv
+                           (fn [entry]
+                             (if (clojure-file? entry)
+                               (analyse-clojure-entry entry (:path ca) (:path cb))
+                               (analyse-non-clojure-entry entry repo-path
+                                                          (:sha ca) (:sha cb))))
+                           (:files listed))}))
+              (finally
+                (when-let [d @dir-a] (delete-temp-tree! d))
+                (when-let [d @dir-b] (delete-temp-tree! d))))))))))

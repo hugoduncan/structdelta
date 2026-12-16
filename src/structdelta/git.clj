@@ -142,8 +142,11 @@
   (let [repo-canonical (str (fs/canonicalize repo-path))
         init (run-git checkout-dir "init" "-q")]
     (if (git-ok? init)
+      ;; Git accepts a plain local path as a fetch source; a `file://`
+      ;; URL would need percent-encoding for paths containing spaces,
+      ;; `#`, `%`, or non-ASCII characters.
       (let [fetch (run-git checkout-dir "fetch" "--depth" "1"
-                           (str "file://" repo-canonical) sha)]
+                           repo-canonical sha)]
         (if (git-ok? fetch)
           (let [result (run-git checkout-dir "checkout" "-q"
                                 "FETCH_HEAD")]
