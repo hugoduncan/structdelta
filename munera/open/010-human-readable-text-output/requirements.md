@@ -87,6 +87,14 @@ binding for design:
   new paths (`:from` → `:to`), matching R3's rename treatment for
   non-code files. No acceptance criterion may skip a renamed Clojure
   file.
+- Q14 [requirements review, requirements-questions.md]: renamed
+  non-Clojure lines show only `:from`/`:to` with no range claim. The
+  whole-new-file ranges that task 006 D11 produces for renames are not
+  rendered as changed-line data; a similarity-100 rename must not print
+  a whole-file "changed" range. This keeps reports aligned with
+  project requirement Q-02 (reported changes reflect real structural
+  differences). The underlying `:lines` data is unchanged — this is a
+  rendering rule only.
 
   Note on Q9/Q10: "current locale" makes group order deterministic per
   run but potentially different across machines with different locales.
@@ -162,7 +170,10 @@ alphabetically using the current locale's collation order (Q9):
   ranges where ranges exist, rendered from the `:lines` records in the
   newer-version numbering. Deleted files show old-side ranges read from
   the existing `:old-start`/`:old-count` fields, clearly labelled as
-  old (Q11); no ranges are invented.
+  old (Q11); no ranges are invented. Renamed files show only their
+  `:from`/`:to` paths with no range claim (Q14): the whole-new-file
+  ranges in their `:lines` records (task 006 D11) are not rendered as
+  changed-line data.
 - Per Q7 (R8): every file entry carries `:status` as part of the entry
   contract, renames included. Rename entries keep their existing
   `:from`/`:to`/`:similarity` fields; a rename line names both paths so
@@ -226,7 +237,10 @@ failing on them:
   candidate convention ("Closed status keyword vocabulary with
   unknown-is-error rule"), which remains a candidate only: under the
   granted Q7(a) ruling (2026-12-16) this task's contract binds, and no
-  other record contradicts it.
+  other record contradicts it. The supersession is recorded at project
+  level in project-requirements.md (PR-01), with the accepted additive
+  schema changes; R8 also records PR-02, the Q12-accepted position that
+  revision identity lands without an R-06 version marker.
 - The exact shape of carried unknown statuses is a design decision; it
   must preserve the raw information and be additive to the existing
   entry schema.
@@ -284,13 +298,12 @@ before rendering (the result map is already fully realised).
 4. Non-code lines appear grouped by extension, groups in
    current-locale collation order, each naming its file with a status
    marker and its changed line ranges where they exist; deleted files
-   show old-side ranges labelled as old; mode-only/empty changes still
-   produce an explicit line; rename lines name both paths. A test pins
-   this for a fixture with at least two extensions, one mode-only
-   change, one rename of a non-Clojure file whose line pins both its
-   old and new paths under the rename marker (per R3's second bullet,
-   granted by the Q7(a) ruling in requirements-questions.md, answered
-   2026-12-16), and one deletion. (R3)
+   show old-side ranges labelled as old; renamed files show only their
+   `:from`/`:to` paths with no range claim even when their `:lines`
+   records hold whole-new-file ranges (Q14); mode-only/empty changes
+   still produce an explicit line. A test pins this for a fixture with
+   at least two extensions, one mode-only change, one deletion, and one
+   rename whose line carries no range. (R3)
 5. An unknown namespace state, a per-file error, a non-Clojure entry
    whose `:lines` is `{:error msg}` (binary or forced-error fixture),
    and an unknown entry status all render as visible markers, never
