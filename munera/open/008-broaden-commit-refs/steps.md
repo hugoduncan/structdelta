@@ -1,5 +1,23 @@
 # Steps: broaden accepted commit refs
 
+## Test-shaper review (seventh pass, 2026-12-15)
+
+- [ ] Correct the over-stated escape-hatch claim in `live-commit-sha`'s
+      docstring (`git_test.clj`): it says "the A3 behavioural tests catch"
+      a both-sides break of the production command shape, but the A3
+      option-looking tests do not discriminate the trailing `--` —
+      empirically (git 2.56.1), `rev-parse --verify <input>^{commit}` and
+      the same without `--` both fail identically for option-looking
+      inputs, because production appends `^{commit}` to every input before
+      it reaches git, so no input ever sits in a bare option position.
+      Deleting `--` from production would leave the whole suite green; the
+      only part of the command shape A3 actually pins is the `^{commit}`
+      peel (via `changed-files-tree-named-tag-gives-error`). Either fix
+      the docstring to state that narrow claim, or add a call-shape pin
+      (e.g. an analogous shim recording rev-parse invocations and asserting
+      the recorded args end in `"--"`) so the documented mechanism is
+      discriminating (robustness: meaningful failures / vacuous detection)
+
 ## Test-shaper review (fifth pass, 2026-12-15)
 
 - [x] Remove the redundant `raw` oracle precondition in
