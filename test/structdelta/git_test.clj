@@ -752,7 +752,11 @@
   "Return git's own resolved full commit SHA for revision in repo.
   Limit: this mirrors the production command shape through independent
   fixture plumbing, so a break that removes a flag from both sides at
-  once would stay green here; the A3 behavioural tests catch that."
+  once would stay green here. The trailing `--` is not pinned by A3:
+  removing it from both sides would leave all tests passing, because
+  production always appends `^{commit}` to the input, so no option-looking
+  string ever reaches git in a bare position. The `^{commit}` peel is
+  discriminated by changed-files-tree-named-tag-gives-error."
   [repo revision]
   (let [r (fx/run-git-result repo "rev-parse" "--verify"
                              (str revision "^{commit}") "--")]

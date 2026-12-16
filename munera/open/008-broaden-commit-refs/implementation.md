@@ -342,3 +342,28 @@ assertions); clj-kondo 0 errors/0 warnings; cljfmt check clean.
 ## Test-shaper review (seventh pass, 2026-12-15)
 
 - added 1 step to be addressed
+
+### Seventh-pass step addressed
+
+Fixed the over-stated escape-hatch claim in `live-commit-sha`'s
+docstring (`git_test.clj`). The old docstring said "the A3 behavioural
+tests catch" a both-sides break of the trailing `--`. This was
+incorrect: removing `--` from production would leave all tests green,
+because production always appends `^{commit}` to every input before it
+reaches git, so option-looking strings never sit in a bare position.
+
+The corrected docstring now states accurately that:
+- The trailing `--` is not pinned by A3
+- Removing it from both sides would leave tests passing (due to the
+  mandatory `^{commit}` append)
+- What IS discriminated: the `^{commit}` peel, via
+  `changed-files-tree-named-tag-gives-error`
+
+Chose to fix the docstring rather than add a call-shape pin test. The
+pin would require new shim infrastructure for a narrow regression
+scenario (removing both the peel and the trailing `--` together). The
+docstring fix is minimal, accurate, and consistent with the project's
+emphasis on honest test documentation.
+
+Verified: `clj -M:test` green (120 tests, 574 assertions); clj-kondo 0
+errors/0 warnings; cljfmt check clean.

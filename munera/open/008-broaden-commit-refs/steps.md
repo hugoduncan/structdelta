@@ -2,7 +2,7 @@
 
 ## Test-shaper review (seventh pass, 2026-12-15)
 
-- [ ] Correct the over-stated escape-hatch claim in `live-commit-sha`'s
+- [x] Correct the over-stated escape-hatch claim in `live-commit-sha`'s
       docstring (`git_test.clj`): it says "the A3 behavioural tests catch"
       a both-sides break of the production command shape, but the A3
       option-looking tests do not discriminate the trailing `--` —
