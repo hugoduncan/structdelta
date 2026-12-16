@@ -1,28 +1,40 @@
 # Steps: broaden accepted commit refs
 
+## Review follow-ups (post-eighteenth-pass implementation, 2026-12-15)
+
+- [ ] Fix `resolve-revision-caret-input-gives-error` — the test is
+      vacuous against change #4 (hex output validation): git rejects
+      `^HEAD`/`^main` at the rev-parse level before output validation
+      fires, so removing the `re-matches` block would not fail this
+      test. Either find a caret-prefixed input that makes git exit 0
+      with a non-hex stdout (empirically verify), or replace with a
+      `with-redefs` shim on `run-git` that returns
+      `{:exit 0 :out "^malformed" :err ""}` to exercise the validation
+      branch directly (robustness: meaningful failures)
+
 ## Code-shaper review (eighteenth pass, 2026-12-15)
 
-- [ ] Thread `repo-canonical` out of `prepare-checkout-dir`'s success
+- [x] Thread `repo-canonical` out of `prepare-checkout-dir`'s success
       value (e.g. `{:created? b :repo-canonical s}`) and delete the
       second `canonicalize-pair` call in `checkout-revision` (`git.clj`):
       the re-run duplicates canonicalisation purely to recover one
       string, adds a whole error branch and nested let, and pushes the
       function to ~6 levels of nesting (simplicity: single responsibility;
       locally comprehensible)
-- [ ] Fix the `canonicalize-pair` docstring claim (`git.clj`, ~line 124):
+- [x] Fix the `canonicalize-pair` docstring claim (`git.clj`, ~line 124):
       it says "A non-string input gives the standard 'must be a string'
       guard error", but `canonicalize-one` catches only `fs/canonicalize`'s
       throw and emits "could not canonicalize <label>: …". Either correct
       the docstring to describe the real output or add a string guard so
       the claim becomes true (consistency: docstring/code coherence)
-- [ ] Guard `run-git` (`git.clj`) against NUL-byte strings: a
+- [x] Guard `run-git` (`git.clj`) against NUL-byte strings: a
       `repo-path` containing an embedded `\u0000` reaches `process/shell`
       and throws `InvalidPathException` (verified), so every public entry
       point that accepts repo-path breaks its "never throws" contract.
       Catch in `run-git` and map to `{:exit 128 :err ...}` (single choke
       point), or pre-guard with a NUL check alongside `repo-path-error`;
       add a regression test (robustness: enforceable invariants)
-- [ ] Validate `resolve-revision`'s success output (`git.clj`): inputs
+- [x] Validate `resolve-revision`'s success output (`git.clj`): inputs
       beginning with `^` (e.g. `"^HEAD"`) make git echo back a malformed
       value — verified `{:sha "^c950fbb…"}` with a literal caret, which
       flows on as data into fetch args and `changed-files-by-sha`. Check

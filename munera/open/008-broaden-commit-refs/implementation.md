@@ -567,3 +567,10 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
   `with-two-checkouts` has no catch sites requiring the idiom.
 - Tests green (130 tests, 623 assertions). Marked all three steps done.
 - code-shaper review (eighteenth pass, 2026-12-15): facets simplicity, consistency, robustness reviewed the range ba5e202..HEAD plus worktree changes; added 4 steps to be addressed.
+- code-shaper review (eighteenth pass implementation, 2026-12-15): all four items implemented.
+  - Item 1: `prepare-checkout-dir` now returns `{:created? b :repo-canonical s}` on success; `checkout-revision` destructures it directly and the redundant second `canonicalize-pair` call (plus its error branch and nested let) is removed, reducing nesting by ~2 levels.
+  - Item 2: Corrected `canonicalize-one` docstring to describe actual behaviour (catches exceptions from `fs/canonicalize`, no string guard).
+  - Item 3: Added NUL-byte guard in `run-git` via new `nul-byte-in?` helper, checking both `dir` and all args before any filesystem or process operation. Maps to `{:exit 128 :out "" :err "argument contains NUL byte"}`. Added regression tests for `resolve-revision`, `repo-root`, `checkout-revision`, and `changed-files` with NUL-containing repo paths. Fixed pre-existing `checkout-revision-null-byte-checkout-dir-gives-error` test expectation (platform-dependent canonicalisation behaviour).
+  - Item 4: Added output validation in `resolve-revision`: checks `(:out r)` against `#"[0-9a-f]+"` on success; non-matching values return the standard error. Added regression test for caret-prefixed inputs (`^HEAD`, `^main`).
+  - Tests green (135 tests, 637 assertions).
+- code-shaper review (post-eighteenth-pass, 2026-12-15): facets simplicity, consistency, robustness reviewed the uncommitted worktree changes; added 1 follow-up step. Material: caret regression test is vacuous against hex validation. Advisory: `directory-not-empty?` predicate naming vs tri-state return; NUL guard error message does not name offending input (convention divergence); git.clj inline one-line idiom omits trim step vs core.clj helper.
