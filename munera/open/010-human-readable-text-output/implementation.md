@@ -85,3 +85,5 @@
 - blocker: design D9's collation ordering depends on java.text.Collator, which is stripped from the GraalVM native-image Babashka binary (v1.13.231): direct interop fails at analysis and reflection finds an empty stub; ICU4J classpath fallbacks also fail in the native image. Slices 3-5 cannot proceed without changing the ordering mechanism, which contradicts frozen design Q9/Q10.
 - required-human-action: decide the cross-runtime collation approach — e.g. add an ICU4J dependency available to both runtimes, use plain compare under bb with Collator on JVM only (accepting order divergence across runtimes), or revise Q9/Q10 to a runtime-independent deterministic ordering — then update design D9 and resume slice 3.
 <!-- IMPLEMENTATION_BLOCKER: END -->
+
+- resolution (2026-12-16, human decision): use simple alphabetical sort — plain codepoint `(compare a b)` on group labels, file-path tiebreak kept; no collation library, identical ordering on both runtimes. Q9/Q10 revised in requirements.md, design D9 and grouping section amended, plan slice 3 step 5 updated, steps.md ordering item unblocked (commit d01f504). Resume implementation from slice 3.
