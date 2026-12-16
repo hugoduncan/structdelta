@@ -111,9 +111,10 @@ built here; it is named below.
      string precedes the name (after any intervening metadata), so the
      design walks the pre-name children in order: skip metadata nodes;
      at most one leading plain string, if present, is the doc; the
-     following plain symbol is the name. It is deliberately NOT read
-     for
-     other heads (for example `(def x "doc" 1)`, where the string is
+     following plain symbol is the name (the concept-2 rule — the
+     pre-name position holds only metadata and at most one string).
+     It is deliberately NOT read
+     for other heads (for example `(def x "doc" 1)`, where the string is
      the value), so an absent doc never stands in for an unexamined
      one: absent means "no doc by these conventions", which is precise,
      not silently lossy.
@@ -172,12 +173,13 @@ be documented as such):
 - **Value-binding heads** — first argument is a plain symbol bound by
   the form: `def`, `defonce`, `defmulti`, `defprotocol`, `deftype`,
   `defrecord`.
-- **Definition heads with optional docstring and multi-arity** — head,
-  then optional metadata and an optional leading string docstring, then
-  a name (symbol, or vector of arity-signature symbols for
-  `defn`/`defmacro`): `defn`, `defn-`, `defmacro`. The docstring-taking
-  sub-set (`defn`, `defn-`, `defmacro`) is the only scope of leading-
-  string doc extraction.
+- **Definition heads with optional metadata and docstring** — head,
+  then optional metadata, then an optional leading string docstring,
+  then a plain-symbol name: `defn`, `defn-`, `defmacro`. These are the
+  same three heads as the docstring-taking sub-set, so this bullet is
+  also the only scope of leading-string doc extraction. A vector in the
+  name position (malformed input only) degrades to unnamed rather than
+  having its first element taken as a name.
 - **`ns`** — special-cased for namespace context; its name position
   follows the same symbol rule but never contributes a form-level name
   (the ns form itself is typed `:ns` and may also carry its own name in
