@@ -104,16 +104,21 @@
     ;; charset (JVM: sun.jnu.encoding), not the explicit UTF-8 writer
     ;; charset in write-file!. Failing here names the environment
     ;; cause distinctly from a fixture behaviour failure.
+    ;; Probe sun.jnu.encoding, not Charset/defaultCharset: on modern
+    ;; JVMs (Java 18+ C-locale) the default may be UTF-8 while the
+    ;; native argument encoding is ASCII, so checking the default can
+    ;; report green while git receives a mangled name.
     ;; Note: Charset.canEncode is not callable from babashka (sci
     ;; cannot resolve the single-arg overload); String.getBytes with
     ;; an explicit charset round-trips on both runtimes and yields
     ;; '?' for unencodable characters, which the equality catches.
-    (let [charset (java.nio.charset.Charset/defaultCharset)
-          encoded (.getBytes "ö" charset)]
+    (let [native-encoding (System/getProperty "sun.jnu.encoding")
+          charset         (java.nio.charset.Charset/forName native-encoding)
+          encoded         (.getBytes "ö" charset)]
       (is (= "ö" (String. encoded charset))
-          (str "precondition: default charset must encode the non-ASCII"
-               " fixture name 'wörld.txt'; Charset.defaultCharset()="
-               charset)))))
+          (str "precondition: native argument encoding must encode the"
+               " non-ASCII fixture name 'wörld.txt'; sun.jnu.encoding="
+               native-encoding)))))
 
 (deftest non-repo-path-gives-error
   (testing "non-repo path gives clear error"
@@ -270,16 +275,20 @@
                (slurp (str checkout-dir "/file.txt"))))))))
 
 (deftest hex-named-ref-resolves-correctly-succeeds
+  ;; Discriminating fixture: the branch points at sha2, not sha1, so
+  ;; ref-name resolution and abbreviated-SHA object-prefix resolution of
+  ;; "abcdef1" give different results; a regression that ignores refs
+  ;; (resolving as an abbreviated SHA prefix) fails.
   (testing "hex-named refs resolve correctly, not rejected as abbreviated SHA"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-      (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
+      (let [{:keys [repo sha2]} (fx/create-simple-fixture! temp-dir)
             checkout-dir        (str temp-dir "/checkout")
-            _                   (fx/run-git! repo "branch" "abcdef1" sha1)
+            _                   (fx/run-git! repo "branch" "abcdef1" sha2)
             result              (structdelta.git/checkout-revision
                                  repo "abcdef1" checkout-dir)]
 
         (fx/assert-success result)
-        (is (= sha1 (:sha result)))))))
+        (is (= sha2 (:sha result)))))))
 
 (deftest checkout-dir-exists-as-file-gives-error
   (testing "checkout-dir path that exists as a file gives clear error"
@@ -806,15 +815,12 @@
             ;; expected value stays live-git-derived (live below).
             _                   (fx/run-git! repo "tag" "shared-name" sha1)
             _                   (fx/run-git! repo "branch" "shared-name" sha2)
-            raw                 (fx/run-git-result repo "rev-parse" "--verify"
-                                                   "shared-name^{commit}" "--")
             result              (structdelta.git/resolve-revision
                                  repo "shared-name")
+            ;; live-commit-sha already guards the git exit status with a
+            ;; clear precondition failure message, so no separate raw
+            ;; rev-parse check is needed here.
             live                (live-commit-sha repo "shared-name")]
-        ;; Exit code is a real precondition: git must succeed on the
-        ;; ambiguous name for structdelta to delegate successfully.
-        (is (zero? (:exit raw))
-            "precondition: git rev-parse succeeds on the ambiguous name")
         ;; The primary contract: structdelta matches live git output.
         (fx/assert-success result)
         (is (= {:sha live} result)

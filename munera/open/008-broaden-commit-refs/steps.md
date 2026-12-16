@@ -2,7 +2,7 @@
 
 ## Test-shaper review (fifth pass, 2026-12-15)
 
-- [ ] Remove the redundant `raw` oracle precondition in
+- [x] Remove the redundant `raw` oracle precondition in
       `resolve-revision-ambiguous-name-matches-live-git-succeeds`
       (`git_test.clj`): it runs a second raw `rev-parse --verify
       shared-name^{commit} --` and asserts `(zero? (:exit raw))`, but
@@ -10,14 +10,14 @@
       status with a clear failure message. Two oracle invocations of the
       same command make the authoritative precondition ambiguous; drop
       `raw` (simplicity: minimal incidental setup)
-- [ ] Make `hex-named-ref-resolves-correctly-succeeds` (`git_test.clj`)
+- [x] Make `hex-named-ref-resolves-correctly-succeeds` (`git_test.clj`)
       discriminating: the branch `abcdef1` points at `sha1`, so ref-name
       resolution and abbreviated-SHA object-prefix resolution are
       indistinguishable — a regression that ignores refs still passes.
       Point the branch at a different commit (e.g. `sha2`) and assert
       `:sha` equals that commit, so mis-resolution fails (robustness:
       behavior-focused / non-vacuous detection)
-- [ ] Fix the precondition charset in
+- [x] Fix the precondition charset in
       `utf-8-native-encoding-precondition-succeeds` (`git_test.clj`): it
       probes `Charset/defaultCharset` (`file.encoding`), but the actual
       precondition for spawning git with the `"wörld.txt"` argument is
