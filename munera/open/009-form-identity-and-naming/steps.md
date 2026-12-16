@@ -68,3 +68,22 @@
 - [x] `clj -M:test` and `bb test` both green (exit 0) — 147 tests,
       720 assertions, both runtimes; cljfmt check and clj-kondo clean
 - [x] Update this file's checkboxes, implementation.md, and commit
+
+## Review follow-up: authorised advisory batch (2026-12-16)
+
+- [x] MERGED-009-SENTINEL — sentinel `:type`/`:doc` assertions via
+      `compare-top-level-forms` (`^{:doc "d"} 42` → `:meta` + doc,
+      `#foo …` → `:reader-macro`, `[1]`/`{:a 1}`/`#{1 2}` collection
+      sentinels); no new fixtures
+- [x] MERGED-009-SPLICING — splicing conditional (`#?@`) pins both
+      marker-rule branches: entry typed `:reader-conditional`; top-level
+      `#?@(...)` without a plain ns → `:incomplete`
+- [x] ADV-009-NS-SIDES — one case with `(ns foo)` vs `(ns bar)`: per-side
+      contexts differ, pinning design concept 5's per-side claim
+- [x] ADV-009-README — Usage section names the four `:diff` keys
+      (`:added`, `:removed`, `:before`, `:after`) instead of "two parts"
+- [x] ADV-009-DUPDOC — merge `meta-doc-in-node`/`meta-heading-doc` into
+      one recursive scan (`scan-meta-node-for-doc`); update both call
+      sites; no behaviour change intended
+- [x] Verify: full suite green (`clj -M:test`, `bb test`), cljfmt,
+      clj-kondo; commit as one batch; record results in implementation.md

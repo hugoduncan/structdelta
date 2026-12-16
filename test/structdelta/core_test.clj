@@ -275,6 +275,30 @@
                 (:added (structdelta.core/compare-top-level-forms
                          "" "(defn ^:private ^{:doc \"d\"} foo [] 1)")))))))
 
+(deftest compare-type-sentinels-covered-succeeds
+  ;; Sentinel-pinning coverage (RTI-009-A1 / TS-A1): design concept 2
+  ;; declares a closed :type sentinel set with explicit representation
+  ;; and no silent fall-through, so every sentinel is pinned at the
+  ;; public API. A rename or drop of any sentinel fails here.
+  (testing "top-level metadata form reports :meta and projects :doc"
+    (is (= [{:name nil :type :meta :doc "d"}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "^{:doc \"d\"} 42"))))))
+  (testing "tagged literal reports :reader-macro"
+    (is (= [{:name nil :type :reader-macro :doc nil}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "#foo {:x 1}"))))))
+  (testing "collection shapes report their closed sentinels"
+    (doseq [[src sentinel] [["[1]" :vector]
+                            ["{:a 1}" :map]
+                            ["#{1 2}" :set]]]
+      (is (= [sentinel] (map :type (:added
+                                    (structdelta.core/compare-top-level-forms
+                                     "" src))))
+          (str "expected sentinel " sentinel " for: " src)))))
+
 (deftest compare-unnamed-form-occurrence-labels-succeeds
   ;; Unnamed forms carry a per-list occurrence label: identical
   ;; unnamed forms in one output list get distinct 1-based labels in
@@ -318,7 +342,26 @@
     ;; The conditional itself is an unnamed :reader-conditional entry.
     (let [r (structdelta.core/compare-top-level-forms "" "#?(:clj 1 :cljs 2)")]
       (is (= [{:name nil :type :reader-conditional :doc nil}]
-             (map #(select-keys % [:name :type :doc]) (:added r)))))))
+             (map #(select-keys % [:name :type :doc]) (:added r))))))
+  (testing "splicing conditional (#?@) follows both marker rules"
+    ;; TD-08 / seventh design pass: the ?/?@ marker set holds for
+    ;; splicing conditionals too — a regression narrowing the marker
+    ;; set to ? fails here.
+    ;; Entry typing: an unnamed :reader-conditional entry.
+    (let [r (structdelta.core/compare-top-level-forms "" "#?@(1 2)")]
+      (is (= [{:name nil :type :reader-conditional :doc nil}]
+             (map #(select-keys % [:name :type :doc]) (:added r)))))
+    ;; NS status: without a plain ns, the splicing conditional makes
+    ;; analysis incomplete.
+    (let [r (structdelta.core/compare-top-level-forms
+             "#?@(ns foo)\n(def x 1)" "")]
+      (is (= {:namespace nil :ns-analysis :incomplete} (:before r)))))
+  (testing "namespace context is per side"
+    ;; Design concept 5: the ns appears per side, so a rename shows as
+    ;; two differing contexts. A context-merging regression fails here.
+    (let [r (structdelta.core/compare-top-level-forms "(ns foo)" "(ns bar)")]
+      (is (= {:namespace "foo" :ns-analysis :plain} (:before r)))
+      (is (= {:namespace "bar" :ns-analysis :plain} (:after r))))))
 
 (deftest compare-entry-order-is-deterministic-succeeds
   ;; Repeated calls return equal values including entry ordering: the

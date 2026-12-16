@@ -190,16 +190,18 @@
   docstring definition heads, and ns (TD-06)."
   (into (into value-binding-heads docstring-definition-heads) '#{ns}))
 
-(defn- meta-doc-in-node
-  "Scan one metadata node and its nested metadata children for a map
-  form with a string :doc key; return the first such doc or nil."
-  [c]
+(defn- scan-meta-node-for-doc
+  "Scan a metadata node and its nested metadata children for a map
+  form with a string :doc key, in child order; return the first such
+  doc or nil. The single home of this recursive metadata scan (CS-S1),
+  shared by every metadata-region doc reader."
+  [meta-node]
   (some (fn [k]
           (case (node/tag k)
-            :meta (meta-doc-in-node k)
+            :meta (scan-meta-node-for-doc k)
             :map  (doc-from-map-sexpr (safe-sexpr k))
             nil))
-        (filtered-children c)))
+        (filtered-children meta-node)))
 
 (defn- meta-region-tail
   "The last non-metadata child of a metadata node, or nil: rewrite-clj
@@ -210,19 +212,6 @@
        filtered-children
        (remove (fn [k] (= :meta (node/tag k))))
        last))
-
-(defn- meta-heading-doc
-  "The first :doc string found in a metadata node's own nested forms:
-  maps and deeper metadata are scanned in order, so the merged run is
-  read first-to-last (TD-10). Returns nil when none. This scans heading
-  content only; the tail name is never claimed as a doc."
-  [meta-node]
-  (some (fn [k]
-          (case (node/tag k)
-            :meta (meta-heading-doc k)
-            :map  (doc-from-map-sexpr (safe-sexpr k))
-            nil))
-        (filtered-children meta-node)))
 
 (defn- read-meta-region
   "Read the leading metadata run of a child sequence and return
@@ -249,10 +238,10 @@
           ;; A plain-symbol tail is the name; any other tail degrades
           ;; to unnamed.
           (and tail (symbol? (token-sexpr tail)))
-          [tail (meta-heading-doc region)]
+          [tail (scan-meta-node-for-doc region)]
 
           :else
-          [nil (meta-heading-doc region)])))))
+          [nil (scan-meta-node-for-doc region)])))))
 
 (defn- pre-name-walk
   "Walk the children after a head node and return [name-node doc].
@@ -321,7 +310,7 @@
   [children]
   (some (fn [c]
           (when (= :meta (node/tag c))
-            (meta-doc-in-node c)))
+            (scan-meta-node-for-doc c)))
         children))
 
 (defn- post-name-docstring
