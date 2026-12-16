@@ -294,3 +294,7 @@ clj-kondo 0 errors/0 warnings; cljfmt check clean.
 ## Test-shaper review (fifth pass, 2026-12-15)
 
 - added 3 steps to be addressed
+
+## Test-shaper review (sixth pass, 2026-12-15)
+
+- added 5 steps to be addressed; simplicity facet clean; earlier passes not re-reported
