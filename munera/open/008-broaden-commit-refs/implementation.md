@@ -428,3 +428,7 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
   option-injection guard, not the trailing `--`.
 - Extracted `git/not-a-repo-error` as shared helper used by both
   `git.clj/repo-or-error` and `cli.clj/run`.
+
+## Code-shaper review (twelfth pass, 2026-12-15)
+
+- added 2 steps to be addressed
