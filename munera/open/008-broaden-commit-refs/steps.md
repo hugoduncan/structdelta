@@ -1,5 +1,28 @@
 # Steps: broaden accepted commit refs
 
+## Code-shaper review (eleventh pass, 2026-12-15)
+
+- [ ] Sanitise the raw input in `resolve-revision`'s error message
+      (`git.clj`): a revision containing `\n` flows verbatim into
+      `cli.clj/fail!`, producing multi-line stderr and violating the
+      pinned D-07 one-line contract. Replace with `(pr-str revision)`
+      or substitute newlines, and add a newline-bearing input to the
+      A3 unresolvable-input test list (`git_test.clj`) (robustness:
+      enforceable invariants)
+- [ ] Correct the production comment on the trailing `--` in
+      `resolve-revision` (`git.clj`): it claims the `--` protects
+      against option injection, but the real guard is that production
+      always appends `^{commit}`, so no input ever reaches git in a
+      bare option position. The comment misattributes the safety
+      invariant; fix it to name `^{commit}` as the actual mechanism
+      (robustness: enforceable invariants / latent fragility)
+- [ ] Extract "not a git repository" message construction into a
+      shared helper or constant used by both `cli.clj/run` and
+      `git.clj/repo-or-error`: currently two independent sites build
+      the same wording, so a future change to one silently diverges
+      (consistency: data shapes; robustness: policy/mechanism
+      separation)
+
 ## Test-shaper review (tenth pass, 2026-12-15)
 
 - [x] Implement `run-git!` (`git_fixtures.clj`) in terms of

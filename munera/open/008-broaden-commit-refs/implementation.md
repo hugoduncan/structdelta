@@ -418,3 +418,4 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 - `failure-option-looking-revision` pins "cannot resolve revision" in stderr, rejecting usage-echo regressions
 
 - docs review (2026-12-15): no material findings; README, bb.edn doc string, and source docstrings are consistent with the broadened revision acceptance
+- code-shaper review (eleventh pass, 2026-12-15): added 3 follow-up steps
