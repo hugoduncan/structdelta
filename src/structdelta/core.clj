@@ -331,8 +331,8 @@
   "Analyse changes between two revisions of a local git repository,
   returning structured results per changed file.
 
-  Listing and revision resolution are delegated to
-  changed-files-between; each endpoint is checked out into a fresh
+  The file listing is delegated to changed-files-between; each
+  endpoint is checked out into a fresh
   temporary directory (cleaned up on every return path). Clojure
   files (.clj, .cljc, .cljs) get a :diff key holding the result of
   compare-top-level-forms. Non-Clojure entries get a :lines key
@@ -357,24 +357,24 @@
       (let [listed (changed-files-between repo-path (:sha ra) (:sha rb))]
         (if (:error listed)
           listed
-            ;; create-temp-dir returns a java.nio Path; checkout-revision
-            ;; and the file reads below need strings. Both creations live
-            ;; inside the try so a failure of the second cannot leak the
-            ;; first (D17); delete-temp-tree! tolerates nil paths.
+          ;; create-temp-dir returns a java.nio Path; checkout-revision
+          ;; and the file reads below need strings. Both creations live
+          ;; inside the try so a failure of the second cannot leak the
+          ;; first (D17); delete-temp-tree! tolerates nil paths.
           (let [dir-a (volatile! nil)
                 dir-b (volatile! nil)]
             (try
               (vreset! dir-a (str (fs/create-temp-dir)))
               (vreset! dir-b (str (fs/create-temp-dir)))
-                ;; Pass the already-resolved SHAs, so a name that moves
-                ;; mid-call cannot change what is checked out (D4).
+              ;; Pass the already-resolved SHAs, so a name that moves
+              ;; mid-call cannot change what is checked out (D4).
               (let [ca (git/checkout-revision repo-path (:sha ra) @dir-a)
                     cb (when-not (:error ca)
                          (git/checkout-revision repo-path (:sha rb) @dir-b))]
                 (if-let [err (or (:error ca) (:error cb))]
                   {:error err}
-                    ;; The resolved SHAs are the line-range endpoints, so
-                    ;; named refs need not remain resolvable mid-call (D4).
+                  ;; The resolved SHAs are the line-range endpoints, so
+                  ;; named refs need not remain resolvable mid-call (D4).
                   {:files (mapv
                            (fn [entry]
                              (if (clojure-file? entry)

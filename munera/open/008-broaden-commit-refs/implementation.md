@@ -445,3 +445,19 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 ## Code-shaper review (thirteenth pass, 2026-12-15)
 
 - added 2 steps to be addressed
+
+## Code-shaper review (thirteenth pass) — 2026-12-15
+
+- `perform-checkout` (`git.clj`) now passes the canonicalised repo path
+  directly to `git fetch`, with no `file://` scheme; paths containing
+  spaces, `#`, `%`, or non-ASCII characters are handled. Added fixture
+  test `checkout-repo-path-with-space-succeeds` (`git_test.clj`).
+- `diff-revision-range` (`core.clj`) resolves both revisions once up
+  front via `git/resolve-revision` and passes the resolved SHAs to the
+  file listing, both checkouts, and the line-range analysis. The
+  docstring consistency caveat is removed; the docstring now states the
+  resolve-once guarantee.
+- Scoped review (code + test skills): no must-fix findings; two minor
+  polish items applied (stale docstring sentence reworded, comment
+  indentation aligned). `bb fmt check`, `bb lint`, `clj -M:test`, and
+  `bb test` all green.
