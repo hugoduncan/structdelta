@@ -173,7 +173,7 @@
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
             checkout-dir        (str temp-dir "/checkout")
-            abbreviated         (subs sha1 0 7)
+            abbreviated         (fx/abbrev sha1)
             result              (structdelta.git/checkout-revision
                                  repo abbreviated checkout-dir)]
 
@@ -573,7 +573,7 @@
             by-sha                    (structdelta.git/changed-files
                                        repo sha1 sha2)
             by-abbrev                 (structdelta.git/changed-files
-                                       repo (subs sha1 0 7) sha2)]
+                                       repo (fx/abbrev sha1) sha2)]
 
         (fx/assert-success by-sha)
         (fx/assert-success by-abbrev)
@@ -745,8 +745,15 @@
   fixture plumbing, so a break that removes a flag from both sides at
   once would stay green here; the A3 behavioural tests catch that."
   [repo revision]
-  (str/trim (:out (fx/run-git-result repo "rev-parse" "--verify"
-                                     (str revision "^{commit}") "--"))))
+  (let [r (fx/run-git-result repo "rev-parse" "--verify"
+                             (str revision "^{commit}") "--")]
+    ;; Fail loudly on an oracle precondition failure, so a broken git
+    ;; invocation reports here rather than as a misleading equality
+    ;; failure against production.
+    (is (zero? (:exit r))
+        (str "oracle precondition: git rev-parse failed for '" revision
+             "': " (:err r)))
+    (str/trim (:out r))))
 
 (deftest resolve-revision-equivalence-accepted-specifiers-succeeds
   (testing "A1: every representative accepted specifier equals live git rev-parse output"
@@ -755,12 +762,12 @@
     ;; HEAD@{0}, asserted below before the comparison.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo]} (fx/create-revision-refs-fixture! temp-dir)
-            ;; Derive an abbreviated SHA from git itself, so the case
-            ;; is not tied to a hardcoded prefix length.
+            ;; The abbreviated SHA is derived from live git's own HEAD,
+            ;; via fx/abbrev: the suite's single definition of the
+            ;; prefix length, so no site hardcodes it individually.
             head        (live-commit-sha repo "HEAD")
-            abbrev      (subs head 0 7)
-            branch      (str/trim (fx/run-git! repo "symbolic-ref"
-                                               "--short" "HEAD"))
+            abbrev      (fx/abbrev head)
+            branch      (fx/run-git! repo "symbolic-ref" "--short" "HEAD")
             head-at-0   (live-commit-sha repo "HEAD@{0}")
             head-at-1   (live-commit-sha repo "HEAD@{1}")]
         (is (not= head-at-0 head-at-1)
@@ -809,7 +816,13 @@
             "bare ambiguous name resolves exactly as live git resolves it")))))
 
 (deftest resolve-revision-success-result-carries-only-sha-key
-  (testing "A1a: success result carries only :sha, no warnings or diagnostics"
+  ;; Label hygiene: this tests the result-map shape of a successful
+  ;; resolution, not an A1a ambiguity case; it gets its own label.
+  ;; Assertion-style note: resolve-revision success assertions use
+  ;; full-map equality throughout (e.g. (= {:sha s} result)); the key
+  ;; set check below is the one deliberate projection, pinning "only
+  ;; :sha" — a claim full-map equality cannot make.
+  (testing "Result shape: success carries only :sha, no warnings or diagnostics"
     ;; Reuse an unambiguous case (HEAD) to verify the result shape
     ;; invariant without depending on collision behaviour.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
@@ -833,7 +846,8 @@
 (deftest resolve-revision-remote-tracking-ref-equals-target-succeeds
   (testing "A1b: a remote-tracking ref resolves to its target commit"
     ;; git rev-parse --verify rejects bare "<shortname>@N}" in favour
-    ;; of the braced form; HEAD@0} above uses the braced spelling.
+    ;; of the braced form (HEAD@{N}); the equivalence
+    ;; test above uses that braced spelling.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [clone sha3 remote-branch]}
             (fx/create-remote-fixture! temp-dir)
@@ -849,39 +863,48 @@
   (testing "A1b: a sha256 repository resolves and reports a 64-hex SHA"
     ;; Skip cleanly when this runtime's git lacks --object-format=sha256.
     ;; No skip mechanism precedent exists in this project, so the skip
-    ;; is an explicit test whose only assertion states the reason.
+    ;; is an explicit test whose assertion states the reason; a println
+    ;; also logs it, so CI output shows the skip rather than an
+    ;; invisible green pass.
     (if-not (fx/git-supports-sha256?)
-      (is true "skipped: runtime git does not support --object-format=sha256")
+      (do (println "WARNING: structdelta.git-test skipping sha256 acceptance:"
+                   "runtime git does not support --object-format=sha256")
+          (is true "skipped: runtime git does not support --object-format=sha256"))
       (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
-        (let [repo   (str temp-dir "/sha256-repo")
-              _      (fx/init-repo-sha256! repo)
-              _      (fx/write-file! repo "a.txt" "one\n")
-              _      (fx/run-git! repo "add" ".")
-              _      (fx/run-git! repo "commit" "-q" "-m" "first commit")
-              sha    (str/trim (:out (fx/run-git-result repo "rev-parse" "HEAD")))
-              ;; Pin the premise inside the let: a sha256 repo yields
-              ;; 64-hex SHAs.
-              _      (is (= 64 (count sha))
-                         "precondition: sha256 repository yields 64-hex SHAs")
-              result (structdelta.git/resolve-revision
-                      repo (subs sha 0 7))]
+        (let [{:keys [repo sha]}     (fx/create-single-commit-sha256-fixture! temp-dir)
+              ;; Pin the premise: a sha256 repo yields 64-hex SHAs.
+              _                      (is (= 64 (count sha))
+                                         "precondition: sha256 repository yields 64-hex SHAs")
+              result                 (structdelta.git/resolve-revision
+                                      repo (fx/abbrev sha))]
           (fx/assert-success result)
           (is (= {:sha sha} result)
               "abbreviated SHA resolves in a sha256 repository too"))))))
 
-(deftest resolve-revision-unresolvable-inputs-give-one-line-error-succeeds
+(deftest resolve-revision-unresolvable-inputs-give-one-line-errors
+  ;; Naming convention: this file's error-path tests end in -gives-error;
+  ;; the old fused "-give-one-line-error-succeeds" suffix read as a
+  ;; success claim. The test also covers blank inputs now: verbatim
+  ;; inclusion is vacuously true for "", so those cases assert
+  ;; non-blankness plus one line instead.
   (testing "A3: unresolvable and option-looking inputs each give one error naming the input"
     ;; The trailing `--` keeps option-looking strings out of git's
     ;; argument parsing: they fail as revisions, not as flags. Never a
     ;; throw; the message is one line and contains the input verbatim.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo]} (fx/create-simple-fixture! temp-dir)]
-        (doseq [input ["no-such-ref" "--help" "--upload-pack=evil"]]
-          (testing (str "input: " input)
+        (doseq [input ["no-such-ref" "--help" "--upload-pack=evil"
+                       "" "   "]]
+          (testing (str "input: '" input "'")
             (let [result (structdelta.git/resolve-revision repo input)
                   e      (fx/assert-error-present result input)]
               (when e
-                (is (str/includes? e input)
-                    "the error message names the input verbatim")
+                (if (seq input)
+                  (is (str/includes? e input)
+                      "the error message names the input verbatim")
+                  ;; For a blank input, verbatim inclusion is vacuous:
+                  ;; require the message to be non-blank instead.
+                  (is (not (str/blank? e))
+                      "the error message is non-blank for a blank input"))
                 (is (not (str/includes? e "\n"))
                     "the error message is one line")))))))))

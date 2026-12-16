@@ -219,3 +219,37 @@
 ## Test-shaper review (third pass, 2026-12-15)
 
 - added 9 steps to be addressed
+
+## Test-shaper follow-up pass (third pass, 2026-12-15)
+
+All nine third-pass steps addressed; no `src/` changes.
+
+- Blank-input coverage: added `""` and `"   "` to the unresolvable
+  inputs test; blank cases assert a non-blank one-line message instead
+  of verbatim inclusion (vacuous for `""`). Renamed the test to
+  `resolve-revision-unresolvable-inputs-give-one-line-errors` to match
+  the file's error-path naming family.
+- `live-commit-sha` now asserts the oracle's exit status before
+  returning stdout, so an oracle failure reports as a precondition
+  failure.
+- Extracted `fx/create-single-commit-sha256-fixture!` (git_fixtures),
+  mirroring the `create-*` family; the sha256 test uses it.
+- Relabelled `resolve-revision-success-result-carries-only-sha-key`
+  with its own "Result shape" label; recorded why the key-set check is
+  the one deliberate projection while all other success assertions use
+  full-map equality.
+- Sha256 skip now also prints a WARNING line, so an unsupported
+  runtime's green pass is visible in CI output.
+- Fixed stale unbraced reflog spellings in git_test.clj comments and
+  the `create-revision-refs-fixture!` docstring to `HEAD@N}` forms;
+  reworded the "braced spelling" sentence.
+- Reworded the misleading "not tied to a hardcoded prefix length"
+  claim; extracted `fx/abbrev` as the single definition of the 7-char
+  prefix and replaced all six hardcoded `(subs sha 0 7)` sites (grep
+  found six, not seven). Dropped redundant `str/trim` around
+  `fx/run-git!` (already trims) in the equivalence tests.
+- Aligned `let` bindings in core_test and cli_test with surrounding
+  column style; aligned the sha256 test's bindings during review.
+
+Verified: `clj -M:test` and `bb test` green (120 tests, 588
+assertions); clj-kondo 0 errors/0 warnings; cljfmt check clean.

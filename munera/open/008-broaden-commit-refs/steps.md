@@ -135,7 +135,7 @@
 
 ### A3 / boundary coverage
 
-- [ ] Add empty-string and whitespace-only revisions to the
+- [x] Add empty-string and whitespace-only revisions to the
       `resolve-revision-unresolvable-inputs-give-one-line-error-succeeds`
       input vector; for the empty case assert the message is non-blank
       and one line instead of the verbatim-inclusion check (which is
@@ -143,27 +143,27 @@
 
 ### A1 / oracle meaningfulness
 
-- [ ] Make `live-commit-sha` (`git_test.clj`) fail loudly when the
+- [x] Make `live-commit-sha` (`git_test.clj`) fail loudly when the
       oracle invocation exits non-zero (assert `:exit` before returning
       `:out`), so an oracle failure reports "oracle precondition" rather
       than a misleading equality failure against production
 
 ### A1b / economy of setup
 
-- [ ] Extract the inline repo construction in
+- [x] Extract the inline repo construction in
       `resolve-revision-sha256-repository-resolves-succeeds` into a
       named fixture (e.g. `fx/create-single-commit-sha256-fixture!`)
       mirroring the existing `create-*` fixture family
 
 ### A1a / label hygiene
 
-- [ ] Relabel `resolve-revision-success-result-carries-only-sha-key`:
+- [x] Relabel `resolve-revision-success-result-carries-only-sha-key`:
       it currently claims "A1a" but tests the result-map shape; give it
       its own criterion label so each label maps to one test
 
 ### Naming consistency
 
-- [ ] Decide and record a convention for error-path tests that assert
+- [x] Decide and record a convention for error-path tests that assert
       structured errors: `resolve-revision-unresolvable-inputs-give-one-line-error-succeeds`
       fuses the file's `-gives-error` and `-succeeds` suffixes; either
       rename to match the surrounding family or add a comment stating
@@ -171,28 +171,28 @@
 
 ### Skip visibility
 
-- [ ] Make the sha256 skip observable in CI output (e.g. `println` a
+- [x] Make the sha256 skip observable in CI output (e.g. `println` a
       warning alongside the reason-stating assertion), so an invisible
       green pass is at least logged
 
 ### Assertion style consistency
 
-- [ ] Unify success-result assertions for `resolve-revision` on one
+- [x] Unify success-result assertions for `resolve-revision` on one
       style (full-map equality, given the explicit single-key test) or
       record why key-projection and full-map styles coexist
 
 ### Comment accuracy / mechanics
 
-- [ ] Fix stale brace-spelling comments: `git_test.clj` (~line 836) and
+- [x] Fix stale brace-spelling comments: `git_test.clj` (~line 836) and
       `git_fixtures.clj` (`create-revision-refs-fixture!` docstring,
       ~line 504) write unbraced reflog forms (close-brace suffix only) while the code uses the braced HEAD@0} / HEAD@1}
       specifiers; correct both and fix the "above uses the braced spelling" sentence
-- [ ] Reword or honour the claim in
+- [x] Reword or honour the claim in
       `resolve-revision-equivalence-accepted-specifiers-succeeds` that
       the abbreviated SHA "is not tied to a hardcoded prefix length":
       the code hardcodes `(subs head 0 7)`; also consider extracting an
       `fx/abbrev` helper since seven sites hardcode 7
-- [ ] Align `let` bindings in `diff-revision-range-broadened-form-equals-full-sha-succeeds`
+- [x] Align `let` bindings in `diff-revision-range-broadened-form-equals-full-sha-succeeds`
       (core_test.clj) and `success-broadened-revisions-match-full-sha-run`
       (cli_test.clj) with the surrounding files' column style; drop the
       redundant `str/trim` around `fx/run-git!` in

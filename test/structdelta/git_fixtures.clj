@@ -370,6 +370,13 @@
   (let [tokens (str/split out (re-pattern (str (char 0))))]
     (if (= "" (peek tokens)) (pop tokens) tokens)))
 
+(defn abbrev
+  "Abbreviated SHA prefix for a full SHA. Single definition of the
+  abbreviated-SHA prefix length used across the test suite; tests call
+  this instead of hardcoding the count."
+  [sha]
+  (subs sha 0 7))
+
 (defn single-rename-score-from-oracle
   "Run the -z diff-tree oracle in repo between sha1 and sha2. Assert
   it contains exactly one rename record, and return its similarity
@@ -501,7 +508,7 @@
 (defn create-revision-refs-fixture!
   "Create a git repo in dir with two commits on the default branch, so
   parent specifiers (branch~1 / HEAD~1) exist and HEAD has at least
-  two reflog entries (HEAD@0} and HEAD@1} differ; callers assert
+  two reflog entries (HEAD@0{} and HEAD@1{} differ; callers assert
   this precondition). A lightweight tag v1.0 is placed on commit 1.
   Returns {:repo :sha1 :sha2}.
 
@@ -569,6 +576,21 @@
   (run-git! dir "init" "-q" "--template=" "--object-format=sha256")
   (configure-repo! dir)
   dir)
+
+(defn create-single-commit-sha256-fixture!
+  "Create a hermetic sha256 git repo in <dir>/sha256-repo with one
+  commit adding a.txt. Returns {repo path :sha s} where
+  :sha is the commit's 64-hex SHA. Precondition: this runtime's git
+  supports --object-format=sha256; callers guard with
+  git-supports-sha256?. Hermiticity comes from init-repo-sha256!."
+  [dir]
+  (let [repo (str dir "/sha256-repo")]
+    (init-repo-sha256! repo)
+    (write-file! repo "a.txt" "one\n")
+    (run-git! repo "add" ".")
+    (run-git! repo "commit" "-q" "-m" "first commit")
+    (let [sha (run-git! repo "rev-parse" "HEAD")]
+      {:repo repo :sha sha})))
 
 (defn create-status-matrix-fixture!
   "Create a git repo in dir whose second commit contains one entry of

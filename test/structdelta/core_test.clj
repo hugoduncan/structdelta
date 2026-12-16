@@ -275,7 +275,7 @@
   (testing "AC2: abbreviated SHA passes through as a success"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! temp-dir)
-            abbrev  (subs sha1 0 7)
+            abbrev  (fx/abbrev sha1)
             result  (structdelta.core/changed-files-between repo abbrev sha2)
             by-sha  (structdelta.core/changed-files-between repo sha1 sha2)]
 
@@ -350,7 +350,7 @@
   (testing "A2 at library level: HEAD~1 gives the same result as the full SHA"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! temp-dir)
-            via-full (structdelta.core/diff-revision-range repo sha1 sha2)
+            via-full  (structdelta.core/diff-revision-range repo sha1 sha2)
             via-broad (structdelta.core/diff-revision-range repo "HEAD~1" sha2)]
         (fx/assert-success via-full)
         (fx/assert-success via-broad)

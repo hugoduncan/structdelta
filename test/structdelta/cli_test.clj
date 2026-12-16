@@ -101,12 +101,11 @@
   (testing "broadened forms equal the equivalent full-SHA CLI result"
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-revision-refs-fixture! td)
-            abbrev  (subs sha2 0 7)
-            branch  (str/trim (fx/run-git! repo "symbolic-ref"
-                                           "--short" "HEAD"))
+            abbrev    (fx/abbrev sha2)
+            branch    (fx/run-git! repo "symbolic-ref" "--short" "HEAD")
             ;; The reflog form names commit 1, not the tip.
             head-at-1 (fx/run-git! repo "rev-parse" "HEAD@{1}")
-            baseline (run-cli [sha1 sha2] repo)]
+            baseline  (run-cli [sha1 sha2] repo)]
         ;; Precondition guards on the oracle itself, so a broken
         ;; baseline cannot make every comparison vacuously equal: it
         ;; must succeed and its stdout must parse as an EDN diff map.
