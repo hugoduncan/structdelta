@@ -17,6 +17,13 @@
   classification (TD-10). design.md Summary/D2/D9 updated; both new
   design-steps checked off. Ready to re-review again.
 
+- 2026-12-16: third review round — 1 new finding (renderer behaviour
+  when `:revisions` is absent, an AC7/D4 contract mismatch at the R6
+  seam). Resolved per user decision: total renderer with explicit
+  placeholder header `(no revision identity)`, per-side for partial
+  maps (TD-11). design.md D4/D8/test outline updated; step checked off.
+  Ready to re-review again.
+
 - 2026-12-16: re-review (requirements frozen, design + requirements
   consistency only) — added 2 new follow-up design steps: renderer
   function name inconsistent between Summary/D9 and D1; `:ref` shape for

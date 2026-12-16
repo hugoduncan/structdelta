@@ -124,6 +124,23 @@ position (`<before-ref> (<sha>) .. <after-ref> (<sha>)`), so no
 endpoint is mislabelled; the full SHA remains recoverable from the
 structured result.
 
+**Missing `:revisions` (review follow-up).** AC7 makes the revision
+identity conditional ("when the result carries revision identity"),
+so hand-built or foreign result maps may omit the key. `render-result`
+stays total: it never errors and never throws on its argument map.
+When `:revisions` is absent, the header line is replaced by a single
+placeholder line in the same position:
+
+```
+structdelta: (no revision identity)
+```
+
+A missing key is rendered as an absence marker, consistent with R4's
+no-silent-degradation and D8's never-guess rules: output shape changes
+are always visible, never inferred. A partial `:revisions` (one side
+present) follows the same rule per missing side — that endpoint's slot
+renders `(no revision identity)` in place of `<ref> (<short-sha>)`.
+
 `render-result` returns a single newline-joined string (no trailing
 newline; the CLI's existing `println` supplies it):
 
@@ -260,6 +277,7 @@ One private marker table keeps the wording consistent and greppable:
 |---|---|
 | unknown ns (`:absent`) | header `(unknown ns)` |
 | incomplete ns analysis | header suffix `[ns analysis incomplete]` |
+| `:revisions` absent or side missing | header slot `(no revision identity)` |
 | per-file `:error` (diff or lines) | `! error: <msg>` |
 | `:lines {:error}` on non-code entry | `! error: <msg>` |
 | unknown file status | `? [status X]` |
@@ -289,8 +307,12 @@ header suffix.
   status entry, copy-status two-path entry (D5: marker + both paths, no
   range/similarity text), mode-only entry, rename with whole-new-file
   ranges (Q14: assert no range text on the line). Short-SHA rendering
-  pinned at 8 characters from `:revisions`. Each condition from D8 gets
-  a pin; double-render determinism asserted.
+  pinned at 8 characters from `:revisions`. Missing-identity fixtures
+  (D4): map with no `:revisions` key → placeholder header
+  `(no revision identity)`, rest of output unchanged; map with only one
+  side present → that slot shows the placeholder, other side renders
+  normally. Each condition from D8 gets a pin; double-render
+  determinism asserted.
 - **Unit, parser (R8/AC9):** synthetic diff-tree output with an
   unknown status letter parsed without error and carried through;
   existing malformed-record errors still hold.

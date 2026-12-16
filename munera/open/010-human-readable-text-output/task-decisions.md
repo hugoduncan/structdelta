@@ -71,3 +71,17 @@ SHA-vs-ref classification (which would need extra git work or
 heuristics D2a avoids). On success both sides carry a non-nil `:ref`.
 Any collapsing of a `:ref` equal to its SHA is renderer presentation
 policy, not data shape. Recorded in design.md D2.
+
+## TD-11: missing :revisions renders an explicit placeholder header
+
+Third-round review follow-up. AC7 makes revision identity conditional,
+so hand-built maps may omit `:revisions`; D4 previously assumed it was
+always present. Resolved per user decision: `render-result` stays total
+(never errors/throws on its argument map); a missing key replaces the
+header line with `structdelta: (no revision identity)`, and a partial
+`:revisions` applies the same placeholder per missing side/slot. Chosen
+over silent skip (R4 no-silent-degradation) and over erroring (renderer
+must be total; missing optional key is not corruption). Consistent with
+TD-10's boundary: identity presentation lives in the renderer, data
+contract keeps `:revisions` optional. Recorded in design.md D4/D8 and
+the renderer test outline.

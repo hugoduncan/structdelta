@@ -55,7 +55,7 @@ Actionable design-review findings. Check off when addressed.
   classification; `:ref` non-nil on every successful resolution. Any
   collapse of ref==SHA is renderer presentation policy (D2).
 
-- [ ] **Renderer behaviour when `:revisions` is absent**: AC7 says the
+- [x] **Renderer behaviour when `:revisions` is absent**: AC7 says the
   header shows both revisions "when the result carries revision
   identity", implying hand-built maps may omit `:revisions`. D4's
   header rule assumes it is always present (short-SHA read from it),
@@ -63,3 +63,7 @@ Actionable design-review findings. Check off when addressed.
   skip the header, render an explicit marker (consistent with R4's
   no-silent-degradation), or treat it as malformed. Pin the rule in D4
   and reflect it in the renderer test outline (hand-built fixtures).
+  → Resolved: TD-11; `render-result` stays total — missing key renders
+  `structdelta: (no revision identity)` in the header position, partial
+  `:revisions` applies the same placeholder per missing slot. Added to
+  D4, D8 marker table, and renderer test fixtures.
