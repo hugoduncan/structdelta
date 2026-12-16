@@ -409,3 +409,7 @@ Completed all three items:
    idiom. Docstring updated to document `:tag` in the return shape.
 
 Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
+
+## Test-shaper review (tenth pass, 2026-12-15)
+
+- added 4 steps to be addressed
