@@ -131,11 +131,277 @@
     ;; Default: tokens and other simple nodes
     (node/sexpr n)))
 
-(defn- top-level-forms
-  "Extract top-level forms as Clojure values.
-  Discard whitespace, comments and reader-discarded forms."
+;;; Form identity: descriptions, naming, namespace context
+
+(def ^:private reader-conditional-markers
+  "First-child tokens that mark a :reader-macro node as a reader
+  conditional (a reader conditional, or a splicing variant)."
+  #{'? (symbol "?@")})
+
+(defn- top-level-reader-conditional?
+  "True when n is a :reader-macro node whose first filtered child
+  token is `?` or `?@`. rewrite-clj gives reader conditionals the same
+  node tag as tagged literals, so only this marker distinguishes them
+  (TD-08). A tagged literal with the literal name `?` misreports; an
+  accepted edge case consistent with the other sentinel notes."
+  [n]
+  (and (= :reader-macro (node/tag n))
+       (let [[first-child & _] (seq (filtered-children n))]
+         (boolean (and first-child
+                       (contains? reader-conditional-markers
+                                  (node/sexpr first-child)))))))
+
+(defn- token-sexpr
+  "The sexpr of a plain token node, or nil for any other node kind."
+  [c]
+  (when (= :token (node/tag c))
+    (node/sexpr c)))
+
+(def ^:private value-binding-heads
+  "Recognised heads whose first argument is a plain symbol bound by
+  the form (design Naming section; closed set)."
+  '#{def defonce defmulti defprotocol deftype defrecord})
+
+(def ^:private docstring-definition-heads
+  "Definition heads taking optional metadata and an optional leading
+  string docstring, then a plain-symbol name. Also the only scope of
+  leading-string doc extraction (TD-03)."
+  '#{defn defn- defmacro})
+
+(def ^:private named-heads
+  "Union of heads recognised for entry naming: value-binding heads,
+  docstring definition heads, and ns (TD-06)."
+  (into (into value-binding-heads docstring-definition-heads) '#{ns}))
+
+(defn- trailing-name-node
+  "The last child of a metadata node when it is a plain symbol, else
+  nil. rewrite-clj groups each metadata form with what follows it, so
+  the definition name in `(defn ^{:doc \"d\"} foo ...)` sits inside
+  the metadata node's nested children. A vector, string, or keyword in
+  the name position (malformed input only) degrades to unnamed: never
+  a name."
+  [c]
+  (when (= :meta (node/tag c))
+    (let [[_ & rest-nodes] (seq (filtered-children c))]
+      (when-let [last-node (peek (vec rest-nodes))]
+        (when (and (= :token (node/tag last-node))
+                   (symbol? (try (node/sexpr last-node)
+                                 (catch Exception _ nil))))
+          last-node)))))
+
+(defn- pre-name-walk
+  "Walk the children after a head node and return [name-node doc].
+  Skip metadata nodes; for docstring-taking heads accept at most one
+  leading plain string as a doc candidate; require a following plain
+  symbol as the name. A string not followed by a plain symbol, or any
+  other non-metadata child before a name, degrades the whole form to
+  unnamed and claims no doc — a vector in the name position (malformed
+  input only) is never misread as a name."
+  [children docstring-take?]
+  (loop [[c & cs] children name-node nil doc nil string-seen? false]
+    (cond
+      ;; A doc candidate is claimed only when a plain-symbol name
+      ;; follows it; an unnamable form claims no doc.
+      (nil? c)
+      [name-node (when name-node doc)]
+
+      (= :meta (node/tag c))
+      (if name-node
+        (recur cs name-node doc string-seen?)
+        ;; Rewrite-clj groups each metadata form with what follows it,
+        ;; so the definition name sits inside this metadata node's
+        ;; nested children (see trailing-name-node). Degrade to
+        ;; unnamed when that position is not a plain symbol.
+        (if-let [inner-name (trailing-name-node c)]
+          [inner-name doc]
+          [nil nil]))
+
+      ;; At most one leading plain string; only for docstring-taking
+      ;; heads. The doc is claimed later, only if a plain symbol
+      ;; follows as the name.
+      (and docstring-take? (not string-seen?)
+           (= :token (node/tag c)) (string? (node/sexpr c)))
+      (recur cs name-node (node/sexpr c) true)
+
+      ;; The name position: a plain symbol closes the walk.
+      (and (= :token (node/tag c)) (symbol? (node/sexpr c)))
+      [c (when string-seen? doc)]
+
+      ;; Anything else before any name: unnamed, no doc claimed.
+      :else
+      [nil nil])))
+
+(defn- pre-name-region
+  "The leading children of a form up to and including the name: all
+  metadata nodes and at most one leading string, stopping before any
+  other child. Metadata after the name belongs to a later form part
+  (an arity vector, a value), not to the definition head."
+  [children]
+  (loop [[c & cs] children acc [] string-seen? false]
+    (cond
+      (nil? c) acc
+      (= :meta (node/tag c)) (recur cs (conj acc c) string-seen?)
+      (and (not string-seen?)
+           (= :token (node/tag c))
+           (string? (try (node/sexpr c) (catch Exception _ nil))))
+      (recur cs (conj acc c) true)
+      ;; The name itself: a plain symbol closes the region.
+      (and (= :token (node/tag c))
+           (symbol? (try (node/sexpr c) (catch Exception _ nil))))
+      (conj acc c)
+      :else acc)))
+
+(defn- meta-doc-in-node
+  "Scan one metadata node and its nested metadata children for a map
+  form with a string :doc key; return the first such doc or nil."
+  [c]
+  (some (fn [k]
+          (case (node/tag k)
+            :meta (meta-doc-in-node k)
+            :map  (let [s (try (node/sexpr k) (catch Exception _ nil))]
+                    (when (string? (:doc s)) (:doc s)))
+            nil))
+        (filtered-children c)))
+
+(defn- explicit-meta-doc
+  "Explicit ^{:doc \"...\"} doc from a node's leading metadata region,
+  scanned position-independently (design concept 4): every direct
+  top-level :meta child in the pre-name region is read for a map form
+  with a string :doc key, descending through nested metadata forms.
+  Returns the first such doc or nil."
+  [children]
+  (some (fn [c]
+          (when (= :meta (node/tag c))
+            (meta-doc-in-node c)))
+        children))
+
+(defn- describe-node
+  "Derive {:name :type :doc} from one top-level form node by structure
+  alone. Never throws: any unrecognised shape degrades to an unnamed
+  entry rather than failing. Location and occurrence are added by the
+  callers."
+  [n]
+  (let [tag (node/tag n)]
+    (cond
+      ;; Reader conditional, including splicing: derived via the
+      ;; ?/?@ marker before any other dispatch; always unnamed (QA7
+      ;; degrade rule covers both markers).
+      (top-level-reader-conditional? n)
+      {:name nil :type :reader-conditional :doc nil}
+
+      (= :list tag)
+      (let [[head & children] (filtered-children n)]
+        (if (and head (symbol? (token-sexpr head)))
+          (let [head-sym       (token-sexpr head)
+                type           (keyword head-sym)
+                docstring-take? (contains? docstring-definition-heads
+                                           head-sym)]
+            (if (contains? named-heads head-sym)
+              (let [[name-node doc] (pre-name-walk children docstring-take?)
+                    ;; Doc reading stays inside the pre-name region:
+                    ;; metadata after the name belongs to a later form
+                    ;; part (an arity vector, a value), not to the
+                    ;; definition head.
+                    meta-doc (explicit-meta-doc (pre-name-region
+                                                 children))]
+                {:name (when name-node (str (node/sexpr name-node)))
+                 :type type
+                 ;; Explicit metadata doc wins over a leading string.
+                 :doc  (or meta-doc doc)})
+              ;; Unrecognised head: unnamed, typed by the head keyword.
+              {:name nil :type type :doc nil}))
+          ;; List with no head or a non-symbol head: never named.
+          {:name nil :type :unknown-head :doc nil}))
+
+      ;; Tagged literal (#foo ...): the reader-conditional marker
+      ;; above already claimed conditionals, so any remaining
+      ;; :reader-macro node is a tagged literal.
+      (= :reader-macro tag)
+      {:name nil :type :reader-macro :doc nil}
+
+      ;; Top-level metadata form: type :meta; project the doc from the
+      ;; leading metadata map (concept 4's positional-independent
+      ;; rule). A bare top-level metadata form is never named.
+      (= :meta tag)
+      {:name nil :type :meta
+       :doc  (when-let [[m & _] (seq (filtered-children n))]
+               (when (= :map (node/tag m))
+                 (let [s (try (node/sexpr m) (catch Exception _ nil))]
+                   (when (string? (:doc s)) (:doc s)))))}
+
+      ;; Token shapes are literals.
+      (= :token tag)
+      {:name nil :type :literal :doc nil}
+
+      ;; Closed sentinel set for the remaining node shapes (TD-04);
+      ;; any unenumerated shape degrades to :unknown-head rather than
+      ;; throwing.
+      :else
+      {:name nil
+       :type ({:vector :vector :map :map :set :set} tag :unknown-head)
+       :doc  nil})))
+
+(defn- form-location
+  "Source position of a node as an always-present nested map, from the
+  project's only position source (rewrite-clj node metadata; keys
+  :row/:col/:end-row/:end-col, verified on rewrite-clj 1.3.59).
+  Display-only."
+  [n]
+  (let [m (meta n)]
+    {:start-row (:row m) :start-col (:col m)
+     :end-row   (:end-row m) :end-col (:end-col m)}))
+
+(defn- describe-top-level-forms
+  "One description map per already-filtered top-level form node, in
+  source order. The keys :name :type :doc :location are always present,
+  values nil where absent so absence is explicit and never silent;
+  :occurrence (nil for named forms) is added by compare-top-level-forms."
+  [children]
+  (mapv (fn [child]
+          (merge (describe-node child)
+                 {:location (form-location child)}))
+        children))
+
+(defn- ns-context
+  "Per-side namespace context (design concept 5): find the first
+  top-level list form whose head is the plain symbol ns; a plain
+  symbol in its name position gives the namespace string and status
+  :plain. Such a candidate without a plain-symbol name degrades to
+  nil + :incomplete. With no usable ns: any top-level reader
+  conditional means the ns may hide inside one (:incomplete);
+  otherwise :absent."
   [root]
-  (mapv form-value (filtered-children root)))
+  (let [children (filtered-children root)
+        ns-form (some (fn [c]
+                        (when (and (= :list (node/tag c))
+                                   (let [[h & _] (filtered-children c)]
+                                     (and h (= 'ns (token-sexpr h)))))
+                          c))
+                      children)]
+    (if ns-form
+      (let [[_ & kids] (filtered-children ns-form)
+            [name-node _] (pre-name-walk kids false)]
+        (if name-node
+          {:namespace   (str (node/sexpr name-node))
+           :ns-analysis :plain}
+          {:namespace   nil
+           :ns-analysis :incomplete}))
+      (if (some top-level-reader-conditional? children)
+        {:namespace   nil
+         :ns-analysis :incomplete}
+        {:namespace   nil
+         :ns-analysis :absent}))))
+
+(defn- top-level-forms
+  "Extract top-level forms as [value description] pairs, where value is
+  the converted Clojure data and description is the identity entry.
+  One traversal of the filtered children (TD-01). Discard whitespace,
+  comments and reader-discarded forms."
+  [root]
+  (let [children (filtered-children root)
+        descs    (describe-top-level-forms children)]
+    (mapv (fn [child desc] [(form-value child) desc])
+          children descs)))
 
 (defn- parse-or-error
   "Parse source; on failure return {:error msg} tagged with input-name."
@@ -146,22 +412,59 @@
       result)))
 
 (defn- excess
-  "Return occurrences in forms exceeding the supplied counts,
-  preserving source order."
-  [forms counts]
+  "Return items in entries exceeding the supplied counts, preserving
+  source order. Entries are [value description] pairs; counts key on
+  converted values."
+  [entries counts]
   (second
    (reduce
-    (fn [[remaining result] form]
-      (if (pos? (get remaining form 0))
-        [(update remaining form dec) result]
-        [remaining (conj result form)]))
+    (fn [[remaining result] [value desc]]
+      (if (pos? (get remaining value 0))
+        [(update remaining value dec) result]
+        [remaining (conj result [value desc])]))
     [counts []]
-    forms)))
+    entries)))
+
+(defn- label-occurrences
+  "Attach :occurrence to each [value description] pair: a 1-based
+  index, in source order, among identical unnamed forms within one
+  output list. Identical means equal name and type plus an equal
+  converted value; the label is unique within its list and makes no
+  cross-version promise (TD-05). Named entries carry nil."
+  [entries]
+  (loop [[pair & rest-p] entries counts {} result []]
+    (let [[value desc] pair]
+      (cond
+        (nil? pair) (mapv second result)
+        (nil? (:name desc))
+        (let [k [(:type desc) value]
+              n (inc (get counts k 0))]
+          (recur rest-p (assoc counts k n)
+                 (conj result [value (assoc desc :occurrence n)])))
+        :else
+        (recur rest-p counts
+               (conj result [value (assoc desc :occurrence nil)]))))))
 
 (defn compare-top-level-forms
   "Compare two Clojure source strings and report top-level form changes.
-  Returns {:added [...] :removed [...]} in source order,
-  or {:error msg} naming the failing input."
+
+  Returns {:before {...} :after {...} :added [...] :removed [...]}:
+
+  - :before/:after hold each side's namespace context, a map
+    {:namespace ns-or-nil :ns-analysis plain|absent|incomplete}.
+  - :added/:removed carry description entries in source order. Each
+    entry is a map with always-present keys: :name (string or nil when
+    unnamed), :type (keyword), :doc (string or nil), :location (nested
+    map of :start-row :start-col :end-row :end-col, 1-based,
+    display-only), and :occurrence (a per-list index among identical
+    unnamed forms, or nil for named entries). Full form text is never
+    included in an entry.
+
+  Change detection keys on whole-form converted values only; the
+  descriptions ride along on the entries that survive into :added /
+  :removed. Reformatting that changes no form value reports no
+  changes. Invalid source keeps the {:error msg} convention, naming
+  the failing input."
   [before after]
   (let [br (parse-or-error "before" before)]
     (if (:error br)
@@ -171,9 +474,13 @@
           (:error ar) ar
           :else
           (let [bf (top-level-forms br)
-                af (top-level-forms ar)]
-            {:added   (excess af (frequencies bf))
-             :removed (excess bf (frequencies af))}))))))
+                af (top-level-forms ar)
+                bf-counts (frequencies (mapv first bf))
+                af-counts (frequencies (mapv first af))]
+            {:added   (label-occurrences (excess af bf-counts))
+             :removed (label-occurrences (excess bf af-counts))
+             :before  (ns-context br)
+             :after   (ns-context ar)}))))))
 
 (defn changed-files-between
   "List files changed between two revisions of a local git repository.

@@ -21,64 +21,311 @@
     (is (= [] (#'structdelta.core/top-level-forms
                (#'structdelta.core/parse-root ";; just a comment\n")))))
   (testing "mixed forms with interleaved comments and blank lines"
+    ;; top-level-forms returns [value description] pairs; the values
+    ;; must be in source order. Descriptions are asserted elsewhere.
     (is (= ['(defn foo [] 1) '(def bar 2)]
-           (#'structdelta.core/top-level-forms
-            (#'structdelta.core/parse-root
-             "\n;; leading comment\n(defn foo [] 1)\n\n#_ignored\n(def bar 2)\n;; trailing\n"))))))
+           (map first
+                (#'structdelta.core/top-level-forms
+                 (#'structdelta.core/parse-root
+                  "\n;; leading comment\n(defn foo [] 1)\n\n#_ignored\n(def bar 2)\n;; trailing\n")))))))
 
 (deftest compare-identical-source-no-changes
-  (is (= {:added [] :removed []}
-         (structdelta.core/compare-top-level-forms
-          "(defn foo [] 1)\n(defn bar [] 2)"
-          "(defn foo [] 1)\n(defn bar [] 2)"))))
+  ;; Explicit key selection keeps the assertion readable now that the
+  ;; result also carries :before/:after namespace context.
+  (let [r (structdelta.core/compare-top-level-forms
+           "(defn foo [] 1)\n(defn bar [] 2)"
+           "(defn foo [] 1)\n(defn bar [] 2)")]
+    (is (= [] (:added r)))
+    (is (= [] (:removed r)))))
 
 (deftest compare-whitespace-changes-no-changes
-  (is (= {:added [] :removed []}
-         (structdelta.core/compare-top-level-forms
-          "(defn foo [] 1)"
-          "\n\n  (defn   foo []\n  1)  \n"))))
+  ;; Reformatting-only edits change no form value: no entries.
+  (let [r (structdelta.core/compare-top-level-forms
+           "(defn foo [] 1)"
+           "\n\n  (defn   foo []\n  1)  \n")]
+    (is (= [] (:added r)))
+    (is (= [] (:removed r)))))
 
 (deftest compare-comment-changes-no-changes
-  (is (= {:added [] :removed []}
-         (structdelta.core/compare-top-level-forms
-          ";; before comment\n(defn foo [] 1)"
-          "(defn foo [] 1)\n;; after comment\n"))))
+  (let [r (structdelta.core/compare-top-level-forms
+           ";; before comment\n(defn foo [] 1)"
+           "(defn foo [] 1)\n;; after comment\n")]
+    (is (= [] (:added r)))
+    (is (= [] (:removed r)))))
 
 (deftest compare-added-form
-  (is (= {:added ['(def baz 3)] :removed []}
+  ;; Full shape: the addition is an entry describing the new form;
+  ;; its location spans row 2 only, and no full form text appears.
+  (is (= {:added   [{:name "baz" :type :def :doc nil
+                     :location {:start-row 2 :start-col 1
+                                :end-row 2 :end-col 12}
+                     :occurrence nil}]
+          :removed []
+          :before  {:namespace nil :ns-analysis :absent}
+          :after   {:namespace nil :ns-analysis :absent}}
          (structdelta.core/compare-top-level-forms
           "(def foo 1)"
           "(def foo 1)\n(def baz 3)"))))
 
 (deftest compare-removed-form
-  (is (= {:added [] :removed ['(def foo 1)]}
+  (is (= {:added   []
+          :removed [{:name "foo" :type :def :doc nil
+                     :location {:start-row 1 :start-col 1
+                                :end-row 1 :end-col 12}
+                     :occurrence nil}]
+          :before  {:namespace nil :ns-analysis :absent}
+          :after   {:namespace nil :ns-analysis :absent}}
          (structdelta.core/compare-top-level-forms
           "(def foo 1)\n(def bar 2)"
           "(def bar 2)"))))
 
 (deftest compare-modified-form-is-removal-plus-addition
-  (is (= {:added ['(defn foo [] 3)]
-          :removed ['(defn foo [] 1)]}
-         (structdelta.core/compare-top-level-forms
-          "(defn foo [] 1)"
-          "(defn foo [] 3)"))))
+  ;; A body-only edit removes and re-adds the same name with equal
+  ;; descriptive fields; only locations differ (same row here).
+  (let [r (structdelta.core/compare-top-level-forms
+           "(defn foo [] 1)"
+           "(defn foo [] 3)")]
+    (is (= [{:name "foo" :type :defn :doc nil}
+            {:name "foo" :type :defn :doc nil}]
+           (map #(select-keys % [:name :type :doc])
+                (concat (:removed r) (:added r))))
+        "both entries describe the same defn")
+    (is (= 1 (count (:added r))))
+    (is (= 1 (count (:removed r))))))
 
 (deftest compare-duplicate-form-added-once
-  (is (= {:added ['(def x 1)] :removed []}
-         (structdelta.core/compare-top-level-forms
-          "(def x 1)"
-          "(def x 1)\n(def x 1)"))))
+  ;; The added duplicate is a named form, so no occurrence label.
+  (is (= [{:name "x" :type :def :doc nil :occurrence nil}]
+         (map #(select-keys % [:name :type :doc :occurrence])
+              (:added (structdelta.core/compare-top-level-forms
+                       "(def x 1)"
+                       "(def x 1)\n(def x 1)")))))
+  (is (= [] (:removed (structdelta.core/compare-top-level-forms
+                       "(def x 1)"
+                       "(def x 1)\n(def x 1)")))))
+
+(deftest compare-named-defn-entry-carries-identity-fields-succeeds
+  ;; Slice 2 acceptance: a named defn add and remove carry name, type,
+  ;; doc and location — an entry map never contains form text. The
+  ;; explicit ^{:doc "d"} metadata doc is projected onto :doc; the
+  ;; multi-line form spans exactly its source rows.
+  (testing "added defn with metadata doc"
+    (is (= [{:name "foo" :type :defn :doc "d"
+             :location {:start-row 1 :start-col 1
+                        :end-row 1 :end-col 28}
+             :occurrence nil}]
+           (:added (structdelta.core/compare-top-level-forms
+                    "" "(defn ^{:doc \"d\"} foo [] 1)")))))
+  (testing "removed defn with metadata doc"
+    ;; The untouched first form cancels out; only foo is removed.
+    (is (= [{:name "foo" :type :defn :doc "d"
+             :location {:start-row 2 :start-col 1
+                        :end-row 2 :end-col 28}
+             :occurrence nil}]
+           (:removed (structdelta.core/compare-top-level-forms
+                      "(def keep 0)\n(defn ^{:doc \"d\"} foo [] 1)"
+                      "(def keep 0)")))))
+  (testing "a multi-line form's location covers its source rows"
+    (is (= [{:name "foo" :type :defn :doc nil
+             :location {:start-row 1 :start-col 1
+                        :end-row 3 :end-col 5}
+             :occurrence nil}]
+           (:added (structdelta.core/compare-top-level-forms
+                    "" "(defn foo\n  []\n  1)")))))
+  (testing "no key in an entry holds the form text"
+    ;; The full form string appears nowhere in any entry value.
+    (let [src   "(defn identity-carrier [] :the-form-text)"
+          r     (structdelta.core/compare-top-level-forms "" src)
+          strs  (map str (:added r))]
+      (is (every? #(not (.contains % "the-form-text")) strs)))))
+
+(deftest compare-docstring-only-and-metadata-only-edits-succeeds
+  ;; A doc-string-only edit (leading string before the name, defn) and
+  ;; a metadata-only edit each report exactly one removal + one
+  ;; addition with equal descriptive fields otherwise.
+  ;; The design reads a leading string docstring only before the name
+  ;; ("(defn \"d\" foo ...)" shape), so the test uses that order; a
+  ;; docstring after the name is not claimed (named Clojure style) and
+  ;; still surfaces as one removal + one addition.
+  (testing "doc-string-only edit before the name claims each doc"
+    (let [r (structdelta.core/compare-top-level-forms
+             "(defn \"old doc\" foo [] 1)"
+             "(defn \"new doc\" foo [] 1)")]
+      (is (= [{:name "foo" :type :defn :doc "old doc"}
+              {:name "foo" :type :defn :doc "new doc"}]
+             (map #(select-keys % [:name :type :doc])
+                  (concat (:removed r) (:added r)))))))
+  (testing "doc-string after the name surfaces as one pair, unnamed docs"
+    (let [r (structdelta.core/compare-top-level-forms
+             "(defn foo \"old doc\" [] 1)"
+             "(defn foo \"new doc\" [] 1)")]
+      (is (= 1 (count (:added r))))
+      (is (= 1 (count (:removed r))))
+      (is (= [{:name "foo" :type :defn :doc nil}
+              {:name "foo" :type :defn :doc nil}]
+             (map #(select-keys % [:name :type :doc])
+                  (concat (:removed r) (:added r)))))))
+  (testing "metadata-only edit"
+    (let [r (structdelta.core/compare-top-level-forms
+             "(def x 1)"
+             "(def ^:private x 1)")]
+      (is (= 1 (count (:added r))))
+      (is (= 1 (count (:removed r)))))))
+
+(deftest compare-recognized-head-beyond-defn-def-succeeds
+  ;; The head keyword types the entry; value-binding heads beyond
+  ;; def/defn and docstring heads like defmacro are named by their
+  ;; first plain symbol argument.
+  (testing "defmacro is named by its first argument"
+    (is (= [{:name "m" :type :defmacro :doc nil}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(defmacro m [] 1)"))))))
+  (testing "an unrecognised symbol head is unnamed and typed by the head"
+    (is (= [{:name nil :type :widget :doc nil}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(widget 1 2)"))))))
+  (testing "a non-symbol head reports :unknown-head, never a name"
+    (is (= [{:name nil :type :unknown-head :doc nil}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "((fn [] 1))")))))))
+
+(deftest compare-redefinitions-of-one-name-are-distinguished-by-location-succeeds
+  ;; The same name defined twice: when only one definition changes,
+  ;; the surviving pair is not reported; both changed occurrences keep
+  ;; the name with occurrence nil (named entries are never labelled).
+  (testing "changing the second of two identically named definitions"
+    (let [r (structdelta.core/compare-top-level-forms
+             "(def dup 1)\n(def dup 1)"
+             "(def dup 1)\n(def dup 2)")]
+      (is (= [{:name "dup" :type :def :doc nil :occurrence nil}]
+             (map #(select-keys % [:name :type :doc :occurrence])
+                  (:removed r)))
+          "the old second definition reports one removal")
+      (is (= [{:name "dup" :type :def :doc nil :occurrence nil}]
+             (map #(select-keys % [:name :type :doc :occurrence])
+                  (:added r)))
+          "the new second definition reports one addition")))
+  (testing "changing both of two identically named definitions"
+    (let [r (structdelta.core/compare-top-level-forms
+             "(def dup 1)\n(def dup 1)"
+             "(def dup 2)\n(def dup 3)")]
+      (is (= ["dup" "dup"] (map :name (:removed r)))
+          "both old definitions report removals, named")
+      (is (= [1 2] (map (comp :start-row :location) (:added r)))
+          "both new definitions report additions on their source rows"))))
+
+(deftest compare-metadata-region-boundaries-succeeds
+  ;; Review regression coverage: a metadata node may carry the name as
+  ;; its nested leaf child; only a plain symbol there is ever a name,
+  ;; explicit ^{:doc} reading stays inside the pre-name region, and
+  ;; token shapes report the :literal type sentinel.
+  (testing "non-symbol trailing children of a metadata region degrade to unnamed"
+    (doseq [src ["(def ^{:m 1} [1 2])"
+                 "(def ^:private \"oops\" 1)"
+                 "(defn ([x] x))"]]
+      (let [r (structdelta.core/compare-top-level-forms "" src)]
+        (is (= [nil] (map :name (:added r)))
+            (str "expected unnamed entry for: " src)))))
+  (testing "plain symbol inside a metadata region is the name"
+    (let [r (structdelta.core/compare-top-level-forms
+             "" "(defn ^{:doc \"d\"} foo [] 1)")]
+      (is (= [{:name "foo" :type :defn :doc "d"}]
+             (map #(select-keys % [:name :type :doc]) (:added r))))))
+  (testing "metadata after the name does not claim a doc"
+    ;; The ^{:doc} here annotates the arity vector, not the definition.
+    (let [r (structdelta.core/compare-top-level-forms
+             "" "(defn foo ^{:doc \"wrong\"} [] 1)")]
+      (is (= [nil] (map :doc (:added r)))
+          "post-name metadata is outside the pre-name doc region")))
+  (testing "token shapes report the :literal type sentinel"
+    (doseq [src ["42" "\"hello\""]]
+      (let [r (structdelta.core/compare-top-level-forms "" src)]
+        (is (= [:literal] (map :type (:added r)))
+            (str "expected :literal for: " src)))))
+  (testing "a doc candidate with no following name claims no doc"
+    (let [r (structdelta.core/compare-top-level-forms "" "(defn \"just a string\")")]
+      (is (= [{:name nil :type :defn :doc nil}]
+             (map #(select-keys % [:name :type :doc]) (:added r)))))))
+
+(deftest compare-unnamed-form-occurrence-labels-succeeds
+  ;; Unnamed forms carry a per-list occurrence label: identical
+  ;; unnamed forms in one output list get distinct 1-based labels in
+  ;; source order, so repeated identical unnamed forms are still
+  ;; distinguishable.
+  (testing "repeated identical unnamed forms get distinct labels"
+    ;; The label keys on type plus converted value, so the two equal
+    ;; [1] forms are occurrence 1 and 2 while [2] restarts at 1.
+    (let [r (structdelta.core/compare-top-level-forms
+             "[1]\n[2]\n[1]"
+             "[3]")]
+      (is (= [[1 1] [2 1] [3 2]]
+             (map (fn [e] [(-> e :location :start-row)
+                           (:occurrence e)])
+                  (:removed r)))
+          "repeated identical unnamed forms are distinguishable")))
+  (testing "named forms never carry an occurrence label"
+    (let [r (structdelta.core/compare-top-level-forms
+             "(def x 1)\n(def x 1)" "")]
+      (is (= [nil nil] (map :occurrence (:removed r)))
+          "named entries keep :occurrence nil"))))
+
+(deftest compare-namespace-context-succeeds
+  ;; :before/:after report each side's namespace context: a plain ns
+  ;; form names the namespace, reader conditionals without a plain ns
+  ;; make analysis incomplete, and their absence is explicit.
+  (testing "plain (ns foo) first form reports the name and :plain"
+    (let [r (structdelta.core/compare-top-level-forms "(ns foo)" "")]
+      (is (= {:namespace "foo" :ns-analysis :plain} (:before r)))
+      (is (= [{:name "foo" :type :ns}]
+             (map #(select-keys % [:name :type]) (:removed r))))))
+  (testing "no ns form reports :absent on both sides"
+    (let [r (structdelta.core/compare-top-level-forms "(def x 1)" "")]
+      (is (= {:namespace nil :ns-analysis :absent} (:before r)))
+      (is (= {:namespace nil :ns-analysis :absent} (:after r)))))
+  (testing "reader conditional without a plain ns reports :incomplete"
+    ;; .cljc-style source: the ns may hide inside a reader conditional.
+    (let [r (structdelta.core/compare-top-level-forms
+             "#?(:clj (ns foo) :cljs (ns bar))\n(def x 1)" "")]
+      (is (= {:namespace nil :ns-analysis :incomplete} (:before r))))
+    ;; The conditional itself is an unnamed :reader-conditional entry.
+    (let [r (structdelta.core/compare-top-level-forms "" "#?(:clj 1 :cljs 2)")]
+      (is (= [{:name nil :type :reader-conditional :doc nil}]
+             (map #(select-keys % [:name :type :doc]) (:added r)))))))
+
+(deftest compare-entry-order-is-deterministic-succeeds
+  ;; Repeated calls return equal values including entry ordering: the
+  ;; lists compare with vector semantics, so order is part of the pin.
+  (let [b "[1]\n[2]\n[1]\n(def a 1)"
+        a "(def z 9)"]
+    (is (= (structdelta.core/compare-top-level-forms b a)
+           (structdelta.core/compare-top-level-forms b a)))
+    (let [r (structdelta.core/compare-top-level-forms b a)]
+      (is (= [[1 1] [2 1] [3 2] [4 nil]]
+             (map (fn [e] [(-> e :location :start-row) (:occurrence e)])
+                  (:removed r)))
+          "source order and occurrence labels are stable"))))
 
 (deftest compare-empty-source-valid
+  ;; Entries describe forms, never carry form text.
   (testing "empty vs empty"
-    (is (= {:added [] :removed []}
-           (structdelta.core/compare-top-level-forms "" ""))))
+    (let [r (structdelta.core/compare-top-level-forms "" "")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
   (testing "empty vs non-empty"
-    (is (= {:added ['(def x 1)] :removed []}
-           (structdelta.core/compare-top-level-forms "" "(def x 1)"))))
+    (is (= [{:name "x" :type :def :doc nil
+             :location {:start-row 1 :start-col 1
+                        :end-row 1 :end-col 10}
+             :occurrence nil}]
+           (:added (structdelta.core/compare-top-level-forms "" "(def x 1)")))))
   (testing "non-empty vs empty"
-    (is (= {:added [] :removed ['(def x 1)]}
-           (structdelta.core/compare-top-level-forms "(def x 1)" "")))))
+    (is (= [{:name "x" :type :def :doc nil
+             :location {:start-row 1 :start-col 1
+                        :end-row 1 :end-col 10}
+             :occurrence nil}]
+           (:removed (structdelta.core/compare-top-level-forms "(def x 1)" ""))))))
 
 (deftest compare-invalid-source-gives-error
   (testing "invalid before names before"
@@ -100,7 +347,8 @@
              "#foo {:x 1}\n#?(:clj 1 :cljs 2)"
              "#foo {:x 1}\n#?(:clj 1 :cljs 2)\n(def y 2)")]
       (is (find r :added))
-      (is (= ['(def y 2)] (:added r))))))
+      (is (= [{:name "y" :type :def :doc nil}]
+             (map #(select-keys % [:name :type :doc]) (:added r)))))))
 
 (deftest compare-tagged-literal-does-not-collide-with-quote
   (testing "tagged literal #foo bar differs from (quote foo bar)"
@@ -126,7 +374,8 @@
              "#foo bar"
              "[#{:structdelta.core/tagged-literal} foo bar]")]
       ;; They compare equal, so no changes are reported.
-      (is (= {:added [] :removed []} r)))))
+      (is (= [] (:added r)))
+      (is (= [] (:removed r))))))
 
 (deftest compare-result-is-edn-compatible
   (testing "result round-trips through pr-str/edn/read-string"
@@ -144,21 +393,29 @@
 
 (deftest compare-anonymous-functions-are-deterministic
   (testing "identical source with anonymous functions reports no changes"
-    (let [src "(defn foo [] #(inc %))"]
-      (is (= {:added [] :removed []}
-             (structdelta.core/compare-top-level-forms src src)))))
+    (let [r (structdelta.core/compare-top-level-forms
+             "(defn foo [] #(inc %))"
+             "(defn foo [] #(inc %))")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
   (testing "nested anonymous functions are deterministic"
-    (let [src "(defn foo [] (map #(inc %) [1 2 3]))"]
-      (is (= {:added [] :removed []}
-             (structdelta.core/compare-top-level-forms src src)))))
+    (let [r (structdelta.core/compare-top-level-forms
+             "(defn foo [] (map #(inc %) [1 2 3]))"
+             "(defn foo [] (map #(inc %) [1 2 3]))")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
   (testing "anonymous function in vector is deterministic"
-    (let [src "[#(inc %) #(dec %)]"]
-      (is (= {:added [] :removed []}
-             (structdelta.core/compare-top-level-forms src src)))))
+    (let [r (structdelta.core/compare-top-level-forms
+             "[#(inc %) #(dec %)]"
+             "[#(inc %) #(dec %)]")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
   (testing "anonymous function in map is deterministic"
-    (let [src "{:f #(inc %)}"]
-      (is (= {:added [] :removed []}
-             (structdelta.core/compare-top-level-forms src src)))))
+    (let [r (structdelta.core/compare-top-level-forms
+             "{:f #(inc %)}"
+             "{:f #(inc %)}")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
   (testing "changed anonymous function reports addition and removal"
     (let [r (structdelta.core/compare-top-level-forms
              "(defn foo [] #(inc %))"
@@ -168,26 +425,30 @@
 
 (deftest compare-nested-reader-discarded-forms
   (testing "reader-discarded form inside a list is ignored"
-    (is (= {:added [] :removed []}
-           (structdelta.core/compare-top-level-forms
-            "(+ 1 #_2 3)"
-            "(+ 1 #_2 3)"))))
+    (let [r (structdelta.core/compare-top-level-forms
+             "(+ 1 #_2 3)"
+             "(+ 1 #_2 3)")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
   (testing "reader-discarded form inside a vector is ignored"
-    (is (= {:added [] :removed []}
-           (structdelta.core/compare-top-level-forms
-            "[1 #_2 3]"
-            "[1 #_2 3]"))))
+    (let [r (structdelta.core/compare-top-level-forms
+             "[1 #_2 3]"
+             "[1 #_2 3]")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
   (testing "reader-discarded form inside a map key is ignored"
-    (is (= {:added [] :removed []}
-           (structdelta.core/compare-top-level-forms
-            "{(fn [] #_2 %) :a}"
-            "{(fn [] #_2 %) :a}"))))
+    (let [r (structdelta.core/compare-top-level-forms
+             "{(fn [] #_2 %) :a}"
+             "{(fn [] #_2 %) :a}")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
   (testing "reader-discarded form does not affect structural equality"
     ;; "(+ 1 #_2 3)" and "(+ 1 3)" should compare equal since #_ is discarded
-    (is (= {:added [] :removed []}
-           (structdelta.core/compare-top-level-forms
-            "(+ 1 #_2 3)"
-            "(+ 1 3)")))))
+    (let [r (structdelta.core/compare-top-level-forms
+             "(+ 1 #_2 3)"
+             "(+ 1 3)")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r))))))
 
 (deftest compare-syntax-quote-does-not-collide-with-quote
   (testing "syntax-quote `(a b) differs from quote '(a b)"
@@ -198,13 +459,13 @@
       (is (= 1 (count (:removed r))))
       (is (= 1 (count (:added r))))))
   (testing "identical syntax-quote reports no changes"
-    (let [src "`(a b)"]
-      (is (= {:added [] :removed []}
-             (structdelta.core/compare-top-level-forms src src)))))
+    (let [r (structdelta.core/compare-top-level-forms "`(a b)" "`(a b)")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
   (testing "syntax-quote with anonymous function is deterministic"
-    (let [src "`(#(inc %))"]
-      (is (= {:added [] :removed []}
-             (structdelta.core/compare-top-level-forms src src))))))
+    (let [r (structdelta.core/compare-top-level-forms "`(#(inc %))" "`(#(inc %))")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r))))))
 
 (deftest compare-eval-does-not-collide-with-user-code
   (testing "#=(+ 1 2) differs from (eval (quote (+ 1 2)))"
@@ -215,41 +476,51 @@
       (is (= 1 (count (:removed r))))
       (is (= 1 (count (:added r))))))
   (testing "identical eval reports no changes"
-    (let [src "#=(+ 1 2)"]
-      (is (= {:added [] :removed []}
-             (structdelta.core/compare-top-level-forms src src))))))
+    (let [r (structdelta.core/compare-top-level-forms "#=(+ 1 2)" "#=(+ 1 2)")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r))))))
 
 (deftest form-value-metadata-participates-in-conversion
   ;; Task 009 slice 1: metadata on a top-level form is no longer
   ;; stripped; it becomes [:structdelta.core/meta <metadata-form>
   ;; <annotated-form>]. Reaching through the private vars matches the
   ;; established pattern used by top-level-forms-extraction.
+  ;; top-level-forms now returns [value description] pairs, so the
+  ;; assertions project out the converted values with `map first`;
+  ;; the descriptions themselves are covered by the entry-shape tests.
   (testing "top-level metadata converts to the meta sentinel"
     (is (= [[:structdelta.core/meta {:doc "d"} 42]]
-           (#'structdelta.core/top-level-forms
-            (#'structdelta.core/parse-root "^{:doc \"d\"} 42")))))
+           (map first
+                (#'structdelta.core/top-level-forms
+                 (#'structdelta.core/parse-root "^{:doc \"d\"} 42"))))))
   (testing "nested metadata is retained at its nested position"
     (is (= [(list 'def [:structdelta.core/meta :private 'x] 1)]
-           (#'structdelta.core/top-level-forms
-            (#'structdelta.core/parse-root "(def ^:private x 1)")))))
+           (map first
+                (#'structdelta.core/top-level-forms
+                 (#'structdelta.core/parse-root "(def ^:private x 1)"))))))
   (testing "R5: an edit that changes only metadata is visible"
     ;; Two otherwise identical sources differing only in metadata
     ;; convert to different values, so change detection sees the edit.
+    ;; Slice 2: entries carry no form text, so the edit surfaces as a
+    ;; named :def removal and addition whose locations differ (the
+    ;; annotated source spans more columns).
     (let [r (structdelta.core/compare-top-level-forms
              "(def x 1)"
              "(def ^:private x 1)")]
-      ;; Pin the content, not just counts: the edit must appear as a
-      ;; removal of the plain form and an addition of the metadata one.
-      (is (= [(list 'def 'x 1)] (:removed r)))
-      (is (= [(list 'def [:structdelta.core/meta :private 'x] 1)]
-             (:added r))))))
+      (is (= [{:name "x" :type :def :doc nil}]
+             (map #(select-keys % [:name :type :doc]) (:removed r)))
+          "the plain def reports one removal")
+      (is (= [{:name "x" :type :def :doc nil}
+              {:name "x" :type :def :doc nil}]
+             (map #(select-keys % [:name :type :doc])
+                  (concat (:removed r) (:added r))))
+          "the edit reads as one removal plus one addition"))))
 
 (deftest compare-odd-map-does-not-throw
   (testing "odd-length map is handled without exception"
-    (is (= {:added [] :removed []}
-           (structdelta.core/compare-top-level-forms
-            "{:a 1 :b}"
-            "{:a 1 :b}"))))
+    (let [r (structdelta.core/compare-top-level-forms "{:a 1 :b}" "{:a 1 :b}")]
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
   (testing "odd-length map detects changes correctly"
     (let [r (structdelta.core/compare-top-level-forms
              "{:a 1 :b}"
@@ -418,8 +689,20 @@
         (let [clj-entry ((fx/entries-by-path result) "src.clj")]
           (is clj-entry "expected an entry for src.clj")
           (is (= {:status :modified :path "src.clj"
-                  :diff    {:added   ['(def x 2) '(def y 3)]
-                            :removed ['(def x 1)]}}
+                  :diff    {:before  {:namespace nil :ns-analysis :absent}
+                            :after   {:namespace nil :ns-analysis :absent}
+                            :added   [{:name "x" :type :def :doc nil
+                                       :location {:start-row 1 :start-col 1
+                                                  :end-row 1 :end-col 10}
+                                       :occurrence nil}
+                                      {:name "y" :type :def :doc nil
+                                       :location {:start-row 2 :start-col 1
+                                                  :end-row 2 :end-col 10}
+                                       :occurrence nil}]
+                            :removed [{:name "x" :type :def :doc nil
+                                       :location {:start-row 1 :start-col 1
+                                                  :end-row 1 :end-col 10}
+                                       :occurrence nil}]}}
                  clj-entry)))))))
 
 (deftest diff-revision-range-added-non-clojure-entry-has-single-line-hunk-succeeds
@@ -465,8 +748,16 @@
                  (by-path "notes.md"))
               "non-Clojure entry carries only :lines, no file text")
           (is (= {:status :modified :path "src.clj"
-                  :diff   {:added   ['(def x 2)]
-                           :removed ['(def x 1)]}}
+                  :diff   {:before  {:namespace nil :ns-analysis :absent}
+                           :after   {:namespace nil :ns-analysis :absent}
+                           :added   [{:name "x" :type :def :doc nil
+                                      :location {:start-row 1 :start-col 1
+                                                 :end-row 1 :end-col 10}
+                                      :occurrence nil}]
+                           :removed [{:name "x" :type :def :doc nil
+                                      :location {:start-row 1 :start-col 1
+                                                 :end-row 1 :end-col 10}
+                                      :occurrence nil}]}}
                  (by-path "src.clj"))
               "Clojure entry carries only :diff"))))))
 
@@ -590,20 +881,37 @@
 
       (testing "AC2: added, deleted, and renamed .clj entries carry one-sided or empty diffs"
         (is (= {:status :added :path "new.clj"
-                :diff   {:added ['(def fresh 7)] :removed []}}
+                :diff   {:before  {:namespace nil :ns-analysis :absent}
+                         :after   {:namespace nil :ns-analysis :absent}
+                         :added   [{:name "fresh" :type :def :doc nil
+                                    :location {:start-row 1 :start-col 1
+                                               :end-row 1 :end-col 14}
+                                    :occurrence nil}]
+                         :removed []}}
                (by-path "new.clj"))
             "added .clj: every form reports :added")
         (is (= {:status :deleted :path "gone.clj"
-                :diff   {:added [] :removed ['(def gone 42)]}}
+                :diff   {:before  {:namespace nil :ns-analysis :absent}
+                         :after   {:namespace nil :ns-analysis :absent}
+                         :added   []
+                         :removed [{:name "gone" :type :def :doc nil
+                                    :location {:start-row 1 :start-col 1
+                                               :end-row 1 :end-col 14}
+                                    :occurrence nil}]}}
                (by-path "gone.clj"))
             "deleted .clj: every form reports :removed")
-        (is (= {:status     :renamed
-                :from       "moved.clj"
-                :to         "dest/moved.clj"
-                :similarity 100
-                :diff       {:added [] :removed []}}
-               (by-path "dest/moved.clj"))
-            "content-preserving rename: endpoints kept, no form changes"))
+        ;; Rename with identical content: full-map equality against the
+        ;; oracle for :diff, endpoints and similarity pinned literally.
+        (let [entry (by-path "dest/moved.clj")]
+          (is (= {:status     :renamed
+                  :from       "moved.clj"
+                  :to         "dest/moved.clj"
+                  :similarity 100
+                  :diff       (structdelta.core/compare-top-level-forms
+                               "(def moved 'content)\n"
+                               "(def moved 'content)\n")}
+                 entry)
+              "content-preserving rename: endpoints kept, no form changes")))
 
       (testing "AC3: modified .md entry has exactly one hunk record"
         ;; Full-map equality: no :diff key, no text keys can slip in.
@@ -710,9 +1018,10 @@
               ":diff equals compare-top-level-forms of old vs new content")
           ;; Guard the oracle itself: the wrong-side-read bug would
           ;; give all-removed + all-added, which this diff must not be.
-          (is (= {:added   ['(def extra 'form)] :removed []}
-                 (:diff entry))
-              "only the added form appears; no spurious removal"))))))
+          (is (= 1 (count (:added (:diff entry))))
+              "exactly one form added")
+          (is (= [] (:removed (:diff entry)))
+              "no spurious removal"))))))
 
 (deftest diff-revision-range-checkout-dirs-cleaned-up-after-failed-checkout-succeeds
   ;; AC5 (R3): temp dirs created by the function are removed on both
