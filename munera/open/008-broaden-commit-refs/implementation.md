@@ -419,3 +419,12 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
 
 - docs review (2026-12-15): no material findings; README, bb.edn doc string, and source docstrings are consistent with the broadened revision acceptance
 - code-shaper review (eleventh pass, 2026-12-15): added 3 follow-up steps
+
+## Code-shaper review (eleventh pass) — 2026-12-15
+
+- Sanitised `resolve-revision` error with `(pr-str revision)` to
+  guarantee single-line output; added `"foo\nbar"` test input.
+- Corrected production and test comments: `^{commit}` is the real
+  option-injection guard, not the trailing `--`.
+- Extracted `git/not-a-repo-error` as shared helper used by both
+  `git.clj/repo-or-error` and `cli.clj/run`.

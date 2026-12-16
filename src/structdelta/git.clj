@@ -65,9 +65,9 @@
     path-error
     (if-not (string? revision)
       {:error (str "revision must be a string, got: " (pr-str revision))}
-      ;; git decides what resolves. The trailing `--` puts every later
-      ;; token outside option parsing, so option-looking inputs fail as
-      ;; unresolvable revisions instead of being parsed as git flags.
+      ;; git decides what resolves. Option-looking inputs cannot reach
+      ;; git in a bare option position because production always
+      ;; appends `^{commit}`. The trailing `--` is belt-and-suspenders.
       ;; On success git prints only the SHA on stdout; stderr is
       ;; ignored, which accepts partial ambiguity silently. Git's own
       ;; diagnostics are not passed through: they can be multi-line and
@@ -77,7 +77,7 @@
                        (str revision "^{commit}") "--")]
         (if (git-ok? r)
           {:sha (:out r)}
-          {:error (str "cannot resolve revision: " revision)})))))
+          {:error (str "cannot resolve revision: " (pr-str revision))})))))
 
 (defn repo-root
   "Return the git repository root for dir as a string, or nil when dir
@@ -91,6 +91,11 @@
     (when (git-ok? r)
       (:out r))))
 
+(defn not-a-repo-error
+  "Return the standard error message for a path that is not inside a git repository."
+  [path]
+  (str path ": not a git repository"))
+
 (defn- repo-or-error
   "Return nil when repo-path is a git repository, else an
   {:error msg} map."
@@ -99,7 +104,7 @@
   ;; points never throw.
   (or (repo-path-error repo-path)
       (when-not (git-ok? (run-git repo-path "rev-parse" "--git-dir"))
-        {:error (str repo-path ": not a git repository")})))
+        {:error (not-a-repo-error repo-path)})))
 
 (defn- prepare-checkout-dir
   "Validate and create checkout-dir.

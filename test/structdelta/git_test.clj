@@ -926,28 +926,27 @@
   ;; success claim.) Verbatim inclusion is vacuously true for "", so the
   ;; blank cases assert non-blankness plus one line instead.
   (testing "A3: unresolvable and option-looking inputs each give one error naming the input"
-    ;; The trailing `--` keeps option-looking strings out of git's
-    ;; argument parsing: they fail as revisions, not as flags. Never a
-    ;; throw; the message is one line and contains the input verbatim.
+    ;; Option-looking inputs cannot reach git in a bare option position
+    ;; because production appends `^{commit}` to every revision. The
+    ;; error message is one line (pr-str sanitises special characters)
+    ;; and names the input.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo]} (fx/create-simple-fixture! temp-dir)]
         (doseq [input ["no-such-ref" "--help" "--upload-pack=evil"
-                       "" "   "]]
+                       "" "   " "foo\nbar"]]
           (testing (str "input: '" input "'")
             (let [result (structdelta.git/resolve-revision repo input)
                   e      (fx/assert-error-present result input)]
               (when e
-                ;; Inline branching (rather than a separate blank-input
-                ;; test or helper): the suite's assertion helpers all
-                ;; key on verbatim inclusion of a known input, which
-                ;; has no blank-input analogue. The inline branch keeps
-                ;; one fixture and one doq; only the message check
-                ;; changes for blank inputs (non-blankness is asserted
-                ;; because verbatim inclusion is vacuous there).
-                (if (seq input)
+                ;; Inline branching: blank inputs and inputs containing
+                ;; characters that `pr-str` escapes cannot be checked for
+                ;; verbatim inclusion. For all other inputs the error
+                ;; message must name the input verbatim; for the others
+                ;; we only assert non-blankness.
+                (if (and (seq input) (not (re-find #"[\r\n]" input)))
                   (is (str/includes? e input)
                       "the error message names the input verbatim")
                   (is (not (str/blank? e))
-                      "the error message is non-blank for a blank input"))
+                      "the error message is non-blank"))
                 (is (not (str/includes? e "\n"))
                     "the error message is one line")))))))))

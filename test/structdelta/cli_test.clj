@@ -81,7 +81,7 @@
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo sha1]} (fx/create-clj-change-fixture! td)
             r (run-cli [sha1 "no-such-ref"] repo)]
-        (assert-cli-failure! "bad-revision" r "cannot resolve revision: no-such-ref")))))
+        (assert-cli-failure! "bad-revision" r "cannot resolve revision: \"no-such-ref\"")))))
 
 (defn- cli-equivalence!
   "Assert r meets the D-07 success shape and equals the oracle run:
