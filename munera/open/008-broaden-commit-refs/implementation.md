@@ -108,3 +108,7 @@
   support is absent.
 - All steps.md items ticked. Task implementation appears complete against
   A1–A7; final review/close-out is a separate lifecycle step.
+
+## Implementation review (2026-12-15)
+
+- added 2 steps to be addressed

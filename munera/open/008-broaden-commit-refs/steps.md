@@ -69,3 +69,15 @@
 - [x] `clj -M:test` green (A6)
 - [x] `bb test` green (A6); note sha256 skip behaviour
 - [x] Update steps.md, implementation.md; commit
+
+## Review follow-ups
+
+- [ ] A1a strengthening: assert live git emitted a non-blank warning on
+      stderr for the `shared-name` collision (fixture precondition), and
+      add one constructed case where an ambiguous input fails in git,
+      asserting one `{:error msg}` naming the input; or record why no
+      deterministic git-failing ambiguity is constructible
+- [ ] A2 letter: add a direct library-level test passing a broadened form
+      (e.g. `HEAD~1`) to `diff-revision-range`, asserting the listing
+      equals the equivalent full-SHA run, instead of relying on CLI
+      end-to-end coverage only
