@@ -24,6 +24,13 @@
   maps (TD-11). design.md D4/D8/test outline updated; step checked off.
   Ready to re-review again.
 
+- 2026-12-16: fourth review round — 1 new finding: PD-01 in
+  project-decisions.md still carried the discarded `:ref nil`-for-raw-SHA
+  rule, contradicting D2/TD-10. Fixed by rewriting PD-01 to the verbatim
+  rule with a revision note; swept all task artifacts for other stale
+  occurrences — none remain. All design-steps now checked off. Ready to
+  re-review again.
+
 - 2026-12-16: re-review (requirements frozen, design + requirements
   consistency only) — added 2 new follow-up design steps: renderer
   function name inconsistent between Summary/D9 and D1; `:ref` shape for

@@ -8,12 +8,21 @@ design time; may be revised during execution.
 
 `diff-revision-range` results carry `:revisions {:before {:sha :ref}
 :after {:sha :ref}}` where `:sha` is the resolved full commit SHA and
-`:ref` is the user-supplied revision string (`nil` when the input was
-already a raw SHA). Rationale: both values exist at assembly time;
-SHA guarantees identity, ref gives humans a readable header without
-re-running git. Key names chosen for symmetry with per-entry
+`:ref` is the user-supplied input token **verbatim in all cases** — no
+SHA-vs-ref classification, so a raw-SHA input still yields the token
+as typed (`:ref` is non-nil on every successful resolution). Rationale:
+both values exist at assembly time; SHA guarantees identity, ref gives
+humans a readable header without re-running git; recording the token
+verbatim avoids extra git work or heuristics to classify inputs. Any
+collapse of a `:ref` that repeats its SHA is renderer presentation
+policy, not data shape. Key names chosen for symmetry with per-entry
 before/after naming in file diffs (task 009). Supporting additive
 change: `git/resolve-pair` records the input string per side.
+
+(Revised 2026-12-16 after design review: an earlier version of this
+record said `:ref` is `nil` when the input was already a raw SHA; that
+rule was discarded in favour of verbatim recording — see task 010
+TD-10.)
 
 ## PD-02 (candidate): unknown status carry-through shape
 

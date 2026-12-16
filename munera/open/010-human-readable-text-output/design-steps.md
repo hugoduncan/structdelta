@@ -2,7 +2,7 @@
 
 Actionable design-review findings. Check off when addressed.
 
-- [ ] **PD-01 stale `:ref`-nil rule contradicts TD-10/D2**: project-decisions.md
+- [x] **PD-01 stale `:ref`-nil rule contradicts TD-10/D2**: project-decisions.md
   PD-01 still defines `:ref` as "the user-supplied revision string (`nil`
   when the input was already a raw SHA)". D2 and TD-10 fixed the opposite
   rule: `:ref` carries the input token verbatim in all cases, never nil on
@@ -10,6 +10,11 @@ Actionable design-review findings. Check off when addressed.
   record, so a consumer reading only it would implement the discarded rule.
   Update PD-01's rationale to match TD-10 (keep both values; drop the nil
   clause and any implication of input classification).
+  → Resolved: PD-01 rewritten to the verbatim rule with rationale matching
+  TD-10, plus a revision note recording the discarded nil clause. Swept all
+  task artifacts for other occurrences of the stale rule — none remain
+  (only historical references inside resolved design-steps entries and the
+  TD-10 record itself).
 
 - [x] **D2a threading gap**: D2a extends `git/resolve-pair` to carry
   per-side `:ref`, but `core/diff-revision-range` calls
