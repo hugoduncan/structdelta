@@ -87,7 +87,12 @@ built here; it is named below.
      Clojure semantics — optional metadata, then an optional leading
      string docstring, then the name; the first plain symbol after any
      intervening metadata and at most one leading string is taken as the
-     name. In valid Clojure these heads always take a plain symbol as
+     name. For `ns` the name is the first-argument symbol (after any
+     intervening metadata nodes), so an `ns` form appears as an ordinary
+     named entry of type `:ns` (TD-06); a non-symbol or absent name
+     position degrades to unnamed, consistent with the other heads. This
+     naming rule is separate from concept 5's per-file namespace-context
+     rule. In valid Clojure these heads always take a plain symbol as
      their name (arity vectors follow the name); a vector in the name
      position (only possible in malformed forms such as `(defn ([x] x))`)
      means the form degrades to unnamed — it is never misreported as
@@ -201,11 +206,12 @@ be documented as such):
   also the only scope of leading-string doc extraction. A vector in the
   name position (malformed input only) degrades to unnamed rather than
   having its first element taken as a name.
-- **`ns`** — special-cased for namespace context: the per-file
-  namespace (`:before`/`:after` blocks) is derived from the `ns` form by
-  concept 5's rule, never through this general naming machinery. The ns
-  form itself is NOT suppressed from entries: it appears as an ordinary
-  entry of type `:ns` whose name is its first-argument symbol (TD-06).
+- **`ns`** — a recognised naming head: entry name is its first-argument
+  symbol (after skipping metadata), so the ns form appears as an ordinary
+  named entry of type `:ns` (TD-06); a non-symbol or absent name position
+  degrades to unnamed. The per-file namespace context (`:before`/`:after`
+  blocks) is derived separately by concept 5's rule, not through this
+  naming machinery.
 
 Explicitly excluded, with reasons: `declare` (introduces no binding, so
 not definition-like), `defmethod`/`definline`/incubator variants (name

@@ -25,7 +25,9 @@ Definition heads with optional docstring (`defn`,
 `defn-`, `defmacro`): optional metadata, then optional leading string
 docstring, then a plain-symbol name; a non-symbol in the name position
 (in valid Clojure this cannot occur for these heads) degrades to
-unnamed. `ns`: per-file namespace context only. Everything else
+unnamed. `ns`: recognised for entry naming (name = first-argument symbol,
+degrading to unnamed otherwise); separately drives the per-file namespace
+context only. Everything else
 is unnamed; the set is closed and extending it is a documentation-level
 change, not a schema change. Excluded with reason: `declare` (no
 binding), `defmethod` (name not a single first argument), incubator
