@@ -1,0 +1,264 @@
+# Design: Human-readable text output format
+
+## Summary
+
+Three additions, all additive to the existing EDN contract:
+
+1. **Revision identity in the structured result** —
+   `diff-revision-range` adds `:revisions {:before {...} :after {...}}`,
+   each holding `{:sha <full SHA> :ref <user input string>}` (D2).
+   Both values are already available inside `diff-revision-range`; no
+   new git calls.
+
+2. **Open status vocabulary in the entry parser** —
+   `parse-name-status` stops erroring on unknown diff-tree status
+   letters and carries them through as
+   `{:status :unknown :raw-status <letter> ...}` entries (D5), so
+   every `:files` entry carries `:status` per R8/PR-01.
+
+3. **A pure text renderer** — a new namespace `structdelta.text`
+   exposing `(render result) -> string`, consuming only the in-memory
+   result map (R5, R6). The CLI gains flag parsing (`--format text` /
+   `-f text`, any position; `--help`; unknown format = one stderr line,
+   exit 1) and selects between `pr-str` of the EDN form and
+   `(text/render result)` (D3).
+
+No existing behaviour changes apart from the accepted additive schema
+keys. The renderer is a leaf: no git, no file reads, no evaluation.
+
+## Concepts and ownership
+
+### D1 — Module layout
+
+- New public namespace `structdelta.text` with two public functions:
+  `render-result` (full text string for a whole result map) and
+  `render-entry` (one file entry's lines), the latter used by
+  tests for fixture-level pinning. Everything else private.
+- `structdelta.cli` gains a private argument-splitting step and a
+  format dispatch; `run` keeps its never-throws contract.
+- `structdelta.core/diff-revision-range` gains only the `:revisions`
+  key assembly (D2).
+
+### D2 — Revision identity shape
+
+Result top level gains, alongside `:files`:
+
+```edn
+:revisions {:before {:sha "abc..." :ref nil}      ; input was a SHA
+            :after  {:sha "def..." :ref "main~1"}}
+```
+
+`:sha` is the resolved full commit SHA; `:ref` is the user-supplied
+revision string, or `nil` when the user already supplied a raw SHA
+(as today `resolve-revision` resolves either kind and does not record
+which was which — see D2a). Recording both is free and keeps the
+header useful for humans without re-running git. `:error` results are
+unchanged (no identity on failure). `changed-files`/
+`changed-files-by-sha` are untouched — they have no revision strings
+in their contracts and R7 scopes identity to `diff-revision-range`.
+
+### D2a — resolve-pair records the input ref (additive)
+
+`git/resolve-pair` is extended so each side's map carries
+`:ref <user-input-string>` alongside today's `:sha`. This is additive
+to its contract; existing callers read only `:sha-a`/`:sha-b` and are
+unaffected. Without it the renderer could not distinguish "user typed
+a SHA" from "user typed a ref that happens to be one", which R7 leaves
+open but D2 resolves in favour of carrying both faithfully.
+
+### D3 — CLI flag parsing
+
+A small private `split-args`:
+
+- Extracts one of `--format <v>`, `--format=<v>`, `-f <v>` from any
+  position; remaining positional args must be exactly two.
+- `-h`/`--help` prints usage to stdout and returns 0. Usage lists both
+  formats and shows the flag syntax.
+- Unknown/missing format value → one stderr line, exit 1 (existing
+  convention). Format validation happens before any git work.
+- Absent flag → `edn`, byte-identical to today's output apart from the
+  additive `:revisions` key (AC1 pins this).
+
+Format selection and revision resolution stay separate concerns:
+bad-format errors precede repository discovery so `-f text --help`
+style mistakes surface fast.
+
+### D4 — Text renderer structure
+
+`render-result` returns a single newline-joined string (no trailing
+newline; the CLI's existing `println` supplies it):
+
+```
+structdelta: <before-ref> (<short-sha>) .. <after-ref> (<short-sha>)
+
+code changes:
+
+<group header>
+  + defn foo    :defn   after lines 12–15
+  - defbar      :defn-  old lines 30–44
+...
+
+other changes:
+
+.txt:
+  M README.md — new lines 3, 10–12
+  D old.txt (old lines 1–8)
+  R notes.md → readme.md
+```
+
+Grouping and ordering (all deterministic per run; locale collation per
+Q9/Q10):
+
+- **Code section** first (when non-empty), then the other-changes
+  section. Group headers of code groups sorted by
+  `(compare-with-collator a b)` where collator = `java.text.Collator`
+  default-locale instance; same for extension groups. One Collator is
+  created per render, giving per-run determinism (R5) as Q9/Q10
+  require. Babashka compatibility: `java.text.Collator` runs on the JVM
+  and in bb via Java interop; no other libraries involved.
+- **Code group header**: `ns-name file-path`, where `ns-name` is the
+  newer side's `:namespace`; when `:ns-analysis` is not `:plain` (i.e.
+  `nil`, `:absent` or `:incomplete`) the header shows
+  `(unknown ns) <file-path>`, with an ` [ns analysis incomplete]`
+  suffix when the state is `:incomplete` — explicit, never dropped
+  (R2, R4). Renamed Clojure files (entry has `:from`/`:to`) render the
+  header as `<from> → <to>` under their namespace group (Q13); a
+  renamed file whose old/new extensions fall in different categories
+  cannot occur because category is decided by the new path (existing
+  `clojure-file?` on `:to`), so exactly one section placement per
+  entry.
+- **Files with no diff entries** (`:diff` with empty `:added`/
+  `:removed`, or per-file `:error`) still produce a header plus one
+  explicit marker line — never an empty group (R4; see D7).
+
+### D5 — Status handling (R8 / PR-01)
+
+`parse-name-status` changes exactly one branch. For a status whose
+first character is not in `status-kinds`:
+
+```edn
+{:status     :unknown
+ :raw-status "X"          ; the full raw status token, e.g. "T" or "R99x"
+ :path       <next-token>}   ; for copy/rename suffixes both paths are
+                             ; carried: :from/:to when two tokens follow
+```
+
+The letter-keyed `status-kinds` map stays as the closed *known* set;
+unknown is a distinct entry shape, additive to today's. Malformed
+rename records and empty tokens remain errors exactly as today — only
+the unknown-letter branch becomes carry-through. `run-git`'s output
+trimming behaviour is unchanged.
+
+Render rule for any status outside the known four (R4): one line with
+marker `?` naming the raw value, e.g. `? [status T] path`. The marker
+is greppable and never a guessed label.
+
+### D6 — Non-code lines (R3)
+
+Per entry, within its extension group (files without an extension form
+the group `(no extension)`, sorted first within the extension-group
+order — deterministic by construction; recorded as a design decision):
+
+- `:added` / `:modified`: `M|A <path> — new lines <ranges>` where
+  ranges come from `:new-start`/`:new-count` records (single line shows
+  one number, multi-line span `n–m`; count omitted when 1).
+- `:deleted`: `D <path> (old lines ...)` from `:old-start`/`:old-count`,
+  explicitly labelled old (Q11).
+- `:renamed`: `R <from> → <to>` with **no range text at all** (Q14) —
+  the renderer simply does not look at a rename's `:lines`.
+- Empty `:lines []` (mode-only / empty-file add or delete): explicit
+  marker `— no changed lines (content identical)` so it cannot be
+  mistaken for missing data.
+- `:lines {:error msg}`: `! error: <msg>` marker, rendered from both
+  shapes of `:lines` — the renderer never assumes a vector.
+
+Extension grouping uses the existing `fs/extension` semantics; dotless
+files (no extension) get `(no extension)` as above.
+
+### D7 — Code-change lines (R2)
+
+One line per entry in `:diff/:added` and `:diff/:removed`, rendered
+first-added-then-removed per file so the added/removed category stays
+visible via the leading marker (`+`/`-`) rather than relying on order.
+
+Line format, all fields read from task 009 PD-04 entry keys:
+
+- Named: `+ defn foo :defn after lines 12–15`
+- Unnamed (Q6): `+ (:vector) after lines 40–45` — type plus range, no
+  occurrence claim.
+- Removed: same shape with `-` and the label **old**, e.g.
+  `- defbar :defn old lines 30–44`, sourced from the entry's existing
+  before-side `:location` (PD-04); no schema addition.
+- Range rendering: single line shows `lines n`; multi-line spans show
+  `lines n–m` from `:start-row`/`:end-row`. A range that itself spans
+  an "old"/"new" boundary is impossible — each entry's location is on
+  one side only.
+
+Per-file `:diff {:error msg}` renders under the file header as
+`! error: <msg>` (R4), never as "no changes".
+
+### D8 — Uncertainty markers summary (R4)
+
+One private marker table keeps the wording consistent and greppable:
+
+| condition | marker |
+|---|---|
+| unknown ns (`:absent`) | header `(unknown ns)` |
+| incomplete ns analysis | header suffix `[ns analysis incomplete]` |
+| per-file `:error` (diff or lines) | `! error: <msg>` |
+| `:lines {:error}` on non-code entry | `! error: <msg>` |
+| unknown file status | `? [status X]` |
+| mode-only / empty change | `— no changed lines (content identical)` |
+
+No marker is ever silent: every condition produces a visible line or
+header suffix.
+
+### D9 — Determinism and purity
+
+- One `Collator` per `render-result` call; group order = sorted by
+  collation, then by file path as tiebreak for stable output when two
+  extensions collide under equal collation keys (deterministic; the
+  tiebreak is a design decision).
+- No sorting of form entries — source order from the EDN result is
+  preserved verbatim.
+- `render` never inspects anything outside its argument map: no
+  timestamps, no locale-mutable state beyond the fixed Collator, no
+  randomness. Double render ⇒ byte-identical (AC6).
+
+## Test design (outline)
+
+- **Unit, renderer (library seam, AC7):** hand-built result maps —
+  named/unnamed forms, removals, renamed Clojure file header (Q13),
+  unknown/incomplete ns, per-file errors, `{:error msg}` lines, unknown
+  status entry, mode-only entry, rename with whole-new-file ranges
+  (Q14: assert no range text on the line). Each condition from D8 gets
+  a pin; double-render determinism asserted.
+- **Unit, parser (R8/AC9):** synthetic diff-tree output with an
+  unknown status letter parsed without error and carried through;
+  existing malformed-record errors still hold.
+- **CLI (AC2, AC5):** `--format text`/`-f text` in both positions,
+  `--format=text`; unknown value → exit 1 + one stderr line; `--help`
+  prints usage including format selection; default invocation still
+  EDN with only additive `:revisions` key (AC1).
+- **Integration (AC3, AC4):** the existing fixture infrastructure with
+  a fixture covering two extensions, a mode-only change, a deletion,
+  a rename, one renamed Clojure file, named and unnamed forms, one
+  removal.
+
+## Out of scope
+
+- Cross-revision form matching (updated/renamed forms) — task 009
+  follow-on work.
+- Schema/version marker for the result — deferred per Q12/PR-02.
+- Locale pinning or user-selectable collation — Q9/Q10 explicitly
+  accept current-locale order.
+
+## Risks / notes
+
+- `java.text.Collator` availability under Babashka: standard JVM
+  class, expected fine; flagged for verification during planning.
+- Q14 interaction with the unknown-status shape: git's copy statuses
+  (C100 etc.) now carry through as unknown with both paths; the
+  renderer treats them like renames for path display but keeps the `?`
+  marker per R4's no-guess rule. This is a design choice worth
+  confirming at review.
