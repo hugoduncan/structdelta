@@ -21,6 +21,10 @@ The text format is a choice alongside the existing EDN output. EDN
 output must keep working exactly as it does today (default behaviour is
 unchanged).
 
+This task also adds revision identity to the structured result: the
+text report names the two revisions it diffs, and that information must
+exist in the data before rendering can use it (R7).
+
 ## Context and project constraints
 
 - docs/requirements.md requires "Versioned EDN output containing
@@ -48,13 +52,40 @@ unchanged).
 
 ## Requirements
 
+### Human rulings recorded (2026-12-17)
+
+The following were asked of the human owner and answered; they are
+binding for design:
+
+- Q1 (a): removed-form lines show the old-version line range, clearly
+  labelled as old. This requires old-side positions to be plumbed
+  through the comparison result (see R2).
+- Q2: code changes are grouped by namespace and file, with a
+  "ns-name file-path" header per group. Files with unknown ns context
+  get an explicit unknown marker in place of the ns name.
+- Q3 (a): non-code lines carry a status marker plus changed line ranges
+  where ranges exist. The structured data already carries `:status`
+  (`:added`, `:modified`, `:deleted`, `:renamed`) for every entry;
+  renames are rendered with their own marker, not folded into another.
+- Q4 (a): the task adds revision identity to the structured result of
+  `diff-revision-range`; the text report shows both revisions in a
+  header (see R7). This scope increase is accepted knowingly.
+- Q5 (a): format selection is a flag, `--format text` or `-f text`,
+  accepted in any argument position. Updating the usage message and
+  adding `--help` are in scope.
+- Q6 (b): unnamed forms render as type plus line range only (for
+  example `(:vector lines 40–45)`); no occurrence claim, matching the
+  weak-occurrence ruling of task 009.
+
 ### R1 — Output-format choice
 
 The tool offers two output formats for the same analysis: `edn` and
 `text`. EDN remains the default when no format is requested; existing
-invocations are unaffected. The mechanism for selecting the format
-(flag syntax, argument position) is a design decision, not required
-here.
+invocations are unaffected. Selection is via a flag (`--format text`
+or `-f text`) accepted in any argument position (Q5). The usage message
+lists both formats, and `--help` prints the usage including format
+selection. A malformed or unknown format value fails with one error
+line to stderr and exit 1, per the existing CLI convention.
 
 ### R2 — Text rendering of code changes
 
@@ -62,16 +93,17 @@ For each changed Clojure file's `:diff`:
 
 - Entries from `:added` and `:removed` are rendered one per line, in
   the deterministic source order the EDN result already guarantees.
-- Each line carries, at minimum: the form name (or an explicit unnamed
-  signal), the form type, and the line range of the form in the newer
-  version, taken from `:location`. For a removed form there is no
-  newer-version location; what a removed line shows for location is a
-  design decision recorded by the task.
-- Code changes are grouped under namespace header lines. Grouping
-  derives from data already in the result; how the renderer maps files
-  and entries onto namespaces (for example, whether it reuses
-  `:before`/`:after` ns context or form-level information) is a design
-  decision, provided the grouping is deterministic.
+- Each line carries: the form name (or an unnamed signal — type plus
+  line range only, Q6), the form type, and a line range. Added forms
+  show their range in the newer version from `:location`. Removed forms
+  show the old-version range, clearly labelled as old (Q1); this
+  requires `compare-top-level-forms` to expose old-side locations for
+  removed entries — a schema addition whose shape is a design decision.
+- Code changes are grouped under "ns-name file-path" headers: one group
+  per namespace/file pair (Q2). A file whose ns context is unknown
+  (`:absent`/`:incomplete`) still renders, with an explicit unknown
+  marker in the ns position of its header — never dropped, never
+  silently attributed.
 - The change category of each line (added vs removed) must be visible.
 
 ### R3 — Text rendering of non-code changes
@@ -79,14 +111,29 @@ For each changed Clojure file's `:diff`:
 Non-Clojure entries are grouped by file extension and groups sorted
 alphabetically:
 
-- Each line names the file and lists its changed line ranges, rendered
-  from the `:lines` records in the newer-version numbering.
+- Each line names the file, carries a status marker (`:added`,
+  `:modified`, `:deleted`, `:renamed` — from the entry's existing
+  `:status`; renames keep their own marker), and lists its changed line
+  ranges where ranges exist, rendered from the `:lines` records in the
+  newer-version numbering. Deleted files have no newer-version ranges;
+  their line reads per the status rule above without inventing ranges.
 - Entries with no changed lines (mode-only change, empty-file add or
   delete) still appear; they are changes the user must see. How such a
   line reads is a design decision, provided it is explicit and not
   mistaken for "no data".
 - Files without an extension form their own group; its placement in
   the sort order is a design decision that must be deterministic.
+
+### R7 — Revision identity in the structured result
+
+`diff-revision-range` gains revision identity: the result names both
+revisions (the resolved endpoint identities, whose exact representation
+— SHA, input ref, or both — is a design decision). The text report
+opens with a header naming the two revisions. The addition is
+additive to the existing EDN contract: consumers that read `:files`
+keep working; tests pinning today's shape are updated to the additive
+change, and this schema growth is recorded as an accepted decision
+(Q4).
 
 ### R4 — Uncertainty and diagnostics are visible
 
@@ -135,45 +182,62 @@ before rendering (the result map is already fully realised).
 ## Acceptance criteria
 
 1. `bb diff <before> <after>` (or equivalent default invocation) still
-   prints one EDN form; a test pins unchanged behaviour. (R1)
-2. With text format selected, output contains a namespace header and
-   one line per added/removed form, each showing name (or unnamed
-   signal), type, and the newer-version line range. A test pins this
-   for a fixture diff with named and unnamed forms. (R2)
-3. Non-code lines appear grouped by extension, groups alphabetical,
-   each naming its file and changed line ranges; mode-only/empty
-   changes still produce an explicit line. A test pins this for a
-   fixture with at least two extensions and one mode-only change.
-   (R3)
-4. An unknown namespace state and a per-file error both render as
+   prints one EDN form; a test pins unchanged behaviour apart from the
+   accepted additive revision-identity keys (R7). (R1, R7)
+2. `--format text` / `-f text`, in any argument position, selects the
+   text format; an unknown or malformed format value exits 1 with one
+   error line. The usage message lists both formats; `--help` prints it
+   including format selection. (R1)
+3. With text format selected, code changes appear under "ns-name
+   file-path" headers, with one line per added/removed form showing
+   name (or type-plus-range for unnamed forms), type, and a labelled
+   line range — newer version for added, old version for removed. A
+   test pins this for a fixture diff with named and unnamed forms and
+   at least one removal. (R2)
+4. Non-code lines appear grouped by extension, groups alphabetical,
+   each naming its file with a status marker and its changed line
+   ranges where they exist; mode-only/empty changes still produce an
+   explicit line. A test pins this for a fixture with at least two
+   extensions and one mode-only change. (R3)
+5. An unknown namespace state and a per-file error both render as
    visible markers, never silently omitted. Tests pin each. (R4)
-5. Two renders of the same result map produce byte-identical text;
+6. Two renders of the same result map produce byte-identical text;
    tests assert determinism by double-render. (R5)
-6. The renderer is callable from library code with a hand-built result
-   map, no git repository required. (R5, R6)
+7. The renderer is callable from library code with a hand-built result
+   map, no git repository required, and prints both revisions in its
+   header when the result carries revision identity. (R5, R6, R7)
+8. `diff-revision-range` results carry revision identity for both
+   endpoints; existing tests pass with only additive schema changes.
+   (R7)
 
 ## Review notes
 
 Normal-operation coverage: R1–R3 cover the happy path for both file
 kinds; R4 covers the adverse conditions present in today's schema
 (unknown ns state, per-file error, range-level error via existing CLI
-path). Lifecycle: none required — this is a pure rendering addition.
+path); R7 covers the accepted schema growth. Lifecycle: none required
+— this is a rendering addition plus an additive schema change.
 Failure tracing: R4 traces to docs/requirements.md "Isolation of
 individual source analysis failures" and "Explicit representation of
 uncertainty"; R5 traces to determinism and no-evaluation requirements;
 R1's unchanged default traces to not breaking the existing EDN
-contract.
+contract; R7 traces to "Versioned EDN output containing revision
+identities".
 
 Complexity causes: inherent — two file categories with different shape
 of data, unnamed forms and unknown states that must still be legible.
 Incidental — none identified if the renderer stays a pure function of
 the result map; any git or filesystem access in the renderer would add
-incidental complexity and violates R5/R6.
+incidental complexity and violates R5/R6. The Q1 ruling adds inherent
+complexity: removed entries need old-side positions, which today's
+comparison result does not carry.
 
 ## Open questions for design (not scope-changing)
 
-- Exact flag/argument mechanism for format selection.
-- What a removed-form line shows for location (no newer version).
-- Namespace grouping strategy and header wording.
-- Wording for unnamed forms, mode-only changes, unknown ns state, and
-  per-file errors.
+- Header wording for each line kind, group headers, and markers for
+  unnamed forms, mode-only changes, unknown ns state, renamed files,
+  and per-file errors.
+- Exact schema shape of the revision-identity addition (SHA, input
+  ref, or both; key names).
+- How old-side locations for removed entries are exposed (shape of the
+  schema addition under R2/Q1).

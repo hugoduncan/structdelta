@@ -2,6 +2,8 @@
 
 ## Open
 
+- [ ] 010 - Human-readable text output format (`open/010-human-readable-text-output`)
+
 ## Closed
 
 - [x] 009 - Form identity and naming in diff output (`closed/009-form-identity-and-naming`)
