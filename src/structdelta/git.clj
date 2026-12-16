@@ -31,7 +31,8 @@
                  ;; scope; queries run in the target repo's own
                  ;; environment.
                  {:dir dir :out :string :err :string :continue true
-                  :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""}}
+                  :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""
+                        "LC_ALL" "C" "LC_MESSAGES" "C"}}
                  "git" args)]
       {:exit exit :out (str/trim out) :err (str/trim err)})))
 
@@ -93,8 +94,8 @@
 
 (defn not-a-repo-error
   "Return the standard error message for a path that is not inside a git repository."
-  [path]
-  (str (pr-str path) ": not a git repository"))
+  [repo-path]
+  (str (pr-str repo-path) ": not a git repository"))
 
 (defn- repo-or-error
   "Return nil when repo-path is a git repository, else an
@@ -152,9 +153,12 @@
                                 "FETCH_HEAD")]
             (if (git-ok? result)
               {:path checkout-dir :sha sha}
-              {:error (str "git checkout failed: " (:err result))}))
-          {:error (str "git fetch failed: " (:err fetch))}))
-      {:error (str "git init failed: " (:err init))})))
+              {:error (str "git checkout failed: "
+                           (str/replace (:err result) #"\n+" " "))}))
+          {:error (str "git fetch failed: "
+                       (str/replace (:err fetch) #"\n+" " "))}))
+      {:error (str "git init failed: "
+                   (str/replace (:err init) #"\n+" " "))})))
 
 (defn checkout-revision
   "Check out one revision of a local git repository into checkout-dir.
@@ -256,6 +260,44 @@
                   {:error (str "unparsable diff-tree output: malformed"
                                " status record " status)})))))))))
 
+(defn resolve-pair
+  "Resolve two revisions in repo-path. Returns {:sha-a s :sha-b s} on
+  success, or {:error msg} on failure. Single definition of the
+  'resolve a; conditionally resolve b; merge errors' idiom."
+  [repo-path revision-a revision-b]
+  (let [ra       (resolve-revision repo-path revision-a)
+        rb       (when-not (:error ra)
+                   (resolve-revision repo-path revision-b))
+        res-error (or (:error ra) (:error rb))]
+    (if res-error
+      {:error res-error}
+      {:sha-a (:sha ra) :sha-b (:sha rb)})))
+
+(defn- diff-tree-by-sha
+  "Run diff-tree between two already-resolved SHA strings in repo-path.
+  Returns {:files [...]} or {:error msg}."
+  [repo-path sha-a sha-b]
+  (let [r (run-git repo-path "diff-tree" "-r" "--name-status"
+                   "-M" "-z" sha-a sha-b)]
+    (if-not (git-ok? r)
+      {:error (str "git diff-tree failed: "
+                   (str/replace (:err r) #"\n+" " "))}
+      (parse-name-status (:out r)))))
+
+(defn changed-files-by-sha
+  "List files whose trees differ between two already-resolved commit
+  SHAs in repo-path. Skips re-resolution; intended for callers that
+  have already resolved revisions via resolve-revision. Returns the
+  same {:files [...]} / {:error msg} shape as changed-files.
+
+  repo-path - path to a local git repository directory
+  sha-a     - first resolved commit SHA (full-length hex)
+  sha-b     - second resolved commit SHA (full-length hex)"
+  [repo-path sha-a sha-b]
+  (if-let [repo-error (repo-or-error repo-path)]
+    repo-error
+    (diff-tree-by-sha repo-path sha-a sha-b)))
+
 (defn changed-files
   "List files whose trees differ between revision-a and revision-b in
   the local git repository at repo-path. Tree-to-tree comparison with
@@ -281,14 +323,7 @@
   [repo-path revision-a revision-b]
   (if-let [repo-error (repo-or-error repo-path)]
     repo-error
-    (let [ra       (resolve-revision repo-path revision-a)
-          rb       (when-not (:error ra)
-                     (resolve-revision repo-path revision-b))
-          res-error (or (:error ra) (:error rb))]
-      (if res-error
-        {:error res-error}
-        (let [r (run-git repo-path "diff-tree" "-r" "--name-status"
-                         "-M" "-z" (:sha ra) (:sha rb))]
-          (if-not (git-ok? r)
-            {:error (str "git diff-tree failed: " (:err r))}
-            (parse-name-status (:out r))))))))
+    (let [resolved (resolve-pair repo-path revision-a revision-b)]
+      (if-let [err (:error resolved)]
+        {:error err}
+        (diff-tree-by-sha repo-path (:sha-a resolved) (:sha-b resolved))))))

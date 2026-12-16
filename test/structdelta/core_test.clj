@@ -2,6 +2,7 @@
   (:require
    [babashka.fs :as fs]
    [clojure.edn :as edn]
+   [clojure.string :as str]
    [clojure.test :refer [deftest is testing]]
    [structdelta.core]
    [structdelta.git]
@@ -312,6 +313,22 @@
 
         (testing "bad revision as the second endpoint"
           (fx/assert-error-equals-git result-2 via-git-2 "second endpoint"))))))
+
+(deftest diff-revision-range-non-repo-dir-gives-error
+  ;; Step 1 follow-up: diff-revision-range guards with repo check
+  ;; before resolving revisions, so a non-repo directory yields the
+  ;; standard "<path>: not a git repository" error instead of the
+  ;; misleading "cannot resolve revision" from resolve-revision.
+  (testing "non-repository directory returns {:error ...} naming the path"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [non-repo (str temp-dir "/not-a-repo")
+            _        (fs/create-dirs non-repo)
+            result   (structdelta.core/diff-revision-range non-repo "abc" "def")]
+
+        (fx/assert-error-present result "non-repo dir for diff-revision-range")
+        (fx/assert-error-mentions-path result non-repo)
+        (is (str/includes? (:error result) "not a git repository")
+            "the error names the failure class")))))
 
 (deftest diff-revision-range-bad-endpoint-revisions-give-listing-errors-fails
   ;; AC6 (R2): an unresolvable revision as either endpoint returns the

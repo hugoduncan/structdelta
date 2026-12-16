@@ -327,6 +327,28 @@
     (catch Exception e
       (assoc entry :diff {:error (ex-message e)}))))
 
+(defn- with-two-checkouts
+  "Create two temp dirs, check out sha-a and sha-b into them, and call
+  f with {:path-a s :path-b s}. If the second temp-dir creation fails,
+  the first is cleaned up. Returns {:path-a s :path-b s} on success or
+  {:error msg} on checkout failure."
+  [repo-path sha-a sha-b f]
+  (let [dir-a (volatile! nil)
+        dir-b (volatile! nil)]
+    (try
+      (vreset! dir-a (str (fs/create-temp-dir)))
+      (vreset! dir-b (str (fs/create-temp-dir)))
+      (let [ca (git/checkout-revision repo-path sha-a @dir-a)
+            cb (when-not (:error ca)
+                 (git/checkout-revision repo-path sha-b @dir-b))]
+        (if-let [err (or (:error ca) (:error cb))]
+          {:error err}
+          (f {:path-a (:path ca) :sha-a sha-a
+              :path-b (:path cb) :sha-b sha-b})))
+      (finally
+        (when-let [d @dir-a] (delete-temp-tree! d))
+        (when-let [d @dir-b] (delete-temp-tree! d))))))
+
 (defn diff-revision-range
   "Analyse changes between two revisions of a local git repository,
   returning structured results per changed file.
@@ -348,40 +370,24 @@
   writers cannot make the listed file set disagree with the checked-out
   commits."
   [repo-path revision-a revision-b]
-  (let [ra       (git/resolve-revision repo-path revision-a)
-        rb       (when-not (:error ra)
-                   (git/resolve-revision repo-path revision-b))
-        resolve-error (or (:error ra) (:error rb))]
-    (if resolve-error
-      {:error resolve-error}
-      (let [listed (changed-files-between repo-path (:sha ra) (:sha rb))]
-        (if (:error listed)
-          listed
-          ;; create-temp-dir returns a java.nio Path; checkout-revision
-          ;; and the file reads below need strings. Both creations live
-          ;; inside the try so a failure of the second cannot leak the
-          ;; first (D17); delete-temp-tree! tolerates nil paths.
-          (let [dir-a (volatile! nil)
-                dir-b (volatile! nil)]
-            (try
-              (vreset! dir-a (str (fs/create-temp-dir)))
-              (vreset! dir-b (str (fs/create-temp-dir)))
-              ;; Pass the already-resolved SHAs, so a name that moves
-              ;; mid-call cannot change what is checked out (D4).
-              (let [ca (git/checkout-revision repo-path (:sha ra) @dir-a)
-                    cb (when-not (:error ca)
-                         (git/checkout-revision repo-path (:sha rb) @dir-b))]
-                (if-let [err (or (:error ca) (:error cb))]
-                  {:error err}
-                  ;; The resolved SHAs are the line-range endpoints, so
-                  ;; named refs need not remain resolvable mid-call (D4).
-                  {:files (mapv
-                           (fn [entry]
-                             (if (clojure-file? entry)
-                               (analyse-clojure-entry entry (:path ca) (:path cb))
-                               (analyse-non-clojure-entry entry repo-path
-                                                          (:sha ca) (:sha cb))))
-                           (:files listed))}))
-              (finally
-                (when-let [d @dir-a] (delete-temp-tree! d))
-                (when-let [d @dir-b] (delete-temp-tree! d))))))))))
+  (if-not (git/repo-root repo-path)
+    {:error (git/not-a-repo-error repo-path)}
+    (let [resolved (git/resolve-pair repo-path revision-a revision-b)]
+      (if-let [err (:error resolved)]
+        {:error err}
+        (let [sha-a (:sha-a resolved)
+              sha-b (:sha-b resolved)
+              ;; Use changed-files-by-sha to skip re-resolution.
+              listed (git/changed-files-by-sha repo-path sha-a sha-b)]
+          (if-let [err (:error listed)]
+            {:error err}
+            ;; Extract temp-dir/checkout lifecycle into helper.
+            (with-two-checkouts repo-path sha-a sha-b
+              (fn [{:keys [path-a path-b]}]
+                {:files (mapv
+                         (fn [entry]
+                           (if (clojure-file? entry)
+                             (analyse-clojure-entry entry path-a path-b)
+                             (analyse-non-clojure-entry entry repo-path
+                                                        sha-a sha-b)))
+                         (:files listed))}))))))))
