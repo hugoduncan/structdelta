@@ -1,5 +1,36 @@
 # Steps: broaden accepted commit refs
 
+## Code-shaper review (eighteenth pass, 2026-12-15)
+
+- [ ] Thread `repo-canonical` out of `prepare-checkout-dir`'s success
+      value (e.g. `{:created? b :repo-canonical s}`) and delete the
+      second `canonicalize-pair` call in `checkout-revision` (`git.clj`):
+      the re-run duplicates canonicalisation purely to recover one
+      string, adds a whole error branch and nested let, and pushes the
+      function to ~6 levels of nesting (simplicity: single responsibility;
+      locally comprehensible)
+- [ ] Fix the `canonicalize-pair` docstring claim (`git.clj`, ~line 124):
+      it says "A non-string input gives the standard 'must be a string'
+      guard error", but `canonicalize-one` catches only `fs/canonicalize`'s
+      throw and emits "could not canonicalize <label>: …". Either correct
+      the docstring to describe the real output or add a string guard so
+      the claim becomes true (consistency: docstring/code coherence)
+- [ ] Guard `run-git` (`git.clj`) against NUL-byte strings: a
+      `repo-path` containing an embedded `\u0000` reaches `process/shell`
+      and throws `InvalidPathException` (verified), so every public entry
+      point that accepts repo-path breaks its "never throws" contract.
+      Catch in `run-git` and map to `{:exit 128 :err ...}` (single choke
+      point), or pre-guard with a NUL check alongside `repo-path-error`;
+      add a regression test (robustness: enforceable invariants)
+- [ ] Validate `resolve-revision`'s success output (`git.clj`): inputs
+      beginning with `^` (e.g. `"^HEAD"`) make git echo back a malformed
+      value — verified `{:sha "^c950fbb…"}` with a literal caret, which
+      flows on as data into fetch args and `changed-files-by-sha`. Check
+      `(:out r)` against a hex pattern (e.g. `[0-9a-f]+`, bounded idiom)
+      before returning `{:sha s}`; otherwise return `{:error ...}`, so the
+      "success yields a commit SHA" invariant is enforced as code, not by
+      trusting git's input parsing (robustness: enforceable invariants)
+
 ## Code-shaper review (seventeenth pass, 2026-12-15)
 
 - [x] Thread the canonical repo path from `prepare-checkout-dir`/

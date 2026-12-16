@@ -566,3 +566,4 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
   `analyse-clojure-entry`) wrap with `(one-line ...)`.
   `with-two-checkouts` has no catch sites requiring the idiom.
 - Tests green (130 tests, 623 assertions). Marked all three steps done.
+- code-shaper review (eighteenth pass, 2026-12-15): facets simplicity, consistency, robustness reviewed the range ba5e202..HEAD plus worktree changes; added 4 steps to be addressed.
