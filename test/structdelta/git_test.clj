@@ -758,11 +758,16 @@
                              (str revision "^{commit}") "--")]
     ;; Fail loudly on an oracle precondition failure, so a broken git
     ;; invocation reports here rather than as a misleading equality
-    ;; failure against production.
-    (is (zero? (:exit r))
-        (str "oracle precondition: git rev-parse failed for '" revision
-             "': " (:err r)))
-    (str/trim (:out r))))
+    ;; failure against production. Return nil after the failure
+    ;; assertion (oracle-helper convention): callers' equality checks
+    ;; then fail against nil instead of adding a second, misleading
+    ;; comparison failure.
+    (if (zero? (:exit r))
+      (str/trim (:out r))
+      (do (is false
+              (str "oracle precondition: git rev-parse failed for '"
+                   revision "': " (:err r)))
+          nil))))
 
 (deftest resolve-revision-equivalence-accepted-specifiers-succeeds
   (testing "A1: every representative accepted specifier equals live git rev-parse output"
@@ -774,6 +779,11 @@
             ;; The abbreviated SHA is derived from live git's own HEAD,
             ;; via fx/abbrev: the suite's single definition of the
             ;; prefix length, so no site hardcodes it individually.
+            ;; Abbreviation-source note: the CLI equivalence suite
+            ;; (cli_test.clj) derives its abbreviated SHA from the
+            ;; fixture binding instead; both call fx/abbrev, so the
+            ;; prefix length has one definition — only the input
+            ;; SHA's provenance differs by design.
             head        (live-commit-sha repo "HEAD")
             abbrev      (fx/abbrev head)
             branch      (fx/run-git! repo "symbolic-ref" "--short" "HEAD")
@@ -785,6 +795,9 @@
                      "HEAD"
                      "HEAD~1"
                      (str branch "~1")
+                     ;; Bare ^{} peels to the commit; the CLI suite
+                     ;; uses the explicit v1.0^{commit} spelling as a
+                     ;; deliberate second peel form (both must agree).
                      "v1.0^{}"
                      (str "refs/heads/" branch)
                      "refs/tags/v1.0"
@@ -910,11 +923,16 @@
             (let [result (structdelta.git/resolve-revision repo input)
                   e      (fx/assert-error-present result input)]
               (when e
+                ;; Inline branching (rather than a separate blank-input
+                ;; test or helper): the suite's assertion helpers all
+                ;; key on verbatim inclusion of a known input, which
+                ;; has no blank-input analogue. The inline branch keeps
+                ;; one fixture and one doq; only the message check
+                ;; changes for blank inputs (non-blankness is asserted
+                ;; because verbatim inclusion is vacuous there).
                 (if (seq input)
                   (is (str/includes? e input)
                       "the error message names the input verbatim")
-                  ;; For a blank input, verbatim inclusion is vacuous:
-                  ;; require the message to be non-blank instead.
                   (is (not (str/blank? e))
                       "the error message is non-blank for a blank input"))
                 (is (not (str/includes? e "\n"))

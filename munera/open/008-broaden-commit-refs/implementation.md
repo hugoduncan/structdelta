@@ -56,8 +56,8 @@
   using the qualified input `refs/tags/shared-name`; git's own precedence
   resolves it, so structdelta owns no tie-break rule. A separate A1a test
   pins bare ambiguous names as "whatever live git does".
-- Reflog specifier form: steps/design used `HEAD@0}`/`HEAD@1}`; git 2.56
-  requires the braced form `HEAD@0}`/`HEAD@1}` (unbraced single trailing
+- Reflog specifier form: steps/design used `HEAD@{0}`/`HEAD@{1}`; git 2.56
+  requires the braced form `HEAD@{0}`/`HEAD@{1}` (unbraced single trailing
   brace fails as unresolvable). Tests use the braced spelling and pin the
   ≥2 distinct reflog entries precondition first.
 - Deliberate gaps carried forward: (1) no cheap fixture for a genuinely
@@ -295,6 +295,46 @@ clj-kondo 0 errors/0 warnings; cljfmt check clean.
 
 - added 3 steps to be addressed
 
-## Test-shaper review (sixth pass, 2026-12-15)
+## Test-shaper review (sixth pass, 2026-12-15) — intake
 
 - added 5 steps to be addressed; simplicity facet clean; earlier passes not re-reported
+
+## Test-shaper review (sixth pass, 2026-12-15)
+
+All five follow-ups addressed; test-only changes.
+
+- Fixed the reflog-spelling docstring in `create-revision-refs-fixture!`
+  (`git_fixtures.clj`): now writes HEAD@{0} / HEAD@{1}, matching
+  every test body (commit a6ed6dd had fixed only the git_test.clj
+  site). A review pass also caught that the first fix attempt used a
+  wrong brace spelling; corrected.
+- Abbreviation-source divergence recorded: one-line comments at both
+  sites (`git_test.clj` equivalence test; `cli_test.clj`
+  success-broadened-revisions test) explain that only the input SHA's
+  provenance differs (live-git oracle vs fixture binding); both call
+  fx/abbrev, so the prefix length still has one definition. Unifying
+  was rejected: each derivation exercises a different realistic input
+  source at no extra cost.
+- Commit-peel spelling reconciled via comments: cli_test keeps
+  `v1.0^{commit}` and git_test keeps `v1.0^{}`, marked at both sites as
+  deliberate distinct peel forms (bare `^{}` is the plan-pinned form;
+  explicit `^{commit}` pins the CLI case). Both spellings must peel to
+  the tagged commit, so the pair strengthens rather than contradicts
+  the coverage.
+- Blank-input branch in
+  `resolve-revision-unresolvable-inputs-give-one-line-errors`: kept
+  inline with a comment explaining why (the suite's assertion helpers
+  all key on verbatim inclusion of a known input; blank inputs have no
+  such helper analogue, and the inline branch keeps one fixture and one
+  doq). Extracting was rejected as adding a second fixture for two
+  assertions.
+- `live-commit-sha` now returns nil after asserting the oracle failure
+  (matching the existing oracle-helper convention), so a broken oracle
+  surfaces the explanatory assertion alone instead of a second
+  misleading equality failure against production. The code review
+  caught that the first attempt (`when-not` then a fall-through return)
+  did not take effect; restructured to an `if` whose failure branch
+  records the assertion and returns nil.
+
+Verified: `clj -M:test` and `bb test` green (120 tests, 574
+assertions); clj-kondo 0 errors/0 warnings; cljfmt check clean.

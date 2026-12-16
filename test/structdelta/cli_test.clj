@@ -106,6 +106,10 @@
   (testing "broadened forms equal the equivalent full-SHA CLI result"
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-revision-refs-fixture! td)
+            ;; Abbreviation-source note: the fixture binding is the
+            ;; input here (git_test.clj derives it from live git's
+            ;; HEAD instead); both call fx/abbrev, so the prefix
+            ;; length has one definition by design.
             abbrev    (fx/abbrev sha2)
             branch    (fx/run-git! repo "symbolic-ref" "--short" "HEAD")
             ;; The reflog form names commit 1, not the tip.
@@ -122,6 +126,9 @@
         ;; Commit-1 forms in the before position:
         (doseq [[label rev]
                 [["HEAD~1" "HEAD~1"]
+                 ;; Explicit ^commit} peel spelling; git_test.clj uses
+                 ;; the bare v1.0^{} form — deliberate distinct cases,
+                 ;; both must peel to the tagged commit.
                  ["tag with commit peel" "v1.0^{commit}"]
                  ["qualified tag ref" "refs/tags/v1.0"]
                  ["numeric reflog entry" "HEAD@{1}"]]]

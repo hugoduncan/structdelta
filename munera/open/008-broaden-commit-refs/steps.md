@@ -107,7 +107,7 @@
       configured remote with remote-tracking ref
 - [x] A1 equivalence tests (live git in same run): abbreviated SHA,
       `HEAD`, `HEAD~1`, `main~1`, `v1.0^{}`, qualified refs
-      (`refs/heads/main`, `refs/tags/v1.0`), `HEAD@0}`/`HEAD@1}`
+      (`refs/heads/main`, `refs/tags/v1.0`), `HEAD@{0}`/`HEAD@{1}`
 - [x] Decide tag/branch collision policy for
       `tag-and-branch-same-name-resolves-to-tag-succeeds`: qualify to
       `refs/tags/shared-name` (preferred) or invert expectation; record
@@ -249,7 +249,7 @@
 
 - [x] Fix stale brace-spelling comments: `git_test.clj` (~line 836) and
       `git_fixtures.clj` (`create-revision-refs-fixture!` docstring,
-      ~line 504) write unbraced reflog forms (close-brace suffix only) while the code uses the braced HEAD@0} / HEAD@1}
+      ~line 504) write unbraced reflog forms (close-brace suffix only) while the code uses the braced HEAD@{0} / HEAD@{1}
       specifiers; correct both and fix the "above uses the braced spelling" sentence
 - [x] Reword or honour the claim in
       `resolve-revision-equivalence-accepted-specifiers-succeeds` that
@@ -264,28 +264,28 @@
 
 ## Test-shaper review (sixth pass, 2026-12-15)
 
-- [ ] Fix the stale reflog-spelling docstring in `create-revision-refs-fixture!`
-      (`git_fixtures.clj` ~line 524): it still writes `HEAD@0}`/`HEAD@1}`
-      while all test bodies use the fully braced `HEAD@0}`/`HEAD@1}`; commit
+- [x] Fix the stale reflog-spelling docstring in `create-revision-refs-fixture!`
+      (`git_fixtures.clj` ~line 524): it still wrote the wrong brace spelling for the reflog specifiers (HEAD@{0}/HEAD@{1})
+      while all test bodies use the correct form; commit
       a6ed6dd fixed only the `git_test.clj` site, leaving contradictory
       spellings (consistency: fixtures/formatting)
-- [ ] Record why the abbreviation source differs between suites:
+- [x] Record why the abbreviation source differs between suites:
       `cli_test.clj/success-broadened-revisions-match-full-sha-run` derives
       its abbreviated SHA from the fixture binding (`fx/abbrev sha2`) while
       `git_test.clj/resolve-revision-equivalence-accepted-specifiers-succeeds`
       derives it from a live-git oracle; either unify or add a one-line
       comment at each site (consistency: data shapes/test abstractions)
-- [ ] Reconcile the commit-peel spelling for tag `v1.0`: `cli_test.clj` uses
+- [x] Reconcile the commit-peel spelling for tag `v1.0`: `cli_test.clj` uses
       `v1.0^{commit}` while `git_test.clj` uses `v1.0^{}`; steps.md/plan pin
       `v1.0^{}` as the peel specifier, so either switch the CLI case or mark
       the two as deliberate distinct cases with comments (consistency)
-- [ ] Make the blank-input branch in
+- [x] Make the blank-input branch in
       `resolve-revision-unresolvable-inputs-give-one-line-errors`
       (`git_test.clj` ~lines 908–921) consistent with the suite's error
       assertion helpers: extract the empty-string case into its own test or
       comment why this test deliberately inlines the idiom (consistency:
       assertion style/test abstractions)
-- [ ] Guard the return value of `live-commit-sha` (`git_test.clj`
+- [x] Guard the return value of `live-commit-sha` (`git_test.clj`
       ~lines 751–765): after a failed oracle precondition it still returns
       `(str/trim (:out r))` (empty string), producing a second, misleading
       equality failure against production; match the existing oracle-helper

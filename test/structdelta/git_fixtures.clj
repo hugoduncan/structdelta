@@ -521,7 +521,7 @@
 (defn create-revision-refs-fixture!
   "Create a git repo in dir with two commits on the default branch, so
   parent specifiers (branch~1 / HEAD~1) exist and HEAD has at least
-  two reflog entries (HEAD@0{} and HEAD@1{} differ; callers assert
+  two reflog entries (HEAD@{0} and HEAD@{1} differ; callers assert
   this precondition). A lightweight tag v1.0 is placed on commit 1.
   Returns {:repo :sha1 :sha2}.
 
