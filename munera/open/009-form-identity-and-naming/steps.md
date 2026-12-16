@@ -2,7 +2,7 @@
 
 ## Slice 1: metadata participates in change detection
 
-- [ ] Rewrite `form-value`'s `:meta` case to emit
+- [x] Rewrite `form-value`'s `:meta` case to emit
       `[:structdelta.core/meta <metadata-form> <annotated-form>]`
       (design concept 1, TD-02); update doc string — delete the "strip
       metadata" note, document the sentinel and its accepted collision

@@ -55,17 +55,18 @@
   collision with user-written (eval (quote ...)). #=(+ 1 2) is
   read-time evaluation, structurally different from the runtime form.
 
+  Metadata on forms (for example, metadata maps before a definition)
+  becomes
+  [:structdelta.core/meta <metadata-form> <annotated-form>], so it is
+  part of the form value and participates in change detection.
+
   Known limitation: a user-written vector of the exact shape
   [#{:structdelta.core/tagged-literal} tag form] would collide with
   the tagged-literal representation. Similarly, [:structdelta.core/fn
-  ...], [:structdelta.core/syntax-quote ...], and
-  [:structdelta.core/eval ...] could collide with user-written vectors
-  of the same shape. All are accepted as extreme edge cases unlikely
-  in real Clojure code.
-
-  Note: metadata on forms (e.g. ^{:doc \"...\"}) is stripped.
-  This is intentional scope exclusion per requirements, which list
-  configurable metadata treatment as out of scope."
+  ...], [:structdelta.core/syntax-quote ...], [:structdelta.core/eval
+  ...], and [:structdelta.core/meta ...] could collide with
+  user-written vectors of the same shape. All are accepted as extreme
+  edge cases unlikely in real Clojure code."
   [n]
   (case (node/tag n)
     :fn
@@ -78,8 +79,10 @@
       (into [tagged-literal-discriminator tag] forms))
 
     :meta
-    ;; Strip metadata, convert the last child (the annotated form)
-    (form-value (last (filtered-children n)))
+    ;; Metadata participates in change detection: keep both parts.
+    (let [children (filtered-children n)
+          vals (mapv form-value children)]
+      (into [:structdelta.core/meta] vals))
 
     :list
     (apply list (mapv form-value (filtered-children n)))

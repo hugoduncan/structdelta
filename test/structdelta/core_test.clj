@@ -238,8 +238,11 @@
     (let [r (structdelta.core/compare-top-level-forms
              "(def x 1)"
              "(def ^:private x 1)")]
-      (is (= 1 (count (:removed r))))
-      (is (= 1 (count (:added r)))))))
+      ;; Pin the content, not just counts: the edit must appear as a
+      ;; removal of the plain form and an addition of the metadata one.
+      (is (= [(list 'def 'x 1)] (:removed r)))
+      (is (= [(list 'def [:structdelta.core/meta :private 'x] 1)]
+             (:added r))))))
 
 (deftest compare-odd-map-does-not-throw
   (testing "odd-length map is handled without exception"
