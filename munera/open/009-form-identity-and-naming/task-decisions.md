@@ -27,7 +27,8 @@ project promotion unless stated otherwise.
   `:reader-macro`, `:meta`, `:unknown-head`) are fixed keywords, not
   namespaced values. They live only in output entries (not compared
   values), so there is no collision surface with user symbols; this
-  keeps the EDN entry schema plain.
+  keeps the EDN entry schema plain. Amended 2026-12-15 by TD-08 to add
+  `:reader-conditional`.
 
 - TD-05: The occurrence label counts identical unnamed forms within each
   output list separately (`:added` counted among `:added`, `:removed`
@@ -44,3 +45,14 @@ project promotion unless stated otherwise.
   QA4's degrade-through-conditionals ruling and the enumerable degrade
   rule from review finding F8; a finer-grained check inside conditionals
   would need nested traversal for no acceptance-criteria benefit.
+
+- TD-08: rewrite-clj 1.3.59 has no dedicated reader-conditional node tag
+  (verified): `#?(:clj ...)` parses as a `:reader-macro` node whose first
+  child is the token `?`, same tag as `#foo x` and `#?@[...]`. Reader
+  conditionals are therefore detected by that marker, typed `:reader-conditional`
+  in entries (a distinct sentinel from `:reader-macro`, which stays for
+  tagged literals), unnamed per QA7; a tagged literal literally named `?`
+  would misreport — accepted edge case. TD-07's "reader-conditional node"
+  uses the same marker. Position metadata note: top-level nodes carry
+  `{:row :col :end-row :end-col}` in metadata (`:start-pos` keys do not
+  exist), so R4's line range reads those keys directly.

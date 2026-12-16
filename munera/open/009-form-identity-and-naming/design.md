@@ -47,10 +47,30 @@ built here; it is named below.
    - **Type** (`R2`). For a list form whose head is a plain symbol, the
      type is that head as a keyword (`defn` → `:defn`). Non-list and
      non-symbol-head forms get fixed sentinel keywords, one per rewrite-
-     clj node tag: `:vector`, `:map`, `:set`, `:literal` (all token
-     kinds), `:reader-macro` (tagged literals), `:meta` (a top-level
-     metadata form), and `:unknown-head` for a list whose head is not a
-     plain symbol (e.g. `((fn [] 1))`). The sentinel set is enumerated,
+     clj top-level node shape: `:vector`, `:map`, `:set`, `:literal`
+     (all token kinds), `:reader-macro` (`#foo ...` tagged literals —
+     but see the note below), `:meta` (a top-level metadata form), and
+     `:unknown-head` for a list whose head is not a plain symbol (e.g.
+     `((fn [] 1))`).
+
+     Verified against rewrite-clj 1.3.59: it does NOT expose reader
+     conditionals as their own node tag — a top-level `#?(:clj ...)` is
+     a `:reader-macro` node whose first child token is `?`, the same tag
+     tagged literals (`#foo x`) carry, and `#?@[:a]` likewise. A
+     dedicated `:reader-conditional` sentinel therefore cannot be keyed
+     on node tag alone; it is derived from that marker (a top-level
+     `:reader-macro` node whose first child token is the symbol `?`).
+     Tagged literals with a literal name `?` would then misreport as
+     reader conditionals — an accepted edge case, consistent with the
+     existing sentinel-collision notes. Top-level reader conditionals
+     (including `#?(:clj (defn ...))`, so also definition-guarding
+     conditionals per QA7) get type `:reader-conditional` and are
+     unnamed; naming through conditionals stays out of scope (QA7). The
+     same marker drives the concept-5 `:incomplete` ns status, which
+     likewise keys on top-level reader-conditional nodes regardless of
+     node tag.
+
+     The sentinel set is enumerated,
      closed, and documented; any node shape outside it degrades to
      unnamed with its tag's sentinel rather than throwing. Keyword-
      conversion of user symbols cannot collide with the fixed sentinels
@@ -129,7 +149,8 @@ built here; it is named below.
    whose head is the plain symbol `ns`; if its name position holds a
    plain symbol, that symbol's name (as a string) is the namespace and
    status is `:plain`. If no such form exists: when the file contains
-   any top-level reader-conditional node, status is `:incomplete`
+   any top-level reader conditional (the same marker as concept 2 — a
+   top-level `:reader-macro` node starting with `?`), status is `:incomplete`
    (the ns may be hidden inside one — QA4); otherwise status is
    `:absent`. A candidate `ns` whose name position is not a plain
    symbol likewise degrades to absent namespace with `:incomplete`
@@ -180,10 +201,11 @@ be documented as such):
   also the only scope of leading-string doc extraction. A vector in the
   name position (malformed input only) degrades to unnamed rather than
   having its first element taken as a name.
-- **`ns`** — special-cased for namespace context; its name position
-  follows the same symbol rule but never contributes a form-level name
-  (the ns form itself is typed `:ns` and may also carry its own name in
-  entries for uniformity — decision: it does, first-argument symbol).
+- **`ns`** — special-cased for namespace context: the per-file
+  namespace (`:before`/`:after` blocks) is derived from the `ns` form by
+  concept 5's rule, never through this general naming machinery. The ns
+  form itself is NOT suppressed from entries: it appears as an ordinary
+  entry of type `:ns` whose name is its first-argument symbol (TD-06).
 
 Explicitly excluded, with reasons: `declare` (introduces no binding, so
 not definition-like), `defmethod`/`definline`/incubator variants (name
