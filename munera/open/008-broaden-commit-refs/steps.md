@@ -1,5 +1,27 @@
 # Steps: broaden accepted commit refs
 
+## Test-shaper review (ninth pass, 2026-12-15)
+
+- [ ] Extract the baseline validation block (~8 lines: parse stdout as
+      EDN map, assert `(map? form)`, assert `(seq (:files form))`) from
+      `success-broadened-revisions-match-full-sha-run` (`cli_test.clj`)
+      into a named helper (e.g. `assert-non-empty-diff-baseline!`), so the
+      test's arrange/act/assert structure is not buried under validation
+      guards before the first equivalence check (simplicity: locally
+      comprehensible)
+- [ ] Correct or remove `resolve-revision-success-result-carries-only-sha-key`
+      (`git_test.clj`): its comment claims full-map equality "cannot" pin
+      the key set, but `(is (= {:sha expected} result))` in the equivalence
+      test already fails on any extra key. Either delete the standalone test
+      (the equivalence test's map equality is the real pin) or keep it but
+      correct the comment to state its residual value is named documentation
+      of the invariant, not unique detection (economy: minimal redundant tests)
+- [ ] Return `{:tag "v1.0"}` from `create-revision-refs-fixture!`'s post
+      thunk (`git_fixtures.clj`), matching the idiom used by
+      `create-status-matrix-fixture!`, so consumers reference the tag name
+      via the fixture map instead of hardcoding `"v1.0"` in specifier tables
+      (consistency: data shapes)
+
 ## Test-shaper review (eighth pass, 2026-12-15)
 
 - [x] Assert non-empty baseline in `success-broadened-revisions-match-full-sha-run`

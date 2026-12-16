@@ -387,3 +387,7 @@ errors/0 warnings; cljfmt check clean.
 
 Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test`
 green; clj-kondo 0 errors/0 warnings; cljfmt check clean.
+
+## Test-shaper review (ninth pass, 2026-12-15)
+
+- added 3 steps to be addressed
