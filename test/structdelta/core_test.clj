@@ -344,6 +344,17 @@
         (is (= {:files []}
                (structdelta.core/diff-revision-range repo sha1 sha1)))))))
 
+(deftest diff-revision-range-broadened-form-equals-full-sha-succeeds
+  (testing "A2 at library level: HEAD~1 gives the same result as the full SHA"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! temp-dir)
+            via-full (structdelta.core/diff-revision-range repo sha1 sha2)
+            via-broad (structdelta.core/diff-revision-range repo "HEAD~1" sha2)]
+        (fx/assert-success via-full)
+        (fx/assert-success via-broad)
+        (is (= via-full via-broad)
+            "broadened form produces results identical to the full SHA")))))
+
 (deftest diff-revision-range-edited-clojure-file-gives-literal-diff-succeeds
   ;; Literal-content guard: unlike AC1, which checks the entry's :diff
   ;; against compare-top-level-forms (the oracle), this test pins the

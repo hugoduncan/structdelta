@@ -799,13 +799,27 @@
     ;; is whatever live git rev-parse does with the same input, taken
     ;; in this same test run (human ruling). On the success path the
     ;; result carries only {:sha s}; stderr warnings are not surfaced.
+    ;; Fixture precondition: git emits a non-blank warning on stderr for
+    ;; the collision; this is asserted below via independent plumbing.
+    ;; Note: no deterministic git-failing ambiguity is constructible —
+    ;; git rev-parse always resolves tag/branch collisions (tag wins)
+    ;; with a warning, never an error. See implementation.md.
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
             _                   (fx/run-git! repo "tag" "shared-name" sha1)
             _                   (fx/run-git! repo "branch" "shared-name" sha1)
+            ;; Assert git emitted a non-blank warning on stderr.
+            raw                 (fx/run-git-result repo "rev-parse" "--verify"
+                                                   "shared-name^{commit}" "--")
             result              (structdelta.git/resolve-revision
                                  repo "shared-name")
             live                (live-commit-sha repo "shared-name")]
+        ;; Fixture precondition: git warned about the ambiguity.
+        (is (zero? (:exit raw))
+            "precondition: git rev-parse succeeds on the ambiguous name")
+        (is (not (str/blank? (:err raw)))
+            "fixture precondition: git emitted a warning on stderr for the collision")
+        ;; structdelta does not surface the warning.
         (fx/assert-success result)
         (is (= #{:sha} (set (keys result)))
             "success carries only :sha, no warnings or diagnostics surfaced")

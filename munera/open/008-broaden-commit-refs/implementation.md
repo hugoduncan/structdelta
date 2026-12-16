@@ -112,3 +112,16 @@
 ## Implementation review (2026-12-15)
 
 - added 2 steps to be addressed
+
+## Follow-up steps (2026-12-15)
+
+- A1a strengthening: enhanced `resolve-revision-ambiguous-name-matches-live-git-succeeds`
+  to assert git emitted a non-blank warning on stderr for the `shared-name` collision
+  (fixture precondition via independent `run-git-result` plumbing). No deterministic
+  git-failing ambiguity is constructible: git rev-parse always resolves tag/branch
+  collisions (tag wins) with a warning, never an error. This was verified empirically
+  for both lightweight and annotated tag variants. Recorded in the test comment.
+- A2 letter: added `diff-revision-range-broadened-form-equals-full-sha-succeeds` in
+  `core_test.clj`, passing `HEAD~1` (broadened form) to `diff-revision-range` and
+  asserting the result equals the equivalent full-SHA run. This provides library-level
+  coverage of A2 rather than relying solely on CLI end-to-end tests.
