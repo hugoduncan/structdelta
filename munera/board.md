@@ -2,9 +2,9 @@
 
 ## Open
 
-- [ ] 009 - Form identity and naming in diff output (`open/009-form-identity-and-naming`)
-
 ## Closed
+
+- [x] 009 - Form identity and naming in diff output (`closed/009-form-identity-and-naming`)
 
 - [x] 008 - Broaden accepted commit refs to git rev-parse syntax (`closed/008-broaden-commit-refs`)
 - [x] 007 - CLI revision-range diff (`closed/007-cli-revision-range-diff`)
