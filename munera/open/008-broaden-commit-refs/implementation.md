@@ -215,3 +215,7 @@
 - Split `resolve-revision-ambiguous-name-matches-live-git-succeeds`: moved the result-shape invariant (`#{:sha}` key set) to a new test `resolve-revision-success-result-carries-only-sha-key` using HEAD as an unambiguous case. Removed the conditional stderr check from the delegation test (git-version-dependent, not a contract requirement).
 - Refactored `init-repo!` to call `configure-repo!` after git init; removed duplicate config calls so hermiticity settings have one definition.
 - Replaced `.contains ^String` with `str/includes?` in `assert-error-mentions-path` and `cli_test.clj/failure-outside-repo` for consistency with the project's substring-check idiom.
+
+## Test-shaper review (third pass, 2026-12-15)
+
+- added 9 steps to be addressed
