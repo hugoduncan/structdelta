@@ -32,8 +32,8 @@ AI coding agents.
 ## Usage
 
 Diff two revisions of the current git repository. Run from inside a
-repository or any subdirectory; revisions may be a commit SHA, tag, or
-branch name:
+repository or any subdirectory. Each revision may be any git revision
+that names one commit, such as a commit SHA, tag, branch, or HEAD:
 
 ```sh
 bb diff <before> <after>

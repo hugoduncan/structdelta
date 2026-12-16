@@ -78,3 +78,23 @@
 - Verification: `clj -M:test` and `bb test` both green (116 tests, 483
   assertions); `clj-kondo --lint src test` clean; `cljfmt check src test`
   clean.
+
+## Slice 2 implementation pass (2026-12-15)
+
+- CLI acceptance tests added (cli_test.clj): `success-broadened-revisions-
+  match-full-sha-run` asserts direct stdout equality between each of seven
+  broadened forms (in both endpoint positions) and the full-SHA baseline
+  run, with oracle guards (exit 0 and parsed EDN map baseline);
+  `failure-option-looking-revision` covers A3 at the CLI (`--help`,
+  `--upload-pack=evil` in both positions and `[form form]`): one
+  `structdelta:`-prefixed stderr line, empty stdout, exit 1. The pinned
+  `failure-bad-revision` match was already updated in slice 1.
+- Doc sweep: `changed-files-between` docstring (core.clj) and README usage
+  section reworded to "any git revision that names one commit". bb.edn
+  confirmed a no-op (no restricted-syntax assertion). Grep sweep across
+  README, bb.edn, src/, docs/ found no remaining narrow-syntax claims
+  outside munera task artifacts.
+- Slice-2 review findings fixed: baseline guard now parses stdout as an
+  EDN map (prevents equality-with-garbage vacuity); over-long line wrapped.
+- Verification: `clj -M:test` and `bb test` green (118 tests, 544
+  assertions); clj-kondo and cljfmt clean.

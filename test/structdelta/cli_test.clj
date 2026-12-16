@@ -70,6 +70,84 @@
         ;; Exactly one error line.
         (is (= 1 (count (filter seq (str/split-lines (:err r))))))))))
 
+(defn- cli-equivalence!
+  "Assert r meets the D-07 success shape and equals the oracle run:
+  exit 0, empty stderr, one EDN diff on stdout identical to the
+  full-SHA baseline. label identifies the case in failures."
+  [label baseline r]
+  (is (= 0 (:status r))
+      (str "exit 0 for broadened form (" label ")"))
+  (is (= "" (:err r)))
+  ;; One EDN diff on stdout, exactly equal to the full-SHA run.
+  (is (re-find #"\S\n\z" (:out r))
+      (str "stdout is one form for (" label ")"))
+  (is (= (:out baseline) (:out r))
+      (str "stdout identical to the full-SHA run (" label ")")))
+
+(deftest success-broadened-revisions-match-full-sha-run
+  ;; A2 at the CLI: each broadened revision form must give exit 0 with
+  ;; stdout identical to the CLI run that passes both endpoint full
+  ;; SHAs ("results identical", asserted directly). The fixture has
+  ;; two commits, tag v1.0 on commit 1, and at least two HEAD reflog
+  ;; entries.
+  (testing "broadened forms equal the equivalent full-SHA CLI result"
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-revision-refs-fixture! td)
+            abbrev  (subs sha2 0 7)
+            branch  (str/trim (fx/run-git! repo "symbolic-ref"
+                                           "--short" "HEAD"))
+            ;; The reflog form names commit 1, not the tip.
+            head-at-1 (fx/run-git! repo "rev-parse" "HEAD@{1}")
+            baseline (run-cli [sha1 sha2] repo)]
+        ;; Precondition guards on the oracle itself, so a broken
+        ;; baseline cannot make every comparison vacuously equal: it
+        ;; must succeed and its stdout must parse as an EDN diff map.
+        (is (= 0 (:status baseline)))
+        (is (map? (edn/read-string (:out baseline)))
+            "baseline stdout is a parsed EDN diff, not garbage")
+        (is (= sha1 head-at-1)
+            "fixture precondition: the reflog form names commit 1")
+        ;; Commit-1 forms in the before position:
+        (doseq [[label rev]
+                [["HEAD~1" "HEAD~1"]
+                 ["tag with commit peel" "v1.0^{commit}"]
+                 ["qualified tag ref" "refs/tags/v1.0"]
+                 ["numeric reflog entry" "HEAD@{1}"]]]
+          (cli-equivalence! label baseline (run-cli [rev sha2] repo)))
+        ;; Commit-2 forms in the after position:
+        (doseq [[label rev]
+                [["HEAD" "HEAD"]
+                 ["abbreviated SHA" abbrev]
+                 ["qualified branch ref" (str "refs/heads/" branch)]]]
+          (cli-equivalence! label baseline (run-cli [sha1 rev] repo)))))))
+
+(deftest failure-option-looking-revision
+  ;; A3 at the CLI: option-looking inputs are reported as unresolvable,
+  ;; not parsed as git options. Same D-07 shape as an ordinary bad ref:
+  ;; one stderr line prefixed "structdelta:", empty stdout, exit 1.
+  (testing "--help and --upload-pack=... fail with the revision error"
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (let [{:keys [repo sha1]} (fx/create-clj-change-fixture! td)]
+        ;; Each form in both argument positions, so option-looking
+        ;; input cannot slip through as either endpoint.
+        (doseq [form ["--help" "--upload-pack=evil"]
+                args [[sha1 form] [form sha1] [form form]]
+                :let [r (run-cli args repo)]]
+          (is (= 1 (:status r))
+              (str "exit 1 for option-looking arg: " (pr-str args)))
+          (is (= "" (:out r)))
+          (is (str/starts-with? (:err r) "structdelta: ")
+              (str "handled failure has structdelta prefix; got: "
+                   (:err r)))
+          ;; Exactly one error line naming the offending input.
+          (is (= 1 (count (filter seq (str/split-lines (:err r))))))
+          ;; The error names the option-looking input verbatim (the
+          ;; valid full SHA resolves, so it is not named).
+          (is (re-find (re-pattern (java.util.regex.Pattern/quote form))
+                       (:err r))
+              (str "error names the offending input; got: "
+                   (:err r))))))))
+
 (deftest failure-wrong-argument-count
   (testing "0, 1, and 3 args exit 1 with a usage line naming <before> <after>"
     ;; Argument count is checked before any discovery directory access,

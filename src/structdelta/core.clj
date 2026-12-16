@@ -169,8 +169,9 @@
   "List files changed between two revisions of a local git repository.
 
   Delegates to structdelta.git/changed-files: tree-to-tree comparison
-  with rename detection, revision resolution by full SHA, tag name, or
-  branch name. Returns {:files [...]} on success (entries carry
+  with rename detection. Each revision may be any git revision that
+  names one commit (for example a SHA, tag, branch, HEAD, or main~1).
+  Returns {:files [...]} on success (entries carry
   :status and :path, or :from/:to/:similarity for renames), or
   {:error msg} on expected failure. Never throws."
   [repo-path revision-a revision-b]

@@ -47,7 +47,7 @@
 
 ## Slice 2: CLI end-to-end and documentation sweep
 
-- [ ] A2 CLI tests: broadened forms give exit 0, one diff asserted equal
+- [x] A2 CLI tests: broadened forms give exit 0, one diff asserted equal
       to the CLI result of passing both endpoint full SHAs (direct
       equality, per A2's "results identical"); unresolvable revision
       gives one
@@ -55,13 +55,13 @@
       option-looking inputs fail the same way (A3 at CLI); update the
       pinned `revision not found: no-such-ref` match in
       `cli_test.clj/failure-bad-revision` to the new error wording
-- [ ] Update doc strings: namespace docs and `checkout-revision`,
+- [x] Update doc strings: namespace docs and `checkout-revision`,
       `changed-files` (`git.clj`), `changed-files-between`
       (`core.clj`); drop "abbreviated revision" wording per plan slice 2
       step 2
-- [ ] Update README and bb.edn task docs to describe broadened
+- [x] Update README and bb.edn task docs to describe broadened
       acceptance (simplified technical English)
-- [ ] Grep sweep: no stale "abbreviated SHA"/"full 40-hex only"
+- [x] Grep sweep: no stale "abbreviated SHA"/"full 40-hex only"
       restriction claims in tests, docs, or error strings
 
 ## Slice 3: dual-runtime verification and artifacts
