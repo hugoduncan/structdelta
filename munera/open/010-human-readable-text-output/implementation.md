@@ -33,3 +33,9 @@
   added to design-steps.md: renderer behaviour when `:revisions` is
   absent from the result map is unspecified (AC7 implies optional; D4
   assumes present). No scope questions raised.
+
+- 2026-12-16: ambiguity re-review (requirements frozen; design + decision
+  records only) — added 1 new design step: PD-01 still carries the stale
+  `:ref` nil-for-raw-SHA rule, contradicting D2/TD-10's verbatim-token
+  rule. No scope questions raised; no other inconsistencies found
+  (design-steps TD-05..TD-11 resolutions are consistent with design.md).

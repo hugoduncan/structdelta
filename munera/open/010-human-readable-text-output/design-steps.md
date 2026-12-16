@@ -2,6 +2,15 @@
 
 Actionable design-review findings. Check off when addressed.
 
+- [ ] **PD-01 stale `:ref`-nil rule contradicts TD-10/D2**: project-decisions.md
+  PD-01 still defines `:ref` as "the user-supplied revision string (`nil`
+  when the input was already a raw SHA)". D2 and TD-10 fixed the opposite
+  rule: `:ref` carries the input token verbatim in all cases, never nil on
+  success, with no SHA-vs-ref classification. PD-01 is the systura-promotion
+  record, so a consumer reading only it would implement the discarded rule.
+  Update PD-01's rationale to match TD-10 (keep both values; drop the nil
+  clause and any implication of input classification).
+
 - [x] **D2a threading gap**: D2a extends `git/resolve-pair` to carry
   per-side `:ref`, but `core/diff-revision-range` calls
   `resolve-pair` then `changed-files-by-sha`, so the user-input strings
