@@ -2,12 +2,12 @@
 
 ## Test-shaper review (eighth pass, 2026-12-15)
 
-- [ ] Assert non-empty baseline in `success-broadened-revisions-match-full-sha-run`
+- [x] Assert non-empty baseline in `success-broadened-revisions-match-full-sha-run`
       (`cli_test.clj`): after parsing the baseline stdout as EDN, assert
       `(seq (:files form))` so a fixture regression that produces an empty
       diff cannot make all equivalence checks pass vacuously (robustness:
       meaningful failures)
-- [ ] Replace the `(is true "skipped: ...")` in the sha256 skip path
+- [x] Replace the `(is true "skipped: ...")` in the sha256 skip path
       (`git_test.clj/resolve-revision-sha256-repository-resolves-succeeds`)
       with a non-passing marker (e.g. remove `is true`, keep only the
       println guard) so the skip is not counted as a passing assertion in

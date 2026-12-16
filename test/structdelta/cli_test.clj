@@ -117,10 +117,15 @@
             baseline  (run-cli [sha1 sha2] repo)]
         ;; Precondition guards on the oracle itself, so a broken
         ;; baseline cannot make every comparison vacuously equal: it
-        ;; must succeed and its stdout must parse as an EDN diff map.
+        ;; must succeed and its stdout must parse as an EDN diff map
+        ;; with at least one file entry (an empty diff would let all
+        ;; equivalence checks pass vacuously).
         (is (= 0 (:status baseline)))
-        (is (map? (edn/read-string (:out baseline)))
-            "baseline stdout is a parsed EDN diff, not garbage")
+        (let [form (edn/read-string (:out baseline))]
+          (is (map? form)
+              "baseline stdout is a parsed EDN diff, not garbage")
+          (is (seq (:files form))
+              "baseline diff is non-empty: fixture regression guard"))
         (is (= sha1 head-at-1)
             "fixture precondition: the reflog form names commit 1")
         ;; Commit-1 forms in the before position:

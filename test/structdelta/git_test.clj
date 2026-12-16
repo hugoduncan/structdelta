@@ -891,13 +891,12 @@
   (testing "A1b: a sha256 repository resolves and reports a 64-hex SHA"
     ;; Skip cleanly when this runtime's git lacks --object-format=sha256.
     ;; No skip mechanism precedent exists in this project, so the skip
-    ;; is an explicit test whose assertion states the reason; a println
-    ;; also logs it, so CI output shows the skip rather than an
-    ;; invisible green pass.
+    ;; is a println warning only: no assertion fires, so the test counts
+    ;; as passing with zero assertions and the skip appears in CI output
+    ;; (a placeholder `(is true ...)` would have counted as a real pass).
     (if-not (fx/git-supports-sha256?)
-      (do (println "WARNING: structdelta.git-test skipping sha256 acceptance:"
-                   "runtime git does not support --object-format=sha256")
-          (is true "skipped: runtime git does not support --object-format=sha256"))
+      (println "WARNING: structdelta.git-test skipping sha256 acceptance:"
+               "runtime git does not support --object-format=sha256")
       (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
         (let [{:keys [repo sha]}     (fx/create-single-commit-sha256-fixture! temp-dir)
               ;; Pin the premise: a sha256 repo yields 64-hex SHAs.

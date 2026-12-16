@@ -371,3 +371,19 @@ errors/0 warnings; cljfmt check clean.
 ## Test-shaper review (eighth pass, 2026-12-15)
 
 - added 2 steps to be addressed
+
+### Eighth-pass steps addressed (2026-12-15)
+
+1. `cli_test.clj/success-broadened-revisions-match-full-sha-run`: the
+   baseline precondition now parses the baseline stdout once, asserts it
+   is a map, and additionally asserts `(seq (:files form))` — an empty
+   diff from a fixture regression can no longer make all equivalence
+   checks pass vacuously.
+2. `git_test.clj/resolve-revision-sha256-repository-resolves-succeeds`:
+   removed the placeholder `(is true "skipped: ...")` from the sha256
+   skip path; only the println warning remains, so the skip is logged in
+   CI output but no longer counts as a passing assertion. Comment updated
+   to explain the zero-assertion pass behaviour.
+
+Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test`
+green; clj-kondo 0 errors/0 warnings; cljfmt check clean.
