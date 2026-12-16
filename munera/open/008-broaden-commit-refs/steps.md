@@ -124,3 +124,9 @@
       git to emit warnings, so a version that suppresses the warning causes
       a false failure. Either drop the precondition or make it informational
       rather than assertion-failing.
+
+## Test-shaper review (second pass, 2026-12-15)
+
+- [ ] Split `resolve-revision-ambiguous-name-matches-live-git-succeeds` to test one concern: the primary delegation contract (ambiguous name equals live git). Move the result-shape invariant (`#{:sha}` key set) to a separate test reusing any unambiguous case. Drop or relocate the conditional stderr check.
+- [ ] Refactor `init-repo!` in `git_fixtures.clj` to call `configure-repo!` after its `git init`, so the hermiticity config has a single definition. Currently `init-repo!` and `configure-repo!` each contain the same five config calls independently; they can drift silently.
+- [ ] Replace `.contains ^String` with `str/includes?` in `assert-error-mentions-path` (`git_fixtures.clj`) and in `cli_test.clj/failure-outside-repo`, for consistency with the project's dominant substring-check idiom.

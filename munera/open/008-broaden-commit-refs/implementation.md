@@ -205,3 +205,7 @@
   git to emit warnings; a git version that suppresses the collision
   warning should not cause a false test failure. Both runtimes green
   (119 tests, 566 assertions); clj-kondo and cljfmt clean.
+
+## Test-shaper review (2026-12-15, second pass)
+
+- added 3 steps to be addressed
