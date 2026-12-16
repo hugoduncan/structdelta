@@ -619,10 +619,10 @@
 
 ## Review follow-ups (post-eighteenth-pass implementation review, 2026-12-15)
 
-- [ ] Rename `checkout-revision-null-byte-checkout-dir-gives-error`
+- [x] Rename `checkout-revision-null-byte-checkout-dir-gives-error`
       to use `nul-byte` spelling, matching the new tests and the source
       function `nul-byte-in?` (consistency: naming)
-- [ ] In `prepare-checkout-dir`, move the eager `directory-not-empty?`
+- [x] In `prepare-checkout-dir`, move the eager `directory-not-empty?`
       check after the containment (`starts-with?`) check so a permission
       error on an inside-repo path does not preempt the more actionable
       "must not be inside" error (robustness: error precedence)

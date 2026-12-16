@@ -203,31 +203,36 @@
       ;; so callers can check one key regardless of which step failed.
       (if-let [err (:error pair)]
         err
-        (let [[repo-canonical checkout-canonical] pair
-              empty-check (directory-not-empty? checkout-dir)]
-          ;; Refuse when emptiness cannot be verified; a failed
-          ;; inspection is not proof the directory is empty.
-          (if (:error empty-check)
-            empty-check
-            (cond
-              (or (= checkout-canonical repo-canonical)
-                  (str/starts-with? checkout-canonical
-                                    (str repo-canonical fs/file-separator)))
-              {:error "checkout directory must not be inside the source repository"}
+        (let [[repo-canonical checkout-canonical] pair]
+          ;; Containment check first: a permission error on an inside-repo
+          ;; path should not preempt the more actionable "must not be inside"
+          ;; error.
+          (cond
+            (or (= checkout-canonical repo-canonical)
+                (str/starts-with? checkout-canonical
+                                  (str repo-canonical fs/file-separator)))
+            {:error "checkout directory must not be inside the source repository"}
 
-              empty-check
-              {:error "checkout directory already exists and is not empty"}
+            :else
+            (let [empty-check (directory-not-empty? checkout-dir)]
+              ;; Refuse when emptiness cannot be verified; a failed
+              ;; inspection is not proof the directory is empty.
+              (if (:error empty-check)
+                empty-check
+                (cond
+                  empty-check
+                  {:error "checkout directory already exists and is not empty"}
 
-              :else
-              ;; Track whether the directory pre-existed: when a failed
-              ;; checkout would otherwise leave partial state, only a
-              ;; directory that did not exist at check time is cleaned
-              ;; up; a pre-existing empty directory is caller-visible
-              ;; state and stays.
-              (let [created (create-checkout-dir! checkout-dir)]
-                (if (:error created)
-                  created
-                  (assoc created :repo-canonical repo-canonical))))))))))
+                  :else
+                  ;; Track whether the directory pre-existed: when a failed
+                  ;; checkout would otherwise leave partial state, only a
+                  ;; directory that did not exist at check time is cleaned
+                  ;; up; a pre-existing empty directory is caller-visible
+                  ;; state and stays.
+                  (let [created (create-checkout-dir! checkout-dir)]
+                    (if (:error created)
+                      created
+                      (assoc created :repo-canonical repo-canonical))))))))))))
 
 (defn- perform-checkout
   "Initialize repo, fetch revision, and checkout FETCH_HEAD in

@@ -971,7 +971,7 @@
     (is (nil? (structdelta.git/repo-root :foo)))
     (is (nil? (structdelta.git/repo-root nil)))))
 
-(deftest checkout-revision-null-byte-checkout-dir-gives-error
+(deftest checkout-revision-nul-byte-checkout-dir-gives-error
   (testing "checkout-revision: a NUL byte in checkout-dir returns {:error ...}, never throws"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       (let [{:keys [repo sha1]} (fx/create-simple-fixture! temp-dir)
