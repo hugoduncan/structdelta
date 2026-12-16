@@ -465,3 +465,28 @@ Verified: `clj -M:test` green (120 tests, 575 assertions); `bb test` green.
   polish items applied (stale docstring sentence reworded, comment
   indentation aligned). `bb fmt check`, `bb lint`, `clj -M:test`, and
   `bb test` all green.
+
+## Fourteenth-pass code-shaper follow-up implementation (2026-12-15)
+
+- **Step 1 (repo guard)**: `diff-revision-range` now checks
+  `git/repo-root` before resolving revisions; returns the standard
+  `<path>: not a git repository` error for non-repo directories. Test
+  `diff-revision-range-non-repo-dir-gives-error` added in core_test.clj.
+- **Step 2 (C locale + newline collapse)**: `run-git` env map now
+  carries `LC_ALL=C` and `LC_MESSAGES=C`. All three `perform-checkout`
+  error sites and the `diff-tree-by-sha` failure path collapse embedded
+  newlines via `(str/replace err #"\n+" " ")`.
+- **Step 3 (extract temp-dir lifecycle)**: Private `with-two-checkouts`
+  helper in core.clj encapsulates two-temp-dir creation, dual checkout,
+  callback invocation, and finally-block cleanup. The remaining
+  `diff-revision-range` body reads resolve → list → analyse at ≤3 levels.
+- **Step 4 (deduplicate resolve-pair)**: Public `resolve-pair` in git.clj
+  unifies the "resolve a; conditionally resolve b; merge errors" idiom
+  with consistent binding names. Private `diff-tree-by-sha` runs
+  diff-tree on resolved SHAs. Public `changed-files-by-sha` skips
+  re-resolution. `diff-revision-range` now uses `git/resolve-pair` +
+  `git/changed-files-by-sha`, eliminating redundant rev-parse spawns.
+  `changed-files` refactored to use the same helpers.
+- **Step 5 (rename parameter)**: `not-a-repo-error` parameter renamed
+  from `path` to `repo-path`.
+- All 123 tests pass on both JVM and bb; formatting clean.
