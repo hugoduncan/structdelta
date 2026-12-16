@@ -1,0 +1,61 @@
+# Steps: form identity and naming in diff output
+
+## Slice 1: metadata participates in change detection
+
+- [ ] Rewrite `form-value`'s `:meta` case to emit
+      `[:structdelta.core/meta <metadata-form> <annotated-form>]`
+      (design concept 1, TD-02); update doc string — delete the "strip
+      metadata" note, document the sentinel and its accepted collision
+      edge case alongside `:fn`/`:eval`/tagged-literal notes. Remove
+      stale strip wording from namespace docs if any.
+
+## Slice 2: descriptions, namespace context, new envelope
+
+- [ ] Inventory every existing test asserting on `compare-top-level-
+      forms` or `diff-revision-range :diff` output; record in
+      implementation.md (read-only step, may run before code edits)
+- [ ] Implement `describe-form`: closed type-sentinel set including
+      derived `:reader-conditional` via the `?`/`?@` first-child marker
+      (TD-04, TD-08); recognised head-symbol naming with metadata
+      skipping and unnamed degrade for non-symbol name positions
+      (PD-02); doc extraction — node `:meta` map `:doc`, else leading
+      string for `defn`/`defn-`/`defmacro` only (TD-03); location from
+      node `:row/:col/:end-row/:end-col`
+- [ ] Implement per-side namespace context
+      (`{:namespace ns-or-nil :ns-analysis plain|absent|incomplete}`;
+      TD-07), using the same reader-conditional marker
+- [ ] Rewire `top-level-forms` to (value, description) pairs (TD-01)
+      and `compare-top-level-forms` to return
+      `{:before :after :added :removed}` with entry maps carrying
+      always-present `:name :type :doc :location :occurrence`;
+      per-list occurrence indexing among identical unnamed forms
+      (TD-05); keep the `{:error msg}` path untouched; update doc
+      strings
+- [ ] Update all inventoried tests to the new shape and add acceptance
+      tests: named-defn entry fields with no full text (R1, R2, R4);
+      body-only / doc-only / metadata-only edits report removal +
+      addition (R5, R7); reformatting-only reports nothing (Q2);
+      unnamed-form occurrence labels incl. repeated identical forms
+      (R1, Q5); redefinitions all reported (R1); recognised head beyond
+      defn/def named (R1, R2, Q4); non-symbol head `:unknown-head`,
+      never named (R2); no-ns file `:absent`; `.cljc` reader-conditional
+      ns absent + `:incomplete` (R3, Q6); multi-line line ranges match
+      source; repeated calls equal incl. ordering (R7/QA5); invalid
+      source keeps existing convention (R6). Suite green under both
+      `clj -M:test` and `bb test`
+
+## Slice 3: diff-revision-range coverage and doc sweep
+
+- [ ] Add `diff-revision-range` test: same form name in two files is
+      distinguished by the enclosing entry's `:path`, not by description
+      fields (R3, R6); propagated `:diff` shape confirmed via the
+      literal-diff test updated in slice 2
+- [ ] Sweep user-facing text: `core.clj` doc strings, README diff-output
+      examples, docs/architecture.md — promote "Form identity and
+      matching rules" out of Deferred (labelling half done per PD-01),
+      cross-revision matching named as remaining follow-on
+
+## Slice 4: verification and artifacts
+
+- [ ] `clj -M:test` and `bb test` both green (exit 0)
+- [ ] Update this file's checkboxes, implementation.md, and commit
