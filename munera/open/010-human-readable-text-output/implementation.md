@@ -21,3 +21,8 @@
   consistency only) — added 2 new follow-up design steps: renderer
   function name inconsistent between Summary/D9 and D1; `:ref` shape for
   raw-SHA input contradicts itself between D2 example and D2a.
+
+- 2026-12-16: third review round (requirements frozen) — 1 new finding
+  added to design-steps.md: renderer behaviour when `:revisions` is
+  absent from the result map is unspecified (AC7 implies optional; D4
+  assumes present). No scope questions raised.

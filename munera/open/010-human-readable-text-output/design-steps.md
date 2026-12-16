@@ -54,3 +54,12 @@ Actionable design-review findings. Check off when addressed.
   → Resolved: TD-10; input token verbatim in all cases, no SHA-vs-ref
   classification; `:ref` non-nil on every successful resolution. Any
   collapse of ref==SHA is renderer presentation policy (D2).
+
+- [ ] **Renderer behaviour when `:revisions` is absent**: AC7 says the
+  header shows both revisions "when the result carries revision
+  identity", implying hand-built maps may omit `:revisions`. D4's
+  header rule assumes it is always present (short-SHA read from it),
+  and nothing states what `render-result` does when the key is missing:
+  skip the header, render an explicit marker (consistent with R4's
+  no-silent-degradation), or treat it as malformed. Pin the rule in D4
+  and reflect it in the renderer test outline (hand-built fixtures).
