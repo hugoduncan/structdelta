@@ -253,3 +253,8 @@ All nine third-pass steps addressed; no `src/` changes.
 
 Verified: `clj -M:test` and `bb test` green (120 tests, 588
 assertions); clj-kondo 0 errors/0 warnings; cljfmt check clean.
+
+- Test-shaper review (fourth facet pass): added 5 steps to be addressed;
+  note the earlier claim that
+  `resolve-revision-unresolvable-inputs-give-one-line-errors` "matched
+  the file's error-path naming family" is inaccurate (see new step).

@@ -1,5 +1,38 @@
 # Steps: broaden accepted commit refs
 
+## Test-shaper follow-ups (2026-12-15)
+
+- [ ] Make the A1a ambiguity fixture discriminating: tag and branch
+      `shared-name` both point at `sha1`, so any resolution outcome
+      equals every alternative pick and a wrong-precedence regression
+      passes green. Point the branch at a different commit (e.g.
+      `sha2`) as
+      `qualified-tag-ref-resolves-in-name-collision-succeeds` already
+      does; expected value stays live-git-derived
+- [ ] Extract a CLI failure-shape helper in `cli_test.clj` (sibling of
+      `cli-equivalence!`, e.g. `assert-cli-failure!`) asserting exit 1,
+      empty stdout, one `structdelta:`-prefixed stderr line, and message
+      inclusion; use it in `failure-outside-repo`, `failure-bad-revision`,
+      `failure-option-looking-revision`, and the pre-existing
+      `failure-wrong-argument-count`; switch the option-looking test's
+      `Pattern/quote`+`re-find` inclusion check to `str/includes?`
+- [ ] Resolve the naming contradiction in
+      `resolve-revision-unresolvable-inputs-give-one-line-errors`: its
+      comment states error-path tests end in `-gives-error`, but the
+      name does not, and implementation.md claims the rename matched the
+      family. Either rename to a `-gives-error` form or record why this
+      distinct suffix is deliberate (one line, one message, blank inputs)
+- [ ] Fix the fixture-notes comment in
+      `resolve-revision-equivalence-accepted-specifiers-succeeds`
+      ("three commits give branch~1"): `create-revision-refs-fixture!`
+      has exactly two commits, where `branch~1` is still valid
+- [ ] Complete the git-env hermiticity caveat in
+      `git_fixtures.clj` (`run-git-result`/`run-git!`): alongside
+      `GIT_DIR`, document that `GIT_WORK_TREE`, `GIT_INDEX_FILE`, and
+      `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_*`/`GIT_CONFIG_PARAMETERS`
+      also leak into fixtures and the code under test; optionally add a
+      suite-level guard failing fast when any of them is set
+
 ## Review follow-ups (third pass, 2026-12-15)
 
 - [x] Reconcile A4's CLI clause ("one error naming the input, per D-07
