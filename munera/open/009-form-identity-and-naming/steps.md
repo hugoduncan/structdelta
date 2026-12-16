@@ -11,27 +11,27 @@
 
 ## Slice 2: descriptions, namespace context, new envelope
 
-- [ ] Inventory every existing test asserting on `compare-top-level-
+- [x] Inventory every existing test asserting on `compare-top-level-
       forms` or `diff-revision-range :diff` output; record in
-      implementation.md (read-only step, may run before code edits)
-- [ ] Implement `describe-form`: closed type-sentinel set including
+      implementation.md (done; see implementation.md 2026-12-15/16 entry)
+- [x] Implemented as `describe-node` (+ helpers): closed type-sentinel set including
       derived `:reader-conditional` via the `?`/`?@` first-child marker
       (TD-04, TD-08); recognised head-symbol naming with metadata
       skipping and unnamed degrade for non-symbol name positions
       (PD-02); doc extraction — node `:meta` map `:doc`, else leading
       string for `defn`/`defn-`/`defmacro` only (TD-03); location from
       node `:row/:col/:end-row/:end-col`
-- [ ] Implement per-side namespace context
+- [x] Implemented per-side namespace context
       (`{:namespace ns-or-nil :ns-analysis plain|absent|incomplete}`;
       TD-07), using the same reader-conditional marker
-- [ ] Rewire `top-level-forms` to (value, description) pairs (TD-01)
+- [x] Rewired `top-level-forms` to (value, description) pairs (TD-01)
       and `compare-top-level-forms` to return
       `{:before :after :added :removed}` with entry maps carrying
       always-present `:name :type :doc :location :occurrence`;
       per-list occurrence indexing among identical unnamed forms
       (TD-05); keep the `{:error msg}` path untouched; update doc
       strings
-- [ ] Update all inventoried tests to the new shape and add acceptance
+- [x] Updated all inventoried tests to the new shape and added acceptance
       tests: named-defn entry fields with no full text (R1, R2, R4);
       body-only / doc-only / metadata-only edits report removal +
       addition (R5, R7); reformatting-only reports nothing (Q2);
@@ -42,7 +42,7 @@
       ns absent + `:incomplete` (R3, Q6); multi-line line ranges match
       source; repeated calls equal incl. ordering (R7/QA5); invalid
       source keeps existing convention (R6). Suite green under both
-      `clj -M:test` and `bb test`
+      `clj -M:test` and `bb test` (146 tests, 701 assertions, both runtimes)
 
 ## Slice 3: diff-revision-range coverage and doc sweep
 
