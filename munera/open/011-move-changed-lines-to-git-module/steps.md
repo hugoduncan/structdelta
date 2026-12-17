@@ -55,3 +55,22 @@
       any drift from the move (AC4); record counts in implementation.md
 - [x] Grep sweep: no stale `changed-lines-result` references in src/; doc
       strings current
+
+## Review advisory batch (2026-12-16)
+
+- [x] TTR-01 — add unit-level pins for changed-lines-by-sha guard-widening
+      error paths (NUL-byte repo path, non-existent directory): two deftests
+      in git_test.clj asserting non-nil :error with no throw; no production
+      changes
+- [x] TS-1 — rewrite the R5a mode+content test to use
+      fx/create-two-commit-fixture! ([thunk false] self-staging form), all
+      assertions preserved
+- [x] CS-01 — extend the structdelta.git ns docstring to mention changed
+      line range reporting
+- [x] RTD-01 — add changed-lines-by-sha to the git-support bullet in
+      mementum/state.md (bullet only; wider state.md staleness out of scope)
+
+Excluded from this batch: M-01 (R01/CS-03 redundant `(str out)`), CS-02
+(one-line comment drift) — both mechanical class, never authorise work.
+Test-shaper `?` metacharacter note and R5b pathspec-value gap rejected by
+the reviewing report; not findings.

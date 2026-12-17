@@ -1165,6 +1165,25 @@
        (structdelta.git/changed-files (str "/tmp" nul "/repo") "a" "b")
        #"not a git repository"))))
 
+(deftest changed-lines-by-sha-nul-byte-repo-path-gives-error
+  ;; TTR-01: unit-level pin of the guard-widening error paths (D2, TD-
+  ;; 04). run-git catches NUL bytes and missing directories, so
+  ;; changed-lines-by-sha surfaces an error instead of throwing.
+  (testing "changed-lines-by-sha: a NUL byte in repo-path returns {:error ...}, never throws"
+    (let [nul (str (char 0))]
+      (fx/assert-error-matching
+       (structdelta.git/changed-lines-by-sha
+        (str "/tmp" nul "/repo") "a" "b" "file.txt")
+       #"argument contains NUL byte"))))
+
+(deftest changed-lines-by-sha-nonexistent-dir-gives-error
+  ;; TTR-01: run-git rejects non-existent directories before spawning.
+  (testing "changed-lines-by-sha: a non-existent directory returns {:error ...}, never throws"
+    (fx/assert-error-matching
+     (structdelta.git/changed-lines-by-sha
+      "/tmp/structdelta-no-such-dir-011" "a" "b" "file.txt")
+     #"not a directory")))
+
 (deftest resolve-pair-carries-refs-verbatim-succeeds
   ;; Task 010 D2a / PD-01 / TD-10: each side records the user input
   ;; string verbatim alongside its resolved SHA. A raw SHA input is
@@ -1253,25 +1272,24 @@
   (testing "mode + content change reports real line ranges"
     (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
       ;; One commit changes both the mode bit and one line of content.
-      (let [repo (fx/init-repo! (str temp-dir "/repo"))]
-        (fx/write-file! repo "notes.md" "l1\nl2\n")
-        (fx/run-git! repo "add" ".")
-        (fx/run-git! repo "commit" "-q" "-m" "first commit")
-        (let [sha1 (fx/run-git! repo "rev-parse" "HEAD")]
-          (fx/write-file! repo "notes.md" "l1\nL2\n")
-          (fx/run-git! repo "add" ".")
-          ;; Stage the mode bit on top of the content edit.
-          (fx/run-git! repo "update-index" "--chmod=+x" "notes.md")
-          (fx/run-git! repo "commit" "-q" "-m" "mode and content")
-          (let [sha2   (fx/run-git! repo "rev-parse" "HEAD")
-                result (structdelta.git/changed-lines-by-sha
-                        repo sha1 sha2 "notes.md")]
+      ;; The second thunk stages via update-index --chmod, so it self-
+      ;; stages and the helper skips git add ([thunk false]).
+      (let [{:keys [repo sha1 sha2]}
+            (fx/create-two-commit-fixture!
+             temp-dir
+             #(fx/write-file! % "notes.md" "l1\nl2\n")
+             [(fn [repo-dir]
+                (fx/write-file! repo-dir "notes.md" "l1\nL2\n")
+                (fx/run-git! repo-dir "update-index" "--chmod=+x" "notes.md"))
+              false])
+            result (structdelta.git/changed-lines-by-sha
+                    repo sha1 sha2 "notes.md")]
 
-            (fx/assert-success result)
-            (is (= [{:old-start 2 :old-count 1
-                     :new-start 2 :new-count 1}]
-                   (:lines result))
-                "mixed mode+content diff reports the content hunk")))))))
+        (fx/assert-success result)
+        (is (= [{:old-start 2 :old-count 1
+                 :new-start 2 :new-count 1}]
+               (:lines result))
+            "mixed mode+content diff reports the content hunk")))))
 
 (deftest changed-lines-by-sha-metacharacter-path-is-literal-succeeds
   ;; Task 011 R5b: a filename containing glob metacharacters or a

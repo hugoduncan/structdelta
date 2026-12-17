@@ -24,3 +24,17 @@
   clj -M:test and bb test all green — 187 tests, 879 assertions, on both
   runtimes.
 - No stale changed-lines-result references remain in src/ or test/.
+
+## Review advisory batch (2026-12-16)
+
+- Advisory corrections landed as one commit: TTR-01 (two guard-path pin
+  deftests for changed-lines-by-sha), TS-1 (R5a test rebuilt on
+  create-two-commit-fixture!), CS-01 (ns docstring), RTD-01 (state.md git
+  bullet). M-01/CS-02 excluded as mechanical; no requirements/design change.
+- Obstacle: `poly test :dev` refuses to run — not a Polylith workspace (no
+  workspace.edn); same situation recorded in closed task 009. Equivalent
+  dev-alias suites ran instead.
+- Verification: bb fmt check clean; bb lint 0 errors/warnings; bb test and
+  clj -M:test and clj -M:dev:test all green — 189 tests, 885 assertions
+  (up from 187/879 by the two TTR-01 deftests). Working diff confined to
+  git.clj ns docstring, git_test.clj, mementum/state.md and task artifacts.

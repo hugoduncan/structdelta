@@ -1,7 +1,8 @@
 (ns structdelta.git
   "Read-only queries against a local git repository: shallow checkout of a
   single revision, revision resolution (any git revision naming one commit),
-  and listing files changed between two revisions."
+  listing files changed between two revisions, and reporting changed line
+  ranges for one path between two resolved revisions."
   (:require [babashka.fs :as fs]
             [babashka.process :as process]
             [clojure.string :as str]))
