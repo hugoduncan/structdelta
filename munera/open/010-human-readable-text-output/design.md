@@ -20,8 +20,10 @@ Three additions, all additive to the existing EDN contract:
    exposing `(render-result result) -> string`, consuming only the
    in-memory result map (R5, R6). The CLI gains flag parsing
    (`--format text` / `-f text`, any position; `--help`; unknown format
-   = one stderr line, exit 1) and selects between `pr-str` of the EDN
-   form and `(text/render-result result)` (D3).
+   = one stderr line, exit 1) via `org.babashka/cli` — built into
+   Babashka as of bb v1.62.0 and added to `deps.edn` for JVM runs —
+   and selects between `pr-str` of the EDN form and
+   `(text/render-result result)` (D3).
 
 No existing behaviour changes apart from the accepted additive schema
 keys. The renderer is a leaf: no git, no file reads, no evaluation.
@@ -34,8 +36,9 @@ keys. The renderer is a leaf: no git, no file reads, no evaluation.
   `render-result` (full text string for a whole result map) and
   `render-entry` (one file entry's lines), the latter used by
   tests for fixture-level pinning. Everything else private.
-- `structdelta.cli` gains a private argument-splitting step and a
-  format dispatch; `run` keeps its never-throws contract.
+- `structdelta.cli` delegates flag parsing to `org.babashka/cli`
+  (D3) and gains only the format dispatch; `run` keeps its
+  never-throws contract.
 - `structdelta.core/diff-revision-range` gains only the `:revisions`
   key assembly (D2).
 
@@ -88,22 +91,38 @@ no extra git calls):
 (Exact side-key names for the per-side `:ref` follow whatever shape
 D2a lands; the assembly point and data source are fixed by this note.)
 
-### D3 — CLI flag parsing
+### D3 — CLI flag parsing (org.babashka/cli)
 
-A small private `split-args`:
+Flag parsing uses `org.babashka/cli {:mvn/version "0.12.92"}` (user
+decision 2026-12-16). It is **built into Babashka** (no install needed
+under bb — it has shipped in the bb binary since v1.62.0), so the
+dependency line exists only for JVM runs:
 
-- Extracts one of `--format <v>`, `--format=<v>`, `-f <v>` from any
-  position; remaining positional args must be exactly two.
-- **Help exit status (review follow-up):** `-h`/`--help` prints usage
-  to stdout and returns 0 **only when the invocation is otherwise
-  well-formed** — i.e. no other arguments failed validation. A help
-  flag combined with a malformed invocation (bad format value, wrong
-  positional count) prints the error per the rules below and exits 1;
-  usage text is not shown as a success path over an error. This keeps
-  "help after a mistake" from reading as success. Usage lists both
-  formats and shows the flag syntax.
-- Unknown/missing format value → one stderr line, exit 1 (existing
-  convention). Format validation happens before any git work.
+- `deps.edn`: add `org.babashka/cli {:mvn/version "0.12.92"}`.
+- The `bb diff` task's arg handling routes through `cli/parse-opts`
+  (or `cli/*command-line-args*` coersion) rather than the hand-written
+  loop; the earlier hand-rolled `split-args` design is superseded.
+
+Semantics retained from the earlier draft, now expressed in cli terms:
+
+- **Format spec**: one spec key for `--format`, accepting `-f`,
+  `--format <v>` and `--format=<v>` in any position; remaining
+  positional args must be exactly two (`<before> <after>`).
+- **Help support is built in**: `-h`/`--help` printing of usage text is
+  provided by `org.babashka/cli`; no hand-written usage listing or help
+  branch. The printed usage comes from the task/doc strings supplied to
+  the parser.
+- **Unknown format value** → one stderr line, exit 1 (existing
+  convention): validation of the format value happens before any git
+  work and produces the same single-error-line failure as today. Note
+  that `org.babashka/cli` reports parse problems its own way; the CLI
+  layer maps any invalid invocation to the one-line error, preserving
+  the never-throws / exit-1 contract.
+- **Help exit status**: `-h`/`--help` prints usage and exits 0 **only
+  when the invocation is otherwise well-formed**; combined with a
+  malformed invocation it takes the error path (TD-08). Since cli owns
+  help printing, this rule is realised by checking positional/format
+  validity around the parse rather than by a hand-written flag loop.
 - Absent flag → `edn`, byte-identical to today's output apart from the
   additive `:revisions` key (AC1 pins this).
 

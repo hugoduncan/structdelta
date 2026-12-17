@@ -33,14 +33,16 @@ No existing behaviour changes beyond the accepted additive schema keys
    conditions (D8) render as visible lines/header suffixes, never
    silence.
 
-4. CLI format selection (D3). A private `split-args` extracts
-   `--format <v>` / `--format=<v>` / `-f <v>` from any position and
-   the remaining positional args must be exactly two. Format validation
-   precedes repository discovery. `-h`/`--help` prints usage to stdout
-   and returns 0 only when the rest of the invocation validates; a help
-   flag with a malformed invocation prints the error and exits 1 (D3,
-   TD-08). Absent flag → `edn`, output byte-identical to today apart
-   from additive `:revisions` (AC1). Dispatch: `pr-str` vs
+4. CLI format selection (D3). Flag parsing uses
+   `org.babashka/cli {:mvn/version "0.12.92"}` — built into Babashka,
+   added to `deps.edn` for JVM runs. One spec key accepts `-f`,
+   `--format <v>`, `--format=<v>`; positionals must be exactly two;
+   `-h`/`--help` usage comes from cli's built-in help support. Format
+   validation precedes repository discovery. Help returns 0 only when
+   the rest of the invocation validates; a help flag with a malformed
+   invocation prints the error and exits 1 (D3, TD-08). Absent flag →
+   `edn`, output byte-identical to today apart from additive
+   `:revisions` (AC1). Dispatch: `pr-str` vs
    `(text/render-result result)`. `run` keeps its never-throws
    contract.
 
@@ -151,15 +153,17 @@ Steps:
 
 Steps:
 
-1. Add private `split-args` to `structdelta.cli` per D3: extract
-   `--format <v>` / `--format=<v>` / `-f <v>` from any position;
-   remaining positionals must be exactly two; validate the format value
-   against `#{edn text}` before repo discovery; `-h`/`--help` prints
-   usage (both formats, flag syntax) and returns 0 only when the rest
-   validates, else the error path exits 1 (TD-08). Check: CLI unit
-   tests — both flag positions plus `--format=text`; unknown value →
-   exit 1 with one stderr line; help well-formed vs help-with-malformed
-   exit statuses (AC2/AC5); default invocation unchanged (AC1).
+1. Wire `org.babashka/cli` into `structdelta.cli` per D3 (add the dep
+   to `deps.edn`; bb has it built in): one spec key accepts `-f`,
+   `--format <v>`, `--format=text`; remaining positionals must be
+   exactly two; validate the format value against `#{edn text}` before
+   repo discovery; help comes from cli's built-in support and returns 0
+   only when the rest validates, else the error path exits 1 (TD-08).
+   Map any invalid invocation to the one-line error + exit 1 contract.
+   Check: CLI unit tests — both flag positions plus `--format=text`;
+   unknown value → exit 1 with one stderr line; help well-formed vs
+   help-with-malformed exit statuses (AC2/AC5); default invocation
+   unchanged (AC1).
 2. Wire format dispatch in `run`: absent flag prints today's EDN output
    (now including additive `:revisions`), `-f text` prints
    `(text/render-result result)` via the existing println; keep

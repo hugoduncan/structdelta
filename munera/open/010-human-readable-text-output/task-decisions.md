@@ -88,3 +88,15 @@ must be total; missing optional key is not corruption). Consistent with
 TD-10's boundary: identity presentation lives in the renderer, data
 contract keeps `:revisions` optional. Recorded in design.md D4/D8 and
 the renderer test outline.
+
+## TD-12: CLI flag parsing uses org.babashka/cli
+
+User decision 2026-12-16. Replaces the hand-written `split-args` loop:
+use `org.babashka/cli {:mvn/version "0.12.92"}`, which is built into
+Babashka (no install under bb) and provides built-in help support, so
+the usage listing and `-h`/`--help` handling come from the library. The
+dep line exists only for JVM runs (`deps.edn`). CLI-level contract is
+unchanged: exactly two positional revisions; unknown format → one
+stderr line + exit 1; help exits 0 only on an otherwise well-formed
+invocation (TD-08 still holds, realised around the parse); `run`
+never throws. Recorded in design.md Summary/D1/D3 and plan/steps slice 4.

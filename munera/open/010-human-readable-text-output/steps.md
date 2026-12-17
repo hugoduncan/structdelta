@@ -58,10 +58,11 @@
 
 ## Slice 4: CLI format selection and integration coverage
 
-- [ ] Private `split-args` in `structdelta.cli`: `--format <v>` /
-      `--format=text` / `-f <v>` any position; exactly two remaining
-      positionals; format validated before repo discovery; usage lists
-      both formats (D3)
+- [ ] `org.babashka/cli` wiring in `structdelta.cli`: add
+      `org.babashka/cli {:mvn/version "0.12.92"}` to `deps.edn` (built
+      into bb); one spec key for `-f` / `--format <v>` / `--format=text`,
+      exactly two remaining positionals; format validated before repo
+      discovery; help from cli's built-in support (D3)
 - [ ] Help semantics: `-h`/`--help` prints usage and exits 0 only when
       the rest of the invocation validates; malformed + help → error,
       exit 1 (TD-08); unknown format → one stderr line, exit 1
