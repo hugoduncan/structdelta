@@ -181,8 +181,9 @@
   "Definition heads taking optional metadata, then a plain-symbol name,
   then an optional post-name string docstring (the real Clojure
   position; 2026-12-16 ruling). Also the only scope of string doc
-  extraction (TD-03)."
-  '#{defn defn- defmacro})
+  extraction (TD-03). Midje's deftest mirrors defn's shape, so it is
+  a docstring-taking head (task 012 PD-05)."
+  '#{defn defn- defmacro deftest})
 
 (def ^:private named-heads
   "Union of heads recognised for entry naming: value-binding heads,

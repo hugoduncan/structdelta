@@ -202,6 +202,41 @@
                 (:added (structdelta.core/compare-top-level-forms
                          "" "((fn [] 1))")))))))
 
+(deftest compare-deftest-is-a-named-docstring-head-succeeds
+  ;; Midje's (deftest name "optional docstring" ...) mirrors defn, so
+  ;; deftest is a recognised docstring-taking head (task 012 PD-05).
+  (testing "AC1: post-name string is claimed as the doc"
+    (is (= [{:name "foo" :type :deftest :doc "doc"}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(deftest foo \"doc\" (is (= 1 1)))"))))))
+  (testing "AC2: post-name string wins over ^{:doc} metadata"
+    (is (= [{:name "foo" :type :deftest :doc "s"}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(deftest ^{:doc \"m\"} foo \"s\" body)"))))))
+  ;; NB: a legacy leading string wins over a pre-name ^{:doc} in the
+  ;; current code (pre-name-walk's :meta branch prefers inner-doc),
+  ;; contrary to the TD-09 wording. Pre-existing for defn; not fixed
+  ;; here (out of scope, AC4). Tracked as task follow-up.
+  (testing "AC2: a legacy leading string is claimed with a pre-name ^{:doc}"
+    (is (= [{:name "foo" :type :deftest :doc "legacy"}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(deftest \"legacy\" ^{:doc \"m\"} foo body)"))))))
+  (testing "AC2: leading string is claimed when no post-name or ^{:doc}"
+    (is (= [{:name "foo" :type :deftest :doc "legacy"}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(deftest \"legacy\" foo body)"))))))
+  (testing "AC3: non-symbol name position degrades to unnamed, no doc"
+    (doseq [src ["(deftest [a b] (is (= 1 1)))"
+                 "(deftest \"x\" (is (= 1 1)))"]]
+      (let [entries (map #(select-keys % [:name :type :doc])
+                         (:added (structdelta.core/compare-top-level-forms
+                                  "" src)))]
+        (is (= [{:name nil :type :deftest :doc nil}] entries) src)))))
+
 (deftest compare-prefix-node-types-follow-the-wrapped-form-succeeds
   ;; Task 010 follow-up (TD-14): prefix-operator nodes report the
   ;; type of their wrapped form, so `'[0]` is not misreported as

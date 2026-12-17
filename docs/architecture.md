@@ -31,7 +31,10 @@ a closed set of rules, recorded as project decisions (PD-01, PD-02):
 - Name: a fixed, closed set of recognised head symbols — value-binding
   heads (`def`, `defonce`, `defmulti`, `defprotocol`, `deftype`,
   `defrecord`), docstring definition heads (`defn`, `defn-`,
-  `defmacro`), and `ns`. The name is the first plain symbol after any
+  `defmacro`, `deftest`), and `ns`. Midje's `deftest` takes
+  `(deftest name "optional docstring" ...)`, mirroring `defn`, so it is
+  recognised as a docstring definition head (task 012, PD-05); test
+  forms appear as named entries with their docs claimed. The name is the first plain symbol after any
   intervening metadata (and, for legacy hand-crafted input, at most one
   leading string). Unrecognised or non-symbol heads, and forms
   whose name position is not a plain symbol, stay unnamed.
