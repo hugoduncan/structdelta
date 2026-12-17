@@ -108,9 +108,13 @@ The forced-failure tests currently in `core_test.clj` use `with-redefs` on
 1. **Move** the git-diff-failure test, the newline-in-path one-line error
    test (now calling `git/changed-lines-by-sha`), and the mode-change /
    empty-file-add-delete edge-case coverage into `git_test.clj`, using the
-   existing `fx/with-git-diff-shim` fixture (it already rebinds
-   `babashka.process/shell` by content match, which keeps working because
-   `run-git` resolves `process/shell` at call time). Every forced-failure
+   `fx/with-git-diff-shim` fixture, extended per TD-07: it rebinds
+   `babashka.process/shell` by content match (unchanged), and each matched
+   call is now recorded as `{:opts opts-map :argv argv-rest}` in
+   `*git-diff-shim-calls*`, so path-sensitive tests can force failures for
+   a specific pathspec and count matches per path. The newline-in-path test
+   reads argv from the recording to fire conditionally and asserts fired
+   exactly 1; R5b likewise keys on the recorded argv. Every forced-failure
    test asserts its shim fired — no vacuous passes (R5).
 2. **Add** the two named cases R5 requires at the new home:
    - R5a: a mode change *combined with content changes* reports real line

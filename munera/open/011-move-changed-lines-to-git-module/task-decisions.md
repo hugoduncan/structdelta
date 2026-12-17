@@ -71,3 +71,25 @@ check; the wording mis-cites its basis but does not change its conclusion
 (no counter-indication found). Left in place rather than rewritten, per the
 append-only convention for implementation/decision logs; flagged here so no
 later reader treats it as authoritative.
+
+## TD-07 (design review): extend `with-git-diff-shim` to record argv; confirm TD-05 and TD-04
+
+Design review found the fixture could not support two migrated tests
+(path-conditional failure forcing for the newline-in-path test, per-pathspec
+sensitivity for R5b) because it records only opts maps. Human owner decision
+(2026-12-16): extend the shared fixture rather than write bespoke
+`with-redefs` for those two tests — one shim idiom across all migrated tests;
+the extension is additive (handler signature unchanged; each matched call is
+recorded as `{:opts opts :argv argv}` in `*git-diff-shim-calls*`), so existing
+consumers are unaffected apart from reading the new record shape.
+
+Same pass confirmed two existing decisions to close review items:
+
+- **TD-05 confirmed**: AC5's anti-duplication scope is spawn options and
+  environment hygiene; the two-line `one-line` helper is duplicated in
+  `structdelta.git` rather than extracted into a shared util namespace.
+- **TD-04/D2 confirmed**: error-text drift at the missing-repository boundary
+  (`run-git`'s "not a directory: …" vs today's spawn-exception text) is
+  permitted by R4's shape guarantee; no compat shim is added to pin the old
+  wording. This implements the human owner's earlier R4 ruling (see
+  `requirements.md` R4 and `requirements-questions.md`).

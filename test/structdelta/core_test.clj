@@ -1387,7 +1387,7 @@
             (is (seq @fx/*git-diff-shim-calls*)
                 "the locale-capturing shim matched at least one git diff call")
             (fx/assert-success result)
-            (doseq [opts @fx/*git-diff-shim-calls*]
+            (doseq [{:keys [opts]} @fx/*git-diff-shim-calls*]
               (is (= "C" (get-in opts [:env "LC_ALL"]))
                   "git diff runs with LC_ALL=C so its wording is English")
               (is (= "C" (get-in opts [:env "LC_MESSAGES"]))

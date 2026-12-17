@@ -103,8 +103,9 @@
   always passes through. Bindings reset per expansion:
   *git-diff-shim-fired* counts matched calls (so an under-matching shim
   self-diagnoses via a positive-count assertion) and
-  *git-diff-shim-calls* collects each matched call's opts map for
-  inspection."
+  *git-diff-shim-calls* collects each matched call as {:opts opts-map
+  :argv argv-rest} for inspection, so tests can force failures or count
+  matches per pathspec (task 011 TD-07)."
   [handler & body]
   `(let [real-shell# babashka.process/shell
          fired#      (volatile! 0)
@@ -113,15 +114,16 @@
                *git-diff-shim-calls* calls#]
        (with-redefs [babashka.process/shell
                      (fn [& args#]
-                       (let [opts# (first args#)]
+                       (let [opts# (first args#)
+                             argv# (vec (next args#))]
                          (if (and (map? opts#)
-                                  (git-diff-command? (next args#)))
+                                  (git-diff-command? argv#))
                            (do
                              (vswap! fired# inc)
-                             ;; Record the opts map, so callers
+                             ;; Record opts and argv, so callers
                              ;; inspecting *git-diff-shim-calls* read
-                             ;; env settings directly.
-                             (vswap! calls# conj opts#)
+                             ;; env settings or pathspecs directly.
+                             (vswap! calls# conj {:opts opts# :argv argv#})
                              ;; A nil handler records only and lets the
                              ;; call run for real; a fn replaces the
                              ;; call's result with its return value.
