@@ -49,3 +49,17 @@
       precedence and re-wrap lines 36–37 (folds in CS-M1); verify no
       prose line exceeds 80 characters in that region
 - [x] Re-run `clj -M:test` green with the new test included
+
+## Ruling pass (owner reopened D1; supersedes PD-05 with PD-06)
+
+- [x] Verify the premise empirically: clojure.test deftest has no
+      docstring position (var :doc is nil); Midje defines no deftest
+- [x] Reclassify `deftest` as a plain definition head: new
+      `plain-definition-heads` set; `pre-name-walk` skips unclaimable
+      strings for non-docstring heads (TD-11)
+- [x] Re-cut the deftest test block to PD-06 semantics (strings never
+      claimed; `^{:doc}` still claimed; degrade rules unchanged);
+      TRR-A1 resolved by construction
+- [x] Update `docs/architecture.md` Name/Doc bullets and record PD-06
+      in project-decisions.md, TD-11 in task-decisions.md
+- [x] Suites green under both runtimes: 190 tests / 894 assertions

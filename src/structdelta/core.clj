@@ -177,18 +177,26 @@
   the form (design Naming section; closed set)."
   '#{def defonce defmulti defprotocol deftype defrecord})
 
+(def ^:private plain-definition-heads
+  "Definition heads that take a name but never a string docstring:
+  optional metadata, then a plain-symbol name. A string anywhere
+  claims no doc (TD-11). clojure.test's deftest is here: its second
+  argument is description metadata, not a docstring, and Midje defines
+  no deftest at all (task 012 PD-06; verified 2026-12-17)."
+  '#{deftest})
+
 (def ^:private docstring-definition-heads
   "Definition heads taking optional metadata, then a plain-symbol name,
   then an optional post-name string docstring (the real Clojure
   position; 2026-12-16 ruling). Also the only scope of string doc
-  extraction (TD-03). Midje's deftest mirrors defn's shape, so it is
-  a docstring-taking head (task 012 PD-05)."
-  '#{defn defn- defmacro deftest})
+  extraction (TD-03)."
+  '#{defn defn- defmacro})
 
 (def ^:private named-heads
   "Union of heads recognised for entry naming: value-binding heads,
-  docstring definition heads, and ns (TD-06)."
-  (into (into value-binding-heads docstring-definition-heads) '#{ns}))
+  plain definition heads, docstring definition heads, and ns (TD-06)."
+  (into (into value-binding-heads plain-definition-heads)
+        (conj docstring-definition-heads 'ns)))
 
 (defn- scan-meta-node-for-doc
   "Scan a metadata node and its nested metadata children for a map
@@ -250,32 +258,38 @@
   one leading plain string as a legacy pre-name doc candidate; a string
   not followed by a plain symbol, or any other non-metadata child before
   a name, degrades the whole form to unnamed and claims no doc — a vector
-  in the name position (malformed input only) is never misread as a name."
+  in the name position (malformed input only) is never misread as a name.
+  For plain definition heads (TD-11) strings are tolerated but never
+  claimed: a string not followed by a plain symbol still degrades to
+  unnamed; otherwise the form stays named with no doc."
   [children docstring-take?]
   (loop [[c & cs] children name-node nil doc nil string-seen? false]
     (cond
       ;; A doc candidate is claimed only when a plain-symbol name
       ;; follows it; an unnamable form claims no doc.
       (nil? c)
-      [name-node (when name-node doc)]
+      [name-node (when (and docstring-take? name-node) doc)]
 
       (= :meta (node/tag c))
       (if name-node
         (recur cs name-node doc string-seen?)
         ;; read-meta-region merges the run and finds the tail name.
         (let [[inner-name inner-doc] (read-meta-region (list* c cs))]
-          [inner-name (when inner-name (or inner-doc doc))]))
+          [inner-name
+           (when inner-name
+             (or (when docstring-take? inner-doc) doc))]))
 
       ;; At most one leading plain string; only for docstring-taking
       ;; heads. The doc is claimed later, only if a plain symbol
-      ;; follows as the name.
-      (and docstring-take? (not string-seen?)
+      ;; follows as the name. Plain definition heads (TD-11) tolerate
+      ;; a string here without claiming it: skip past it.
+      (and (not string-seen?)
            (= :token (node/tag c)) (string? (node/sexpr c)))
-      (recur cs name-node (node/sexpr c) true)
+      (recur cs name-node doc true)
 
       ;; The name position: a plain symbol closes the walk.
       (and (= :token (node/tag c)) (symbol? (node/sexpr c)))
-      [c (when string-seen? doc)]
+      [c (when (and docstring-take? string-seen?) doc)]
 
       ;; Anything else before any name: unnamed, no doc claimed.
       :else

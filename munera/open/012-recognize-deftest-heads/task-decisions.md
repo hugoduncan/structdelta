@@ -56,3 +56,26 @@ this ruling.
 Also decided: add the TTR-01 middle-leg test (`(deftest ^{:doc "m"} foo
 body)` claims doc `"m"`) in this correction pass, and fold CS-M1 (re-wrap
 `docs/architecture.md` lines 36–37) into it.
+
+## TD-11: owner ruling — reopen D1; `deftest` is a plain definition head
+
+The user challenged the PD-05 premise ("deftest does not have doc
+strings"). Empirical verification confirmed it on both counts (see
+PD-06 for evidence). Owner ruled option (a): reopen the D1 premise.
+
+Implementation:
+- New private set `plain-definition-heads` (`#{deftest}`) in
+  src/structdelta/core.clj; `named-heads` = value-binding ∪ plain
+  ∪ docstring ∪ ns.
+- `pre-name-walk`: for non-docstring heads, a leading string is
+  skipped (not claimed as doc); doc return paths are gated on
+  `docstring-take?`. `pre-name-region` and post-name claiming needed no
+  change: they are already scoped by head class.
+- Test block renamed to `compare-deftest-is-a-named-head-succeeds`;
+  assertions re-cut: strings never claimed, `^{:doc}` still claimed,
+  degrade rules unchanged. TRR-A1 resolved — no string-doc leg exists.
+- TD-10's leading-string precedence is unaffected; it was always scoped
+  to docstring definition heads.
+
+Both runtimes green after the change: 190 tests / 894 assertions,
+0 failures (`clj -M:test` and `bb test`).

@@ -31,20 +31,20 @@ a closed set of rules, recorded as project decisions (PD-01, PD-02):
 - Name: a fixed, closed set of recognised head symbols — value-binding
   heads (`def`, `defonce`, `defmulti`, `defprotocol`, `deftype`,
   `defrecord`), docstring definition heads (`defn`, `defn-`,
-  `defmacro`, `deftest`), and `ns`. Midje's `deftest` takes
-  `(deftest name "optional docstring" ...)`, mirroring `defn`, so it is
-  recognised as a docstring definition head (task 012, PD-05); test
-  forms appear as named entries with their docs claimed. The name is the
-  first plain symbol after any intervening metadata (and, for legacy
-  hand-crafted input, at most one leading string). Unrecognised or
-  non-symbol heads, and forms whose name position is not a plain
-  symbol, stay unnamed.
+  `defmacro`), plain definition heads (`deftest`), and `ns`.
+  clojure.test's `deftest` takes no docstring — its second argument is
+  description metadata, not a doc — so it is named but claims no string
+  doc (task 012, PD-06). The name is the first plain symbol after any
+  intervening metadata (and, for legacy hand-crafted input, at most one
+  leading string). Unrecognised or non-symbol heads, and forms whose
+  name position is not a plain symbol, stay unnamed.
 - Doc: for a form with a recognised head, a post-name string docstring
   for the docstring definition heads above (the real Clojure position;
   wins), else explicit `^{:doc "..."}` metadata in the pre-name region,
   else a legacy leading string for those heads. A legacy leading string
-  also wins over a pre-name `^{:doc}` (task 012 ruling). Top-level
-  metadata forms report their own `:doc`. Otherwise nil.
+  also wins over a pre-name `^{:doc}` (task 012 ruling). Plain
+  definition heads never claim string docs; only `^{:doc}` applies to
+  them. Top-level metadata forms report their own `:doc`. Otherwise nil.
 - Occurrence label: unnamed forms carry a 1-based index among identical
   unnamed forms within one output list; the label makes no
   cross-version promise.

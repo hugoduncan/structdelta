@@ -202,41 +202,41 @@
                 (:added (structdelta.core/compare-top-level-forms
                          "" "((fn [] 1))")))))))
 
-(deftest compare-deftest-is-a-named-docstring-head-succeeds
-  ;; Midje's (deftest name "optional docstring" ...) mirrors defn, so
-  ;; deftest is a recognised docstring-taking head (task 012 PD-05).
-  (testing "AC1: post-name string is claimed as the doc"
-    (is (= [{:name "foo" :type :deftest :doc "doc"}]
+(deftest compare-deftest-is-a-named-head-succeeds
+  ;; Ruling PD-06/TD-11 (2026-12-17, reopens D1): clojure.test's
+  ;; deftest takes no docstring — its second argument becomes
+  ;; description metadata, not :doc — and Midje defines no deftest at
+  ;; all. deftest is a named head that claims no string doc; only
+  ;; ^{:doc} metadata supplies one. Resolves TRR-A1: with no string
+  ;; doc leg, the leading/post-name string contest cannot occur.
+  (testing "post-name string claims neither name loss nor doc"
+    (is (= [{:name "foo" :type :deftest :doc nil}]
            (map #(select-keys % [:name :type :doc])
                 (:added (structdelta.core/compare-top-level-forms
                          "" "(deftest foo \"doc\" (is (= 1 1)))"))))))
-  (testing "AC2: post-name string wins over ^{:doc} metadata"
-    (is (= [{:name "foo" :type :deftest :doc "s"}]
-           (map #(select-keys % [:name :type :doc])
-                (:added (structdelta.core/compare-top-level-forms
-                         "" "(deftest ^{:doc \"m\"} foo \"s\" body)"))))))
-  ;; NB: a legacy leading string wins over a pre-name ^{:doc} in the
-  ;; current code (pre-name-walk's :meta branch prefers inner-doc).
-  ;; This is the ruled contract: TD-10 amended the documents to match
-  ;; actual behaviour. Pre-existing for defn; not changed here.
-  (testing "AC2: a legacy leading string is claimed with a pre-name ^{:doc}"
-    (is (= [{:name "foo" :type :deftest :doc "legacy"}]
-           (map #(select-keys % [:name :type :doc])
-                (:added (structdelta.core/compare-top-level-forms
-                         "" "(deftest \"legacy\" ^{:doc \"m\"} foo body)"))))))
-  (testing "AC2: leading string is claimed when no post-name or ^{:doc}"
-    (is (= [{:name "foo" :type :deftest :doc "legacy"}]
-           (map #(select-keys % [:name :type :doc])
-                (:added (structdelta.core/compare-top-level-forms
-                         "" "(deftest \"legacy\" foo body)"))))))
-  ;; TTR-01: middle precedence leg — pre-name ^{:doc} with no
-  ;; competing string is claimed. Symmetric per-head coverage.
-  (testing "AC2: a pre-name ^{:doc} with no competing string is claimed"
+  (testing "pre-name ^{:doc} metadata is still claimed"
     (is (= [{:name "foo" :type :deftest :doc "m"}]
            (map #(select-keys % [:name :type :doc])
                 (:added (structdelta.core/compare-top-level-forms
                          "" "(deftest ^{:doc \"m\"} foo body)"))))))
-  (testing "AC3: non-symbol name position degrades to unnamed, no doc"
+  (testing "any string never claims a doc; ^{:doc} still does"
+    ;; A bare leading string before the name is skipped, never claimed.
+    ;; When pre-name ^{:doc} also exists it remains claimable — only
+    ;; the string itself is unclaimed (TD-11).
+    (doseq [src ["(deftest \"lead\" foo body)"
+                 "(deftest \"lead\" foo \"post\" body)"]]
+      (let [entries (map #(select-keys % [:name :type :doc])
+                         (:added (structdelta.core/compare-top-level-forms
+                                  "" src)))]
+        (is (= [{:name "foo" :type :deftest :doc nil}] entries) src)))
+    (doseq [src ["(deftest \"lead\" ^{:doc \"m\"} foo body)"
+                 "(deftest ^{:doc \"m\"} foo body)"
+                 "(deftest ^{:doc \"m\"} foo \"post\" body)"]]
+      (let [entries (map #(select-keys % [:name :type :doc])
+                         (:added (structdelta.core/compare-top-level-forms
+                                  "" src)))]
+        (is (= [{:name "foo" :type :deftest :doc "m"}] entries) src))))
+  (testing "malformed forms degrade to unnamed, no doc"
     (doseq [src ["(deftest [a b] (is (= 1 1)))"
                  "(deftest \"x\" (is (= 1 1)))"]]
       (let [entries (map #(select-keys % [:name :type :doc])
