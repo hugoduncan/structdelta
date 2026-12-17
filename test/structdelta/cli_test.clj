@@ -315,6 +315,45 @@
              (drop 2 lines))
           (str "full text rendering; got:\n" (:out r))))))
 
+(deftest failure-invalid-format-each-spelling-exits-one-with-one-error-line
+  ;; AC2/AC5 at the CLI: every format-flag spelling that reaches an
+  ;; invalid value fails through the spec's :validate mapping — exit
+  ;; 1, empty stdout, one stderr line naming the offending value.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo sha1 sha2]} (fx/create-text-report-fixture! td)
+          forms [["space form"        ["--format" "xml"]]
+                 ["equals form"       ["--format=xml"]]
+                 ["short flag"        ["-f" "xml"]]]]
+      (doseq [[label fmt] forms
+              ;; In both positions: before and after the positionals,
+              ;; so a leading-position spelling cannot slip through.
+              args [[(first fmt) (second fmt) sha1 sha2]
+                    [sha1 sha2 (first fmt) (second fmt)]]
+              :let [r (run-cli args repo)]]
+        (assert-cli-failure! (str label " in (" (pr-str args) ")")
+                             r "unknown format: \"xml\"")))))
+
+(deftest success-format-spellings-render-text
+  ;; AC2's positive path per spelling and position: `--format text`
+  ;; leading, `--format=text` trailing — each renders the text report
+  ;; (header line + code/other sections), exit 0.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo sha1 sha2]} (fx/create-text-report-fixture! td)
+          cases [["leading space form" ["--format" "text" sha1 sha2]]
+                 ["trailing equals form" [sha1 sha2 "--format=text"]]]]
+      (doseq [[label args] cases
+              :let [r     (run-cli args repo)
+                    lines (str/split-lines (:out r))]]
+        (is (= 0 (:status r)) (str "exit 0 for (" label ")"))
+        (is (= "" (:err r)))
+        (is (str/starts-with? (first lines) "structdelta: ")
+            (str "text report header for (" label "); got: " (:out r)))
+        (is (some #{"code changes:"} lines)
+            (str "text report has a code section for (" label ")"))
+        (is (some #{"other changes:"} lines)
+            (str "text report has an other-changes section for (" label
+                 ")"))))))
+
 (deftest edn-format-integration-carries-revision-identity-succeeds
   ;; AC4 EDN half: the default format over the same fixture still
   ;; emits one EDN form whose additive :revisions key carries both

@@ -18,6 +18,7 @@
    :error         "! error:"
    :mode-only     "no changed lines (content identical)"
    :no-changes    "(no changes)"
+   :skipped-entry "? [entry data unavailable]"
    :status        "?"})
 
 (def ^:private clojure-extensions
@@ -323,8 +324,10 @@
                      (render-header result))]
     (if (or (not (map? result)) (:error result))
       header
-      (let [entries (filter map? (:files result))
-            code    (vec (filter clojure-entry? entries))
+      (let [all-files  (vec (:files result))
+            entries    (filter map? all-files)
+            dropped    (- (count all-files) (count entries))
+            code       (vec (filter clojure-entry? entries))
             other   (vec (remove clojure-entry? entries))
             ;; Code section first, then other changes (D4). Each
             ;; non-empty section contributes its title, a blank line
@@ -343,7 +346,15 @@
                              (when (seq other) "other changes:")
                              (when (seq other) "")
                              (when (seq other)
-                               (str/join "\n" (other-section-lines other)))])]
+                               (str/join "\n" (other-section-lines other)))
+                             ;; Foreign (non-map) :files elements render as
+                             ;; explicit marker lines after both sections —
+                             ;; never a silent drop (D8/R4). Input order;
+                             ;; double-render byte-identical (AC6).
+                             (when (pos? dropped) "")
+                             (when (pos? dropped)
+                               (str/join "\n" (repeat dropped
+                                                      (markers :skipped-entry))))])]
         ;; Sections are pre-joined strings; this join is the only place
         ;; lines become text.
         (str/join "\n" lines)))))

@@ -28,6 +28,10 @@ The eventual tool must support:
 - Filtering by path, namespace and form type.
 - Versioned EDN output containing revision identities, structural
   changes, source locations, diagnostics and uncertainties.
+- Human-readable text output presenting the same result for direct
+  reading.
+- Selection of the output format on the command line, defaulting to
+  the structured format.
 - Programmatic and command-line interfaces.
 
 ## Quality requirements
@@ -49,9 +53,12 @@ The eventual tool must support:
 The initial scope is Clojure source code only. The tool currently
 supports structural comparison of two Git revisions via the library
 function `structdelta.core/diff-revision-range` and the command-line
-interface (`bb diff <before> <after>`). Listing files changed between
-two revisions is available as
-`structdelta.core/changed-files-between`, and top-level form
-comparison of two sources remains available as the library function
+interface (`bb diff <before> <after>`). The command line selects the
+output format with `--format`, `-f` or `--format=`: the default EDN
+form, or `text` for a human-readable report. The text rendering is also
+available to library code as `structdelta.text/render-result`. Listing
+files changed between two revisions is available as
+`structdelta.core/changed-files-between`, and top-level form comparison
+of two sources remains available as the library function
 `compare-top-level-forms`. Namespace-level analysis and a versioned
 output schema remain future work.

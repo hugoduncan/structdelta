@@ -68,6 +68,22 @@
     (is (some? (text/render-entry {})))
     (is (some? (text/render-result {:files [{:status :modified}]})))))
 
+(deftest render-result-non-map-file-entry-renders-marker-not-silence
+  ;; CS-A2/D8 no-silent rule: a foreign (non-map) element of :files is
+  ;; never dropped in silence — it renders as one explicit marker line,
+  ;; one per dropped element.
+  (let [out    (text/render-result {:files ["nope" 42]})
+        lines  (str/split-lines out)]
+    (is (= ["structdelta: (no revision identity)"
+            ""
+            "? [entry data unavailable]"
+            "? [entry data unavailable]"]
+           lines))
+    ;; Double render is byte-identical even with dropped elements.
+    (let [result {:files ["nope" 42]}]
+      (is (= (text/render-result result)
+             (text/render-result result))))))
+
 (deftest render-result-double-render-is-byte-identical-succeeds
   ;; AC6/D9: pure function of its argument; no hidden state.
   (let [result {:revisions (full-revisions)
@@ -280,10 +296,28 @@
 
 (deftest render-entry-extension-grouping-uses-newer-path-succeeds
   ;; D4: section membership follows the newer-tree path — a renamed
-  ;; .clj is code even though its old name was not.
-  (let [e {:status :renamed :from "a.txt" :to "b.clj" :similarity 90}]
-    (is (= ["a.txt → b.clj"]
-           ;; Q13: the renamed header shows both paths; without a :diff
-           ;; there are no form lines to render, and membership is
-           ;; code because the newer path decides.
-           (take 1 (text/render-entry e))))))
+  ;; .clj is code even though its old name was not. Pins both halves of
+  ;; the rule: the renamed header (Q13), and that render-result places
+  ;; the entry under `code changes:` (not `other changes:`) because the
+  ;; newer path decides — section membership, not just the line itself.
+  (testing "renamed Clojure file renders both paths in its header"
+    (let [e {:status :renamed :from "a.txt" :to "b.clj" :similarity 90}]
+      (is (= ["a.txt → b.clj"]
+             ;; Q13: without a :diff there are no form lines to render;
+             ;; membership is code because the newer path decides.
+             (take 1 (text/render-entry e))))))
+  (testing "txt-to-clj rename lands in the code section"
+    (let [out    (text/render-result {:files [{:status :renamed
+                                               :from "notes.txt"
+                                               :to "notes.clj"
+                                               :similarity 90}]})
+          lines  (str/split-lines out)]
+      (is (= ["structdelta: (no revision identity)"
+              ""
+              "code changes:"
+              ""
+              ;; No :diff on the entry, so the body carries the explicit
+              ;; unavailable marker (D7/R4).
+              "notes.txt → notes.clj"
+              "  ! error: diff data unavailable"]
+             lines)))))

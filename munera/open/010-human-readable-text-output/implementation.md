@@ -151,3 +151,21 @@
   error" wording remains in README/src/docs. Final verification: suite
   green under clj -M:test and bb test — 181 tests, 822 assertions, 0
   failures, 0 errors; cljfmt check clean. All steps.md items done.
+
+- 2026-12-16: implementation-review corrections batch (4 authorised IDs).
+  RT-IMPL-01/task-test-review-1/CS-A1/TS-ADVISORY-01 (Material, merged):
+  two new cli_test pins — invalid format per spelling and position via
+  assert-cli-failure!, and text-success spellings in leading/trailing
+  positions; each verified to fail under a broken valid-formats set.
+  CS-A2: render-result now emits `? [entry data unavailable]` markers for
+  non-map :files elements after both sections (D8 no-silent); unit pin
+  fails under plain (filter map? …). TS-ADVISORY-02: grouping test pins
+  txt→clj rename under `code changes:`; new assertion fails when
+  clojure-entry? reads :path. RTD-010-A1: docs/requirements.md scope and
+  current-scope note document text output and flag selection (no new
+  obligations). Excluded from the batch: RTD-010-M1, TS-MECHANICAL-03,
+  un-IDed mechanical notes (mechanical never authorises work); CS-A3
+  (Advisory) blocked on a human design decision — text is a pure leaf
+  per PD-03/R5/D6, so a shared entry predicate changes the pinned
+  dependency structure. Suite green under clj -M:test and bb test: 184
+  tests, 865 assertions, 0 failures, 0 errors; cljfmt clean.

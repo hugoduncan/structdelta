@@ -91,3 +91,25 @@
 - [x] Final suite green under `clj -M:test` and `bb test`; record counts
       in implementation.md — 181 tests, 822 assertions, 0 failures/
       errors on both runtimes; cljfmt clean
+
+## Implementation review corrections (one batch)
+
+- [x] RT-IMPL-01 + task-test-review-1 + CS-A1 + TS-ADVISORY-01
+      (Material): CLI format-failure/positive pins — invalid-format
+      cases per spelling (`--format xml`, `--format=xml`, `-f xml`) in
+      both positions via `assert-cli-failure!` ("unknown format"), plus
+      leading and trailing `=`-form text successes reusing the
+      text-report fixture; verified failing under a broken
+      `valid-formats`; suite green — done
+- [x] CS-A2 (Advisory): non-map elements of `:files` render one
+      explicit marker line each (`? [entry data unavailable]`) after
+      both sections, never a silent drop; pinned in text_test with
+      double-render determinism; pin fails under a plain `(filter
+      map? …)` revert — done
+- [x] TS-ADVISORY-02 (Advisory): grouping test now pins section
+      membership too — txt→clj rename asserted under `code changes:`
+      in `render-result`; added assertion fails when `clojure-entry?`
+      reads `:path` instead of the newer-tree path — done
+- [x] RTD-010-A1 (Advisory): docs/requirements.md functional scope and
+      current scope note document the text format, flag selection and
+      library renderer; consistent with README Usage — done
