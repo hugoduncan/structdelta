@@ -2,6 +2,8 @@
 
 ## Open
 
+- [ ] 011 - Move changed-lines querying to the git module (`open/011-move-changed-lines-to-git-module`)
+
 ## Closed
 
 - [x] 010 - Human-readable text output format (`closed/010-human-readable-text-output`)
