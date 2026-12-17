@@ -695,6 +695,48 @@
    #(write-file! % "edit.clj" "(def x 1)\n")
    #(write-file! % "edit.clj" "(def x 2)\n(def y 3)\n")))
 
+(defn create-text-report-fixture!
+  "Create a git repo in dir whose second commit exercises the full
+  task-010 text-rendering surface: two extensions (notes.md modified,
+  notes.txt added), a mode-only change (LICENSE), a deletion (gone.md),
+  a non-Clojure rename with an edit (old-notes.md -> new-notes.md), one
+  renamed Clojure file whose old and new contents both parse (moved.clj
+  -> dest/moved.clj, content preserved so the diff shows no form
+  changes), a named-form addition plus a removal in src.clj, and an
+  unnamed form with no ns declaration (bare.clj). Returns
+  {:repo path :sha1 s :sha2 sha2}. Hermiticity comes from
+  init-repo!."
+  [dir]
+  (create-two-commit-fixture!
+   dir
+   #(do (write-file! % "src.clj" "(defn keep-me [] 1)\n(def gone-old [] 2)\n")
+        (write-file! % "bare.clj" "'[0]\n")
+        (write-file! % "moved.clj" "(def keep-me 'content)\n")
+        (write-file! % "notes.md" "l1\nl2\nl3\nl4\nl5\n")
+        (write-file! % "gone.md" "x\ny\nz\n")
+        (write-file! % "old-notes.md" "a\nb\nc\n")
+        (write-file! % "LICENSE" "copyright\n"))
+   ;; Staged by the thunk itself (update-index --chmod), so the helper
+   ;; must not run a blanket `git add`.
+   [(fn [repo-dir]
+      (write-file! repo-dir "src.clj"
+                   "(defn keep-me [] 1)\n(defn fresh [] 9)\n")
+      ;; Unnamed form added under a file with no ns declaration.
+      (write-file! repo-dir "bare.clj" "'[0]\n'[42]\n")
+      (run-git! repo-dir "rm" "-q" "gone.md")
+      (fs/create-dirs (str repo-dir "/dest"))
+      ;; Rename with content preserved: git detects similarity 100 and
+      ;; the structural diff has nothing to report.
+      (run-git! repo-dir "mv" "moved.clj" "dest/moved.clj")
+      (write-file! repo-dir "notes.md" "l1\nL2\nl3\nnew\nl4\nl5\n")
+      (write-file! repo-dir "notes.txt" "note\n")
+      (run-git! repo-dir "mv" "old-notes.md" "new-notes.md")
+      (write-file! repo-dir "new-notes.md" "a\nb\nC\n")
+      ;; Refresh the index for the content changes, then stage only the
+      ;; mode bit of LICENSE.
+      (run-git! repo-dir "add" ".")
+      (run-git! repo-dir "update-index" "--chmod=+x" "LICENSE")) false]))
+
 (defn entries-by-path
   "Path-keyed map of diff-revision-range / changed-files-between
   entries: each entry is keyed by its listing path, or by :to when the
