@@ -397,12 +397,41 @@
       (= :token tag)
       {:name nil :type :literal :doc nil}
 
-      ;; Closed sentinel set for the remaining node shapes (TD-04);
-      ;; any unenumerated shape degrades to :unknown-head rather than
-      ;; throwing.
+      ;; Closed sentinel set for the remaining node shapes (TD-04).
+      ;; Prefix-operator nodes (:quote, :var, :deref, :unquote,
+      ;; :unquote-splicing, :eval, :syntax-quote) wrap one operand;
+      ;; reporting them as :unknown-head hides that operand's real
+      ;; shape. The type therefore follows the wrapped form: nested
+      ;; sentinel shapes get their own type (`'[0]` reports :vector);
+      ;; everything list-like and any unenumerated shape keeps
+      ;; :unknown-head (TD-14). Change detection is untouched —
+      ;; converted values stay distinct, so quoted and bare forms
+      ;; never collide. Any other unenumerated shape still degrades to
+      ;; :unknown-head rather than throwing.
       :else
       {:name nil
-       :type ({:vector :vector :map :map :set :set} tag :unknown-head)
+       :type (let [prefix-node?
+                   (contains? #{:quote :var :deref :unquote
+                                :unquote-splicing :eval
+                                :syntax-quote}
+                              tag)]
+               (if prefix-node?
+                 (let [[operand & _] (filtered-children n)
+                       operand-tag   (node/tag operand)]
+                   ;; Only the nested sentinel shapes get their own
+                   ;; type; lists and anything unenumerated keep
+                   ;; :unknown-head.
+                   ({:vector       :vector
+                     :map          :map
+                     :set          :set
+                     :token        :literal
+                     :meta         :meta
+                     :reader-macro :reader-macro}
+                    operand-tag
+                    :unknown-head))
+                 ;; Non-prefix, unenumerated shapes (TD-04).
+                 ({:vector :vector :map :map :set :set}
+                  tag :unknown-head)))
        :doc  nil})))
 
 (defn- form-location

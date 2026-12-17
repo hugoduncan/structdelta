@@ -133,3 +133,23 @@ Format validation moved into the spec's `:validate` with a custom
 `:ex-msg`, so the R1 message and its precedence over git work are
 unchanged. Usage text now comes from `cli/format-command-help` fed by
 the same `:desc` strings (design D3: no hand-written usage listing).
+
+## TD-14: prefix-operator node types follow the wrapped form
+
+Found while building the slice-4 integration fixture: `describe-node`
+reported every prefix-operator node (`'x`, `@x`, `` `x ``, `~x`,
+`#=(...)` read-time eval — tags `:quote`/`:var`/`:deref`/`:unquote`/
+`:unquote-splicing`/`:syntax-quote`/`:eval`) as `:unknown-head`, so a
+quoted vector like the fixture's unnamed `'[0]` forms rendered in the
+text report with no shape information at all. Chosen fix (this task,
+renderer-adjacent): the reported type follows the wrapped operand —
+nested sentinel shapes (`:vector`/`:map`/`:set`) get their own type;
+everything list-like and any unenumerated shape keeps `:unknown-head`
+(no recursion into head naming). Change detection is untouched:
+converted values stay distinct, so quoted and bare forms never collide
+(pinned by compare-prefix-node-types-follow-the-wrapped-form-
+succeeds). Not promoted to project level as-is; the fixture surfaced
+it, but it is a small presentation-truth fix consistent with task 009
+TD-04's "explicit representation, never silent" rule. Task 010 scope:
+the integration fixture (AC3/AC4) needs unnamed forms whose real shape
+is visible in output.

@@ -267,3 +267,63 @@
   (testing "repo-root is nil for a non-repo directory"
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (is (nil? (structdelta.git/repo-root (.toString td)))))))
+
+(deftest text-format-integration-over-full-fixture-succeeds
+  ;; AC3/AC4 at the CLI: `-f text` over a fixture exercising every
+  ;; rendering surface (two extensions, mode-only change, deletion,
+  ;; non-Clojure rename with edit, renamed Clojure file, named and
+  ;; unnamed forms, one removal). The expected text is pinned in full
+  ;; so wording drift fails here; the EDN run of the same revisions is
+  ;; checked for the additive :revisions identity (AC4's EDN half).
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo sha1 sha2]} (fx/create-text-report-fixture! td)
+          r     (run-cli [sha1 sha2 "-f" "text"] repo)
+          lines (str/split-lines (:out r))
+          ;; The en-dash is a code point in the renderer; build it the
+          ;; same way here so the pin does not depend on this file's
+          ;; source encoding.
+          dash  (str (char 0x2013))]
+      (is (= 0 (:status r)))
+      (is (= "" (:err r)))
+      ;; Revision header: verbatim input refs + 8-char short SHAs.
+      (is (= [(str "structdelta: " sha1 " (" (subs sha1 0 8) ") .. "
+                   sha2 " (" (subs sha2 0 8) ")")]
+             (take 1 lines)))
+      ;; Full body pin: code section first, extension groups sorted;
+      ;; unnamed forms show type + range only (TD-14); the renamed
+      ;; Clojure file shows both paths and no form changes.
+      (is (= ["code changes:"
+              ""
+              "(unknown ns) bare.clj"
+              (str "  + (:vector) after lines 2")
+              "(unknown ns) src.clj"
+              "  + fresh :defn after lines 2"
+              "  - gone-old :def old lines 2"
+              "moved.clj → dest/moved.clj"
+              "  (no changes)"
+              ""
+              "other changes:"
+              ""
+              "(no extension):"
+              "  M LICENSE — no changed lines (content identical)"
+              "md:"
+              (str "  D gone.md — old lines 1" dash "3")
+              "  R old-notes.md → new-notes.md"
+              (str "  M notes.md — new lines 2, 4")
+              "txt:"
+              "  A notes.txt — new lines 1"]
+             (drop 2 lines))
+          (str "full text rendering; got:\n" (:out r))))))
+
+(deftest edn-format-integration-carries-revision-identity-succeeds
+  ;; AC4 EDN half: the default format over the same fixture still
+  ;; emits one EDN form whose additive :revisions key carries both
+  ;; resolved endpoints with the verbatim input refs.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo sha1 sha2]} (fx/create-text-report-fixture! td)
+          r    (run-cli [sha1 sha2] repo)
+          form (edn/read-string (:out r))]
+      (is (= 0 (:status r)))
+      (is (= {:before {:sha sha1 :ref sha1}
+              :after  {:sha sha2 :ref sha2}}
+             (:revisions form))))))

@@ -202,6 +202,34 @@
                 (:added (structdelta.core/compare-top-level-forms
                          "" "((fn [] 1))")))))))
 
+(deftest compare-prefix-node-types-follow-the-wrapped-form-succeeds
+  ;; Task 010 follow-up (TD-14): prefix-operator nodes report the
+  ;; type of their wrapped form, so `'[0]` is not misreported as
+  ;; :unknown-head. Change detection must stay value-keyed: a quoted
+  ;; vector and the same bare vector are different forms and still
+  ;; report a removal + an addition.
+  (let [type-of (fn [src]
+                  (:type (first (:added
+                                 (structdelta.core/compare-top-level-forms
+                                  "" src)))))]
+    (testing "nested sentinel shapes use their own type"
+      (is (= :vector (type-of "'[0]")))
+      (is (= :map (type-of "'{:a 1}")))
+      (is (= :set (type-of "'#{1}")))
+      ;; deref chains wrap the same way.
+      (is (= :vector (type-of "@[0]"))))
+    (testing "list-like operands keep :unknown-head"
+      (is (= :unknown-head (type-of "'(a b)")))
+      ;; A quoted list of lists: nested prefixes degrade, not recurse
+      ;; into named types.
+      (is (= :unknown-head (type-of "'((a b))"))))
+    (testing "quoted and unquoted forms never collide"
+      (let [r (structdelta.core/compare-top-level-forms "'[42]" "[42]")]
+        (is (= [:vector] (map :type (:removed r)))
+            "the quoted form is reported removed as a vector")
+        (is (= [:vector] (map :type (:added r)))
+            "the bare form is reported added as a vector")))))
+
 (deftest compare-redefinitions-of-one-name-are-distinguished-by-location-succeeds
   ;; The same name defined twice: when only one definition changes,
   ;; the surviving pair is not reported; both changed occurrences keep

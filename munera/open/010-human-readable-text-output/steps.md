@@ -73,10 +73,12 @@
 - [x] Wire dispatch: absent flag → today's EDN output (plus additive
       `:revisions`), `-f text` → `(text/render-result result)`; keep
       `run` never-throws (AC1, AC2/AC5)
-- [ ] Integration fixture per test outline (two extensions, mode-only
+- [x] Integration fixture per test outline (two extensions, mode-only
       change, deletion, rename, renamed Clojure file, named/unnamed
       forms, one removal); assert text sections and EDN `:revisions`
-      (AC3/AC4)
+      (AC3/AC4) — full-body pin in cli_test plus the EDN identity pin;
+      required a TD-14 fix so prefix-wrapped unnamed forms report their
+      real type (`'[0]` → `:vector`, not `:unknown-head`)
 
 ## Slice 5: doc sweep and final verification
 

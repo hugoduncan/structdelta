@@ -126,3 +126,19 @@
   (`bb test` and `clj -M:test`). Remaining slice-4 work: the text
   integration fixture test (AC3/AC4) — `create-text-report-fixture!`
   exists but no test consumes it yet.
+
+- 2026-12-16: slice 4 completed — the text integration fixture test
+  (AC3/AC4) lands in cli_test as a full-body rendering pin over
+  create-text-report-fixture! (header with verbatim refs + 8-char
+  short SHAs; code section incl. `(unknown ns)` groups, named and
+  unnamed forms, old-labelled removal, renamed-Clojure header with no
+  form changes; other-changes extension groups with mode-only,
+  deletion, rename-with-edit paths-only, and added-file lines), plus an
+  EDN-run pin on the additive `:revisions` shape. Fixture build exposed
+  a core-reporting gap: prefix-operator nodes (`'[0]`, `@x`) were all
+  typed :unknown-head, hiding the wrapped shape in text output; fixed
+  per TD-14 (type follows the wrapped form; change detection untouched,
+  no value collisions) with a dedicated core_test pin. Suite green
+  under bb test and clj -M:test: 181 tests, 822 assertions, 0 failures/
+  errors; cljfmt clean. Remaining slice-5 work: README/doc-string sweep
+  and final verification record.
