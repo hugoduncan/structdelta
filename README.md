@@ -11,7 +11,7 @@ comparison does not imply semantic equivalence.
 
 - Clojure implementation.
 - rewrite-clj for parsing.
-- EDN output.
+- Two output formats: structured EDN (default) and human-readable text.
 - Git as the revision source.
 - Usable as a Clojure library and as a Babashka command-line tool.
   Both share the same implementation.
@@ -19,9 +19,9 @@ comparison does not imply semantic equivalence.
 ## Maturity
 
 Early stage. The `bb diff` command diffs two git revisions and reports
-structural changes as EDN. Known limitation: revision names that move
-between the start of a run and revision resolution can yield results
-inconsistent with the requested range.
+structural changes as EDN or human-readable text. Known limitation:
+revision names that move between the start of a run and revision
+resolution can yield results inconsistent with the requested range.
 
 ## AI usage disclaimer
 
@@ -40,9 +40,26 @@ bb diff <before> <after>
 # e.g. bb diff main feature/x
 ```
 
-On success, the tool prints one EDN map with `:files` — one entry per
-changed file — to standard output and exits 0. Each changed Clojure
-file's entry carries a `:diff` key with four parts:
+Select the output format with `--format` or `-f`, accepted in any
+argument position:
+
+```sh
+bb diff --format text <before> <after>
+# same as: bb diff -f text <before> <after>
+#          bb diff <before> <after> --format=text
+```
+
+The valid formats are `edn` (the default) and `text`. An unknown or
+malformed format value prints one error line to standard error and
+exits 1. `--help` (or `-h`) prints the usage listing, including the
+format flag, and exits 0 when the rest of the invocation is well
+formed; combined with a malformed invocation it takes the error path.
+
+With the default `edn` format, the tool prints one EDN map with
+`:files` — one entry per changed file — and an additive `:revisions`
+map carrying each endpoint's resolved SHA and the input revision token
+verbatim. Each changed Clojure file's entry carries a `:diff` key with
+four parts:
 
 - `:before` and `:after` — the per-side namespace context:
   `{:namespace ns-or-nil :ns-analysis status}`. The namespace string,
@@ -54,10 +71,25 @@ file's entry carries a `:diff` key with four parts:
   docstring — is one removal plus one addition, like any code edit.
   Full form text is never included.
 
-Non-Clojure files get changed-line records instead. On failure (wrong
-number of arguments, outside a git repository, or an unknown revision),
-it prints one error line starting with `structdelta:` to standard
-error, writes nothing to standard output, and exits 1.
+Non-Clojure files get changed-line records instead. File statuses are
+an open vocabulary: entries with an unknown status letter carry it
+through as `{:status :unknown :raw-status token}` for renderers to mark
+explicitly, rather than failing the run.
+
+With the `text` format, the tool prints a human-readable report: a
+header naming both revisions, then a `code changes:` section with one
+line per added or removed top-level form under `ns-name file-path`
+headers, then an `other changes:` section grouping non-Clojure files by
+extension. Uncertain conditions (unknown namespace, per-file analysis
+errors, unknown statuses) render as explicit markers — never silently
+omitted. The renderer is also available to library code as
+`structdelta.text/render-result`, which takes the result map directly
+and needs no git repository.
+
+On failure (wrong number of arguments, outside a git repository, an
+unknown revision, or an invalid format), it prints one error line
+starting with `structdelta:` to standard error, writes nothing to
+standard output, and exits 1.
 
 The same command is available under Clojure:
 

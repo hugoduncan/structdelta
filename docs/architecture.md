@@ -8,7 +8,9 @@ is kept separate from requirements, which are recorded in
 
 - Project name: structdelta. Implementation language: Clojure.
 - rewrite-clj is used for parsing and structural source representation.
-- EDN is the external data representation.
+- EDN is the external data representation; a human-readable text
+  rendering of the same result is an alternative CLI output format
+  (task 010), produced by the pure leaf module `structdelta.text`.
 - Git is the initial revision source.
 - The tool is usable as a Clojure library and as a Babashka
   command-line tool. Both share the same implementation.

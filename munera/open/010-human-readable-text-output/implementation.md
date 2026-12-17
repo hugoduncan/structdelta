@@ -142,3 +142,12 @@
   under bb test and clj -M:test: 181 tests, 822 assertions, 0 failures/
   errors; cljfmt clean. Remaining slice-5 work: README/doc-string sweep
   and final verification record.
+
+- 2026-12-16: slice 5 completed — README Approach/Maturity/Usage now
+  document `--format`/`-f`, both formats, help semantics, the additive
+  `:revisions` key, open status vocabulary, and the library seam
+  (structdelta.text/render-result); docs/architecture.md's EDN-representation
+  bullet amended to name the text format. No stale "unknown status is an
+  error" wording remains in README/src/docs. Final verification: suite
+  green under clj -M:test and bb test — 181 tests, 822 assertions, 0
+  failures, 0 errors; cljfmt check clean. All steps.md items done.

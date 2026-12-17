@@ -82,7 +82,12 @@
 
 ## Slice 5: doc sweep and final verification
 
-- [ ] Sweep README usage and CLI doc strings for `--format`/`-f`,
-      `--help`, both output formats; remove stale wording
-- [ ] Final suite green under `clj -M:test` and `bb test`; record counts
-      in implementation.md
+- [x] Sweep README usage and CLI doc strings for `--format`/`-f`,
+      `--help`, both output formats; remove stale wording — README
+      Approach/Maturity/Usage updated (format flag, help semantics,
+      text format description, `:revisions`, open status vocabulary);
+      docs/architecture.md EDN bullet amended; CLI/core doc strings
+      already current from slices 1/3
+- [x] Final suite green under `clj -M:test` and `bb test`; record counts
+      in implementation.md — 181 tests, 822 assertions, 0 failures/
+      errors on both runtimes; cljfmt clean
