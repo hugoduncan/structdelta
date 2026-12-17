@@ -13,3 +13,4 @@ D-06	affects	Q-01
 D-06	affects	Q-02
 D-08	depends-on	D-01
 D-08	related-to	D-04
+D-09	related-to	D-04

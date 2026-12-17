@@ -6,3 +6,4 @@ D-05	structdelta	Library and CLI split	systura/decisions/structdelta/decisions/D
 D-06	structdelta	Structural not semantic comparison	systura/decisions/structdelta/decisions/D-06-structural-not-semantic.md
 D-07	structdelta	CLI failure reporting and exit status	systura/decisions/structdelta/decisions/D-07-cli-failure-reporting.md
 D-08	structdelta	babashka.fs for path and filesystem operations	systura/decisions/structdelta/decisions/D-08-babashka-fs.md
+D-09	structdelta	Centralized git invocation	systura/decisions/structdelta/decisions/D-09-centralized-git-invocation.md
