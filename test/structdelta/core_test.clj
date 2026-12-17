@@ -216,9 +216,9 @@
                 (:added (structdelta.core/compare-top-level-forms
                          "" "(deftest ^{:doc \"m\"} foo \"s\" body)"))))))
   ;; NB: a legacy leading string wins over a pre-name ^{:doc} in the
-  ;; current code (pre-name-walk's :meta branch prefers inner-doc),
-  ;; contrary to the TD-09 wording. Pre-existing for defn; not fixed
-  ;; here (out of scope, AC4). Tracked as task follow-up.
+  ;; current code (pre-name-walk's :meta branch prefers inner-doc).
+  ;; This is the ruled contract: TD-10 amended the documents to match
+  ;; actual behaviour. Pre-existing for defn; not changed here.
   (testing "AC2: a legacy leading string is claimed with a pre-name ^{:doc}"
     (is (= [{:name "foo" :type :deftest :doc "legacy"}]
            (map #(select-keys % [:name :type :doc])

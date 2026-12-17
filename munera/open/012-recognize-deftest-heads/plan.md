@@ -36,8 +36,9 @@ Steps:
 2. Add tests for AC1–AC3:
    - AC1: `(deftest foo "doc" body)` → name `foo`, type `:deftest`,
      doc `"doc"`.
-   - AC2: doc precedence — `^{:doc}` wins over leading string; post-
-     name string wins over `^{:doc}`. At least one competing candidate
+   - AC2: doc precedence — leading string wins over `^{:doc}` when a
+     pre-name `^{:doc}` coexists (TD-10); post-name
+     string wins over `^{:doc}`. At least one competing candidate
      per source.
    - AC3: `(deftest [a b] ...)` and `(deftest "x" ...)` degrade to
      unnamed, no doc claimed. Requires: step 1. Check: new tests pass;

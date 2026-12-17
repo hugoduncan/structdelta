@@ -19,7 +19,8 @@
 - [x] Add AC1 test: `(deftest foo "doc" body)` produces name `foo`,
       type `:deftest`, doc `"doc"`
 - [x] Add AC2 tests: doc precedence for `deftest` — post-name string
-      wins over `^{:doc}`; `^{:doc}` wins over leading string; at least
+      wins over `^{:doc}`; leading string wins over a pre-name
+      `^{:doc}` (TD-10); at least
       one competing candidate per source tested
 - [x] Add AC3 tests: `(deftest [a b] ...)` and `(deftest "x" ...)`
       degrade to unnamed with no doc claimed

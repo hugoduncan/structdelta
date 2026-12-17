@@ -20,5 +20,6 @@ failure semantics).
 Consequences: `named-heads` derives from this set, so `(deftest foo
 ...)` forms in test namespaces become named entries typed `:deftest`,
 with doc claiming under exactly the existing precedence (post-name
-string > `^{:doc}` > legacy leading string) and the existing degrade
-rules. Other common test heads remain out of scope (D2).
+string, else pre-name `^{:doc}`, else a legacy leading string; where a
+leading string coexists with a pre-name `^{:doc}`, the leading string
+wins — task 012 TD-10 ruling) and the existing degrade rules. Other common test heads remain out of scope (D2).
