@@ -1,5 +1,10 @@
 # Steps: recognise `deftest` as a named definition head
 
+> Slice 1 items below record the original docstring-head approach and
+> were superseded by PD-06/TD-11 (2026-12-17): the ruling pass section
+> at the bottom is authoritative — `deftest` is a plain definition head
+> that claims no string doc.
+
 ## Slice 0: decision records (before execution)
 
 - [x] Create `project-decisions.md`: record extension of PD-02's
@@ -63,3 +68,20 @@
 - [x] Update `docs/architecture.md` Name/Doc bullets and record PD-06
       in project-decisions.md, TD-11 in task-decisions.md
 - [x] Suites green under both runtimes: 190 tests / 894 assertions
+
+## Post-review batch (authorised Advisory fixes only)
+
+- [x] Stale task artifacts vs PD-06 (RTI-012-A1 + TTR-A2 + CS-A1):
+      annotate design.md and plan.md as partly superseded by
+      PD-06/TD-11; add pointer note at top of steps.md. Verified by
+      grep: remaining pre-PD-06 wording inside marked-superseded
+      sections only
+- [x] Isolate the plain-head string-skip branch (TTR-A1): new testing
+      block in core_test.clj — `(deftest ^:foo bar body)` → named,
+      doc nil; `(deftest "a" "b" foo body)` → unnamed. `bb test` and
+      `clojure -M:test` green: 190 tests / 896 assertions
+
+Excluded from this batch (recorded, not actioned): CS-M1 (Mechanical —
+never authorised; author states cosmetic); TS-ADVISORY-01 (duplication
+confirmed but no demonstrable benefit; removing trades one framing for
+another). Documentation report: no findings.

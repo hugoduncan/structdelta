@@ -1,6 +1,15 @@
 # Design: recognise `deftest` as a named definition head
 
-## Chosen design
+> **Superseded by PD-06/TD-11 (2026-12-17).** The original D1 premise
+> was invalidated: clojure.test's `deftest` has no docstring position
+> and Midje defines no deftest. The implemented design classifies
+> `deftest` as a **plain definition head** (`plain-definition-heads`):
+> it is named, strings anywhere are tolerated but never claimed, and
+> only pre-name `^{:doc}` supplies a doc. The sections below record the
+> original docstring-head design for traceability; where they conflict
+> with PD-06/TD-11, the ruling prevails.
+
+## Chosen design (original — superseded)
 
 Add `deftest` to the `docstring-definition-heads` set in
 `src/structdelta/core.clj`. This is the single code change required.

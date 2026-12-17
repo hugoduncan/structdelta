@@ -1,6 +1,13 @@
 # Plan: recognise `deftest` as a named definition head
 
-## Approach
+> **Partly superseded by PD-06/TD-11 (2026-12-17).** The implemented
+> design uses a separate `plain-definition-heads` set; `deftest` claims
+> no string doc — only pre-name `^{:doc}` supplies one. Slice 1 step 1
+> and the AC1/AC2 statements below describe the original
+> docstring-head approach; see project-decisions.md PD-06 and
+> task-decisions.md TD-11 for the ruling that governs.
+
+## Approach (original — partly superseded)
 
 Two slices. The code change is one set membership edit; the rest is
 tests and documentation.

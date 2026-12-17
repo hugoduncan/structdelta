@@ -236,6 +236,19 @@
                          (:added (structdelta.core/compare-top-level-forms
                                   "" src)))]
         (is (= [{:name "foo" :type :deftest :doc "m"}] entries) src))))
+  (testing "plain-head string-skip branch in isolation (TTR-A1)"
+    ;; Metadata without a doc key: the walk names from the meta run,
+    ;; no string is involved — only the skip/claim machinery.
+    (is (= [{:name "bar" :type :deftest :doc nil}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(deftest ^:foo bar body)")))))
+    ;; Two strings before the name: only one leading string may be
+    ;; skipped, so the second falls to the :else degrade → unnamed.
+    (is (= [{:name nil :type :deftest :doc nil}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(deftest \"a\" \"b\" foo body)")))))) 
   (testing "malformed forms degrade to unnamed, no doc"
     (doseq [src ["(deftest [a b] (is (= 1 1)))"
                  "(deftest \"x\" (is (= 1 1)))"]]
