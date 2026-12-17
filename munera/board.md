@@ -2,6 +2,8 @@
 
 ## Open
 
+- [ ] 012 - Recognise `deftest` as a named definition head (`open/012-recognize-deftest-heads`)
+
 ## Closed
 
 - [x] 011 - Move changed-lines querying to the git module (`closed/011-move-changed-lines-to-git-module`)
