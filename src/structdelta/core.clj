@@ -1,7 +1,6 @@
 (ns structdelta.core
   "The library entry point for structdelta."
   (:require [babashka.fs :as fs]
-            [babashka.process :as process]
             [clojure.string :as str]
             [rewrite-clj.node :as node]
             [rewrite-clj.parser :as p]
@@ -611,101 +610,15 @@
   [entry]
   (contains? clojure-extensions (fs/extension (entry-new-path entry))))
 
-(def ^:private benign-mode-re
-  "Matches the mode header git prints for a file-level metadata change:
-  a pure mode change (`old mode`) or an add/delete against an empty
-  blob (`new file`/`deleted file`, zero-line endpoint). One anchored
-  alternation; the alternatives must each match git's full label, so a
-  bare `new` alternative cannot work (git prints `new file mode`).
-  Matching this pattern alone does NOT make a diff benign: adding a
-  non-empty binary file also prints `new file mode`, plus a
-  `Binary files ... differ` line. Callers must therefore exclude any
-  output containing the binary marker before treating a mode header as
-  benign."
-  #"(?m)^(?:old|new file|deleted file) mode \d+$")
-
-(defn- changed-lines-result
-  "Run git diff -U0 in repo-path for one path and parse the hunk
-  headers. Returns {:lines [...]} with
-  {:old-start :old-count :new-start :new-count} records (omitted
-  counts default to 1), or {:error msg} when git fails or a header
-  cannot be parsed. A pure mode change (chmod) and an empty-file
-  add/delete each report {:lines []}: they change no lines. A diff
-  containing git's binary marker line (`Binary files ... differ`) is
-  always an error, even when it also carries a `new file`/`deleted
-  file` mode header, as adding a binary file does. Never throws."
-  [repo-path sha-a sha-b path]
-  (try
-    ;; The `:(literal)` magic prefix stops git from interpreting the
-    ;; path as a glob or magic pathspec: names containing `*`, `?` or
-    ;; starting with `:` would otherwise silently match other files or
-    ;; be mis-parsed (D15). Environment hygiene largely mirrors
-    ;; structdelta.git's private run-git: trimmed output, GIT_CONFIG_*
-    ;; cleared, continue on non-zero exit (D4 accepts this duplication;
-    ;; :env merge semantics are verified there for both runtimes). Plus a
-    ;; forced C locale (D24): the classification below keys on English git
-    ;; wording ("new file mode", "Binary files ... differ"), which a
-    ;; translated locale can reword and silently break.
-    (let [{:keys [exit out err]}
-          (process/shell
-           {:dir repo-path :out :string :err :string :continue true
-            :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""
-                  "LC_ALL" "C" "LC_MESSAGES" "C"}}
-           "git" "diff" "-U0" sha-a sha-b "--" (str ":(literal)" path))]
-      (if-not (zero? exit)
-        {:error (str "git diff failed for " (pr-str path)
-                     ": " (one-line err))}
-        (let [hunk-re #"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@"
-              lines   (str/split-lines (str out))
-              header? #(str/starts-with? % "@@")
-              records (keep
-                       (fn [line]
-                         (when-let [[_ os oc ns' nc]
-                                    (re-find hunk-re line)]
-                           {:old-start (parse-long os)
-                            :old-count (parse-long (or oc "1"))
-                            :new-start (parse-long ns')
-                            :new-count (parse-long (or nc "1"))}))
-                       lines)]
-          (cond
-            ;; Benign hunk-less diffs change no content, so report no
-            ;; ranges rather than an error: a pure mode change prints
-            ;; "old mode" lines (D16), and an empty-file add/delete
-            ;; prints "new file mode"/"deleted file mode" against an
-            ;; empty blob (`index 0000000..<empty>` or the reverse).
-            ;; Both cases carry a mode line and no hunks. A mode change
-            ;; plus content changes still falls through to hunk parsing.
-            ;; The binary marker blocks this branch: adding a non-empty
-            ;; binary file also prints "new file mode" (D22), so any
-            ;; output containing "Binary files" must fall to the error
-            ;; branch below rather than report empty ranges.
-            (and (not-any? header? lines)
-                 (not (str/includes? (str out) "Binary files"))
-                 (re-find benign-mode-re (str out)))
-            {:lines []}
-
-            ;; A non-empty diff with no parsable hunk header (e.g. a
-            ;; binary change — modification or add, which prints
-            ;; "Binary files ... differ" with no @@ lines) cannot yield
-            ;; line ranges; surface it as an error instead of silently
-            ;; reporting none (R6).
-            (and (seq out) (not-any? header? lines))
-            {:error (str "no hunk headers in diff output for "
-                         (pr-str path))}
-
-            :else
-            {:lines (vec records)}))))
-    (catch Exception e
-      {:error (one-line (ex-message e))})))
-
 (defn- analyse-non-clojure-entry
   "Report changed line ranges for the non-Clojure file behind entry.
   The diff runs against the original repository's two resolved SHAs
   and the :to path for renames; no file text or parsed forms ever
   appear in the result."
   [entry repo-path sha-a sha-b]
-  (let [{:keys [error lines]} (changed-lines-result repo-path sha-a sha-b
-                                                    (entry-new-path entry))]
+  (let [{:keys [error lines]} (git/changed-lines-by-sha
+                               repo-path sha-a sha-b
+                               (entry-new-path entry))]
     (if error
       (assoc entry :lines {:error error})
       (assoc entry :lines lines))))

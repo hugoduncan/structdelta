@@ -1503,42 +1503,6 @@
       (is (= {:error ":foo: not a git repository"} result)
           "the standard not-a-repo error names the path"))))
 
-(deftest changed-lines-result-newline-in-path-error-is-one-line-succeeds
-  ;; pr-str wrapping plus one-line collapse (Fix 4): a forced git-diff
-  ;; failure for a path containing a newline must surface on one line
-  ;; with the path quoted, and git's multi-line stderr collapsed. The
-  ;; shim replaces babashka.process/shell only when the forced pathspec
-  ;; appears in the argv; every other call passes through to the real
-  ;; var.
-  (testing "a forced diff failure with a newline path stays one line"
-    (fs/with-temp-dir [temp-dir {:prefix "structdelta-core-test"}]
-      (let [{:keys [repo sha1 sha2]} (fx/create-mode-change-fixture! temp-dir)
-            tricky-path               "notes\n.md"
-            fired                     (volatile! 0)
-            real-shell                babashka.process/shell]
-        ;; shell is called as (shell opts & args): the match reads the
-        ;; whole argv tail, not by position. The call happens before
-        ;; the fired-count assertion so that count is not vacuously 0.
-        (with-redefs [babashka.process/shell
-                      (fn [& argv]
-                        (if (some #{(str ":(literal)" tricky-path)} argv)
-                          (do (vswap! fired inc)
-                              {:exit 128 :out "" :err "boom\nsecond line"})
-                          (apply real-shell argv)))]
-          (let [e (:error (#'structdelta.core/changed-lines-result
-                           repo sha1 sha2 tricky-path))]
-            ;; The shim must have fired, or the assertions below would
-            ;; pass vacuously.
-            (is (= 1 @fired) "the forced diff failure matched exactly once")
-            (is (some? e) "the forced diff failure surfaces an error")
-            (when e
-              (is (not (str/includes? e "\n"))
-                  "the error message is one line")
-              (is (str/includes? e (pr-str tricky-path))
-                  "the path appears pr-str wrapped in the message")
-              (is (str/includes? e "boom second line")
-                  "git's multi-line stderr is collapsed"))))))))
-
 (deftest diff-revision-range-success-carries-revisions-succeeds
   ;; Task 010 D2/D2a, AC8: a successful result carries :revisions with
   ;; per-side {:sha :ref}; :ref records the input token verbatim in all

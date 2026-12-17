@@ -93,3 +93,13 @@ Same pass confirmed two existing decisions to close review items:
   permitted by R4's shape guarantee; no compat shim is added to pin the old
   wording. This implements the human owner's earlier R4 ruling (see
   `requirements.md` R4 and `requirements-questions.md`).
+
+## TD-08 (implementation): newline-in-path test uses unconditional handler; argv read from recording deferred
+
+The migrated newline-in-path test forces the failure with a
+content-matched handler returning the forced result, and asserts the shim
+fired exactly once. Under this fixture only one git diff call occurs, so
+the path-conditional variant adds no signal; the TD-07 argv recording is
+exercised instead by R5b (prefix verification) and remains available for
+future path-sensitive cases. No behaviour uncovered by the unconditional
+form: the function under test performs exactly one spawn.

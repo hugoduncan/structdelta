@@ -53,6 +53,15 @@
   [r]
   (zero? (:exit r)))
 
+(defn- one-line
+  "Trim s and collapse any runs of newlines to single spaces, so a
+  surfaced error message stays on one line. Mirrors core.clj's copy
+  (task 011 TD-05 accepts this small duplication; the no-duplication
+  rule targets spawn options and environment hygiene, not string
+  utilities)."
+  [s]
+  (str/replace (str/trim s) #"\n+" " "))
+
 (defn- repo-path-error
   "Return the standard {:error msg} for a non-string repo-path, or
   nil when repo-path is a string. Single source for this boundary
@@ -461,6 +470,99 @@
   (if-let [repo-error (repo-or-error repo-path)]
     repo-error
     (diff-tree-by-sha repo-path sha-a sha-b)))
+
+(def ^:private benign-mode-re
+  "Matches the mode header git prints for a file-level metadata change:
+  a pure mode change (`old mode`) or an add/delete against an empty
+  blob (`new file`/`deleted file`, zero-line endpoint). One anchored
+  alternation; the alternatives must each match git's full label, so a
+  bare `new` alternative cannot work (git prints `new file mode`).
+  Matching this pattern alone does NOT make a diff benign: adding a
+  non-empty binary file also prints `new file mode`, plus a
+  `Binary files ... differ` line. Callers must therefore exclude any
+  output containing the binary marker before treating a mode header as
+  benign."
+  #"(?m)^(?:old|new file|deleted file) mode \d+$")
+
+(defn changed-lines-by-sha
+  "Report changed line ranges for one path between two already-resolved
+  commit SHAs in repo-path. Skips re-resolution, mirroring
+  changed-files-by-sha's contract: intended for callers that have
+  already resolved revisions via resolve-revision.
+
+  Returns {:lines [...]} with {:old-start n :old-count n :new-start n
+  :new-count n} records (omitted counts default to 1), or {:error msg}
+  when git fails, the diff carries a binary marker, or a hunk header
+  cannot be parsed. A pure mode change (chmod) and an empty-file
+  add/delete each report {:lines []}: they change no lines. A diff
+  containing git's binary marker line (`Binary files ... differ`) is
+  always an error, even when it also carries a `new file`/`deleted
+  file` mode header, as adding a binary file does. Never throws.
+
+  repo-path - path to a local git repository directory
+  sha-a     - first resolved commit SHA (full-length hex)
+  sha-b     - second resolved commit SHA (full-length hex)
+  path      - repo-controlled path string; the :(literal) prefixing
+              stays inside this function so callers cannot forget it"
+  [repo-path sha-a sha-b path]
+  (try
+    ;; The `:(literal)` magic prefix stops git from interpreting the
+    ;; path as a glob or magic pathspec: names containing `*`, `?` or
+    ;; starting with `:` would otherwise silently match other files or
+    ;; be mis-parsed (D15). Spawn options and environment hygiene come
+    ;; from run-git, which owns them for the whole namespace: trimmed
+    ;; output, GIT_CONFIG_* cleared, continue on non-zero exit, plus a
+    ;; forced C locale (D24): the classification below keys on English
+    ;; git wording ("new file mode", "Binary files ... differ"), which
+    ;; a translated locale can reword and silently break.
+    (let [r (run-git repo-path "diff" "-U0" sha-a sha-b "--"
+                     (str ":(literal)" path))]
+      (if-not (git-ok? r)
+        {:error (str "git diff failed for " (pr-str path)
+                     ": " (one-line (:err r)))}
+        (let [out     (:out r)
+              hunk-re #"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@"
+              lines   (str/split-lines (str out))
+              header? #(str/starts-with? % "@@")
+              records (keep
+                       (fn [line]
+                         (when-let [[_ os oc ns' nc]
+                                    (re-find hunk-re line)]
+                           {:old-start (parse-long os)
+                            :old-count (parse-long (or oc "1"))
+                            :new-start (parse-long ns')
+                            :new-count (parse-long (or nc "1"))}))
+                       lines)]
+          (cond
+            ;; Benign hunk-less diffs change no content, so report no
+            ;; ranges rather than an error: a pure mode change prints
+            ;; "old mode" lines (D16), and an empty-file add/delete
+            ;; prints "new file mode"/"deleted file mode" against an
+            ;; empty blob (`index 0000000..<empty>` or the reverse).
+            ;; Both cases carry a mode line and no hunks. A mode change
+            ;; plus content changes still falls through to hunk parsing.
+            ;; The binary marker blocks this branch: adding a non-empty
+            ;; binary file also prints "new file mode" (D22), so any
+            ;; output containing "Binary files" must fall to the error
+            ;; branch below rather than report empty ranges.
+            (and (not-any? header? lines)
+                 (not (str/includes? (str out) "Binary files"))
+                 (re-find benign-mode-re (str out)))
+            {:lines []}
+
+            ;; A non-empty diff with no parsable hunk header (e.g. a
+            ;; binary change — modification or add, which prints
+            ;; "Binary files ... differ" with no @@ lines) cannot yield
+            ;; line ranges; surface it as an error instead of silently
+            ;; reporting none (R6).
+            (and (seq out) (not-any? header? lines))
+            {:error (str "no hunk headers in diff output for "
+                         (pr-str path))}
+
+            :else
+            {:lines (vec records)}))))
+    (catch Exception e
+      {:error (one-line (ex-message e))})))
 
 (defn changed-files
   "List files whose trees differ between revision-a and revision-b in

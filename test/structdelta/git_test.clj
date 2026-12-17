@@ -1191,3 +1191,124 @@
               "raw SHA input recorded verbatim on side a")
           (is (= sha2 (:ref-b raw))
               "raw SHA input recorded verbatim on side b"))))))
+
+(deftest changed-lines-by-sha-reports-hunk-records-succeeds
+  ;; Task 011 slice 1 happy-path pin: a real fixture, one modified
+  ;; file; the parsed records carry omitted counts defaulted to 1. The
+  ;; notes.md edit rewrites line 2 and inserts one new line after it,
+  ;; giving two hunks; the insertion's old-count is emitted by git as
+  ;; an omitted zero.
+  (testing "a modified file yields correct :lines records"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1 sha2]}
+            (fx/create-non-clojure-modification-fixture! temp-dir)
+            result (structdelta.git/changed-lines-by-sha
+                    repo sha1 sha2 "notes.md")]
+
+        (fx/assert-success result)
+        ;; Two hunks: line 2 rewritten, plus a one-line insertion
+        ;; after it whose old-count git emits as omitted zero.
+        (is (= [{:old-start 2 :old-count 1
+                 :new-start 2 :new-count 1}
+                {:old-start 3 :old-count 0
+                 :new-start 4 :new-count 1}]
+               (:lines result))
+            "one record per hunk; omitted counts default to 1")))))
+
+(deftest changed-lines-by-sha-newline-in-path-error-is-one-line-succeeds
+  ;; Migrated from core_test (task 011 D5 item 1): a forced git-diff
+  ;; failure for a path containing a newline must surface on one line
+  ;; with the path quoted, and git's multi-line stderr collapsed. The
+  ;; shim matches by content (git + "diff"); the handler returns the
+  ;; forced failure result. Under this fixture exactly one git diff
+  ;; call happens, so the fired-exactly-once assertion rules out a
+  ;; vacuous pass (R5).
+  (testing "a forced diff failure with a newline path stays one line"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-mode-change-fixture! temp-dir)
+            tricky-path               "notes\n.md"]
+        (fx/with-git-diff-shim
+          ;; Handler receives the call's opts map; return value is the
+          ;; forced failure result.
+          (fn [_opts] {:exit 128 :out "" :err "boom\nsecond line"})
+          (let [e (:error (structdelta.git/changed-lines-by-sha
+                           repo sha1 sha2 tricky-path))]
+            ;; The shim must have fired exactly once, or the
+            ;; assertions below would pass vacuously.
+            (is (= 1 @fx/*git-diff-shim-fired*)
+                "the forced diff failure matched exactly once")
+            (is (some? e) "the forced diff failure surfaces an error")
+            (when e
+              (is (not (str/includes? e "\n"))
+                  "the error message is one line")
+              (is (str/includes? e (pr-str tricky-path))
+                  "the path appears pr-str wrapped in the message")
+              (is (str/includes? e "boom second line")
+                  "git's multi-line stderr is collapsed"))))))))
+
+(deftest changed-lines-by-sha-mode-change-with-content-edits-reports-ranges-succeeds
+  ;; Task 011 R5a: a mode change combined with content changes must
+  ;; report the real line ranges — not {:lines []}, not an error. The
+  ;; benign-mode branch must not swallow mixed diffs (D16).
+  (testing "mode + content change reports real line ranges"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      ;; One commit changes both the mode bit and one line of content.
+      (let [repo (fx/init-repo! (str temp-dir "/repo"))]
+        (fx/write-file! repo "notes.md" "l1\nl2\n")
+        (fx/run-git! repo "add" ".")
+        (fx/run-git! repo "commit" "-q" "-m" "first commit")
+        (let [sha1 (fx/run-git! repo "rev-parse" "HEAD")]
+          (fx/write-file! repo "notes.md" "l1\nL2\n")
+          (fx/run-git! repo "add" ".")
+          ;; Stage the mode bit on top of the content edit.
+          (fx/run-git! repo "update-index" "--chmod=+x" "notes.md")
+          (fx/run-git! repo "commit" "-q" "-m" "mode and content")
+          (let [sha2   (fx/run-git! repo "rev-parse" "HEAD")
+                result (structdelta.git/changed-lines-by-sha
+                        repo sha1 sha2 "notes.md")]
+
+            (fx/assert-success result)
+            (is (= [{:old-start 2 :old-count 1
+                     :new-start 2 :new-count 1}]
+                   (:lines result))
+                "mixed mode+content diff reports the content hunk")))))))
+
+(deftest changed-lines-by-sha-metacharacter-path-is-literal-succeeds
+  ;; Task 011 R5b: a filename containing glob metacharacters or a
+  ;; leading ':' is matched literally; only that file's ranges are
+  ;; returned. The shim records each call's argv, so the test also
+  ;; verifies the :(literal) prefix was passed (D15 pin at unit
+  ;; level). An unescaped `star*.txt` would also match start.txt.
+  (testing "star*.txt and :colon.txt report only their own hunks"
+    (fs/with-temp-dir [temp-dir {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-tricky-names-fixture! temp-dir)]
+        ;; Record-only shim (nil handler): every call still runs for
+        ;; real; argv recording verifies the literal pathspec.
+        (fx/with-git-diff-shim
+          nil
+          (let [star  (structdelta.git/changed-lines-by-sha
+                       repo sha1 sha2 "star*.txt")
+                colon (structdelta.git/changed-lines-by-sha
+                       repo sha1 sha2 ":colon.txt")]
+
+            (fx/assert-success star)
+            (fx/assert-success colon)
+            ;; The recorded pathspecs must carry the :(literal) prefix.
+            (is (= 2 @fx/*git-diff-shim-fired*)
+                "the record-only shim matched both diff calls")
+            (is (every? (fn [{:keys [argv]}]
+                          (some #(and (string? %)
+                                      (str/starts-with? % ":(literal)"))
+                                argv))
+                        @fx/*git-diff-shim-calls*)
+                "every git diff pathspec carries the :(literal) prefix")
+            (is (= [{:old-start 2 :old-count 1
+                     :new-start 2 :new-count 1}
+                    {:old-start 5 :old-count 1
+                     :new-start 5 :new-count 1}]
+                   (:lines star))
+                "star*.txt reports its own two hunks, no cross-talk")
+            (is (= [{:old-start 2 :old-count 1
+                     :new-start 2 :new-count 1}]
+                   (:lines colon))
+                "':-prefixed name reports only its own hunk")))))))
