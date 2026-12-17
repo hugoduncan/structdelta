@@ -58,15 +58,19 @@
 
 ## Slice 4: CLI format selection and integration coverage
 
-- [ ] `org.babashka/cli` wiring in `structdelta.cli`: add
+- [x] `org.babashka/cli` wiring in `structdelta.cli`: add
       `org.babashka/cli {:mvn/version "0.12.92"}` to `deps.edn` (built
       into bb); one spec key for `-f` / `--format <v>` / `--format=text`,
       exactly two remaining positionals; format validated before repo
-      discovery; help from cli's built-in support (D3)
-- [ ] Help semantics: `-h`/`--help` prints usage and exits 0 only when
+      discovery; help from cli's built-in support (D3) — single
+      `parse-opts` call, `:restrict true`, no hand-written flag layers
+      (TD-13); unknown-format message via the spec's `:validate`/`:ex-msg`
+- [x] Help semantics: `-h`/`--help` prints usage and exits 0 only when
       the rest of the invocation validates; malformed + help → error,
-      exit 1 (TD-08); unknown format → one stderr line, exit 1
-- [ ] Wire dispatch: absent flag → today's EDN output (plus additive
+      exit 1 (TD-08); unknown format → one stderr line, exit 1 — usage
+      rendered by `cli/format-command-help` from the spec `:desc`s;
+      task 008's option-looking-revision test re-pointed per TD-13
+- [x] Wire dispatch: absent flag → today's EDN output (plus additive
       `:revisions`), `-f text` → `(text/render-result result)`; keep
       `run` never-throws (AC1, AC2/AC5)
 - [ ] Integration fixture per test outline (two extensions, mode-only

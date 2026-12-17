@@ -162,26 +162,47 @@
           (assert-cli-equivalence! label baseline (run-cli [sha1 rev] repo)))))))
 
 (deftest failure-option-looking-revision
-  ;; A3 at the CLI: option-looking inputs are reported as unresolvable,
-  ;; not parsed as git options. Same D-07 shape as an ordinary bad ref:
-  ;; one stderr line prefixed "structdelta:", empty stdout, exit 1.
-  (testing "--help and --upload-pack=... fail with the revision error"
+  ;; A3 at the CLI under task 010 TD-12/TD-13: option-looking inputs
+  ;; are rejected by babashka.cli's :restrict parse, never handed to
+  ;; git. Same D-07 failure shape as an ordinary bad ref — one stderr
+  ;; line prefixed "structdelta:", empty stdout, exit 1 — but the
+  ;; error comes from the parser and names the offending flag. Note
+  ;; the contract shift recorded in TD-13: --help is now a real help
+  ;; flag, so it selects help wherever it appears instead of failing
+  ;; as an unresolvable revision.
+  (testing "unknown git-injection-style options fail at the parse layer"
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo sha1]} (fx/create-clj-change-fixture! td)]
         ;; Each form in both argument positions, so option-looking
         ;; input cannot slip through as either endpoint.
-        (doseq [form ["--help" "--upload-pack=evil"]
+        (doseq [form ["--upload-pack=evil" "--upload-pack"]
                 args [[sha1 form] [form sha1] [form form]]
                 :let [r (run-cli args repo)]]
-          ;; The error names the option-looking input verbatim (the
-          ;; valid full SHA resolves, so it is not named).
+          ;; The error names the offending flag verbatim (the valid
+          ;; full SHA resolves, so it is not named).
           (assert-cli-failure! (str "option-looking arg: " (pr-str args))
-                               r form)
-          ;; Pin that option-looking args fail via revision resolution,
-          ;; not a usage-path echo.
-          (is (str/includes? (:err r) "cannot resolve revision")
-              (str "option-looking arg fails via revision resolution, not usage echo ("
-                   (pr-str args) "); got: " (:err r))))))))
+                               r "--upload-pack")
+          ;; Pin that option-looking args fail via the parser's
+          ;; restriction, never reaching git or being dropped.
+          (is (str/includes? (:err r) "Unknown option")
+              (str "option-looking arg fails at the cli parse layer ("
+                   (pr-str args) "); got: " (:err r)))))))
+  (testing "--help is a real help flag, not an unresolvable revision"
+    ;; TD-13 amendment to task 007's option-looking-input contract.
+    ;; With only one remaining positional the invocation is malformed,
+    ;; and per TD-08 help takes the error path; with a well-formed
+    ;; pair plus --help it prints usage and exits 0.
+    (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+      (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
+            malformed  (run-cli [sha1 "--help"] repo)
+            wellformed (run-cli [sha1 sha2 "--help"] repo)]
+        (assert-cli-failure! "malformed help ([sha1 --help])"
+                             malformed "<before> <after>")
+        (is (= 0 (:status wellformed))
+            "well-formed help exits 0")
+        (is (= "" (:err wellformed)))
+        (is (str/includes? (:out wellformed) "--format")
+            (str "help output lists the format flag; got: " (:out wellformed)))))))
 
 (deftest failure-wrong-argument-count
   (testing "0, 1, and 3 args exit 1 with a usage line naming <before> <after>"

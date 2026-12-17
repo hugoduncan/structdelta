@@ -1,6 +1,6 @@
 (ns structdelta.cli
   "The command-line entry point for structdelta."
-  (:require [clojure.string :as str]
+  (:require [babashka.cli :as cli]
             [structdelta.core :refer [diff-revision-range]]
             [structdelta.git :as git]
             [structdelta.text :as text]))
@@ -21,52 +21,75 @@
   "The closed set of accepted format values (task 010 R1)."
   #{"edn" "text"})
 
-(def ^:private usage-text
-  "Usage listing. Lists both output formats and the flag syntax
-  (task 010 R1); printed on --help success and named by argument
-  errors."
-  ["usage: structdelta [--format edn|text] <before> <after>"
-   ""
-   "  Analyze changes between two git revisions of the current repository."
-   ""
-   "Options:"
-   "  -f, --format <edn|text>   Output format (default: edn)"
-   "                            edn  one machine-readable EDN form"
-   "                            text human-readable rendering"
-   "  -h, --help                Print this usage and exit"])
-
-(defn- parse-error
-  "Wrap one argument-validation failure as a result map."
-  [msg]
-  {:error msg})
-
 (defn- format-value-error
-  "The shared unknown/invalid-format error message (R1)."
+  "The shared unknown/invalid-format error message (R1). Defined once
+  and used as the spec's :ex-msg, so the parse-layer failure and any
+  future caller cannot drift apart."
   [v]
   (str "unknown format: \"" v "\" (valid formats: edn, text)"))
 
-(defn- split-args
-  "Extract the optional format and help flags from args (task 010 D3).
+(def ^:private cli-spec
+  "The babashka.cli spec for the whole CLI (task 010 D3/TD-12). One
+  key per flag: `:format` takes `-f <v>`, `--format <v>` and
+  `--format=<v>` in any position; `:help` is a boolean flag handled by
+  cli itself (`-h`, `--help`). The `:desc` strings feed both
+  validation errors and the usage listing rendered by
+  `cli/format-command-help`, so there is exactly one source of flag
+  documentation."
+  {:format {:alias    :f
+            :coerce   :string
+            :desc     "Output format: edn or text (default: edn)"
+            :validate {:pred valid-formats
+                       :ex-msg (fn [{:keys [value]}]
+                                 (format-value-error value))}}
+   :help   {:alias    :h
+            :coerce   :boolean
+            :desc     "Print this help"}})
 
-  Accepts `--format <v>`, `--format=<v>` and `-f <v>` in any position.
-  The remaining positional args must be exactly two. Format values are
-  validated against valid-formats here, so format mistakes surface
-  before any git work (R1). Help (-h/--help) is reported as a flag on
-  the result; run decides its status: help succeeds only when the rest
-  of the invocation validates (TD-08).
+(def ^:private cli-opts
+  "The babashka.cli parse configuration. `:restrict true` turns any
+  token outside the spec into a parse error, so an unknown flag can
+  never be silently dropped or passed through as a revision."
+  {:spec cli-spec
+   :restrict true})
 
-  Returns {:format <string> :args [before after] :help? boolean} on
-  success, or {:error msg} on a validation failure. A repeated format
-  flag takes the last value, like most command-line parsers."
+(defn- parse-args
+  "Parse args with babashka.cli, returning {:format s :args positionals
+  :help? boolean} or {:error msg}. Positionals come from the parse
+  result's metadata under :org.babashka/cli. cli owns every flag form
+  (`-f`, `--format <v>`, `--format=<v>`; `-h`, `--help`), and reports
+  invalid invocations by throwing; any throw maps to the one-line
+  error contract (D3/TD-12). A repeated format flag takes the last
+  value, like most command-line parsers."
   [args]
-  )
+  (try
+    (let [result (cli/parse-opts args cli-opts)
+          positional (vec (get-in (meta result) [:org.babashka/cli :args]))]
+      {:format (:format result "edn")
+       :args   positional
+       :help?  (boolean (:help result))})
+    (catch Exception e
+      ;; cli's exceptions carry :msg in their data; fall back to the
+      ;; message for safety.
+      {:error (or (:msg (ex-data e)) (.getMessage e))})))
 
-(defn- print-usage!
-  "Print the usage listing, one line at a time, to out."
-  [out]
-  (binding [*out* out]
-    (doseq [line usage-text]
-      (println line))))
+(defn- usage-text
+  "The conventional help listing rendered by babashka.cli from the
+  spec's :desc strings (D3): no hand-written usage text."
+  []
+  (cli/format-command-help
+   {:prog "structdelta"
+    :doc  ["Analyse changes between two git revisions of the current repository."
+           ""
+           "Takes exactly two revision arguments, <before> <after>."]
+    :table [{:cmds [] :fn nil :spec cli-spec}]}))
+
+(defn- validate-positionals!
+  "Check the parsed positional count; returns an error map naming the
+  signature when it is not exactly two revisions."
+  [positional]
+  (when-not (= 2 (count positional))
+    {:error "usage: structdelta <before> <after>"}))
 
 (defn- emit-result!
   "Write the analysis result to out in the selected format: `edn` is
@@ -96,21 +119,26 @@
   ([args out err]
    (run args out err (System/getProperty "user.dir")))
   ([args out err dir]
-   (let [parsed (split-args args)]
+   (let [parsed (parse-args args)]
      (if (:error parsed)
        (fail! err (:error parsed))
-       (if (:help? parsed)
-         ;; Well-formed help: usage to stdout, exit 0.
-         (do (print-usage! out)
-             0)
-         (let [[before after] (:args parsed)]
-           (if-let [repo (git/repo-root dir)]
-             (let [result (diff-revision-range repo before after)]
-               (if (:error result)
-                 (fail! err (:error result))
-                 (do (emit-result! out (:format parsed) result)
-                     0)))
-             (fail! err (git/not-a-repo-error dir)))))))))
+       ;; TD-08: help succeeds only when the rest of the invocation
+       ;; validates; a malformed invocation takes the error path. The
+       ;; format value is already validated by cli's :validate, so
+       ;; only the positional count remains to check.
+       (let [shape-error (validate-positionals! (:args parsed))]
+         (cond
+           shape-error     (fail! err (:error shape-error))
+           (:help? parsed) (do (print-line! out (usage-text))
+                               0)
+           :else           (let [[before after] (:args parsed)]
+                             (if-let [repo (git/repo-root dir)]
+                               (let [result (diff-revision-range repo before after)]
+                                 (if (:error result)
+                                   (fail! err (:error result))
+                                   (do (emit-result! out (:format parsed) result)
+                                       0)))
+                               (fail! err (git/not-a-repo-error dir))))))))))
 
 (defn -main
   "Entry point. Expects two revision arguments, <before> <after>, and

@@ -106,3 +106,23 @@
   Suite green under bb test and clj -M:test (178 tests). Note: a
   keyword-as-cond-test truthiness bug found during development — the
   status dispatch now uses equality tests with an explanatory comment.
+
+- 2026-12-16: slice 4 CLI wiring completed (replacing the broken WIP
+  in f3f03d9). The WIP wrapped `cli/parse-opts` in hand-written layers
+  (help-token scan, `--` stripper, `-f` rewrite) that crashed with an
+  ArityException under bb whenever the namespace was loaded via the
+  test runner — every CLI invocation failed. Rewrote to a single
+  `cli/parse-opts` call: spec keys `:format` (`:alias :f`,
+  `:coerce :string`, `:validate` against `#{edn text}` with the R1
+  `:ex-msg`) and `:help` (`:alias :h`, `:coerce :boolean`);
+  `:restrict true` makes unknown flags one-line parse errors;
+  positionals come from `(meta result) [:org.babashka/cli :args]`.
+  Usage text rendered by `cli/format-command-help` from the spec
+  `:desc`s — no hand-written listing. TD-08 preserved by checking the
+  positional count before the help branch. Re-pointed task 008's
+  `failure-option-looking-revision` test per TD-13 (unknown options
+  fail at the parse layer; `--help` is a real flag). Suite green under
+  both runtimes: 178 tests, 808 assertions, 0 failures/errors
+  (`bb test` and `clj -M:test`). Remaining slice-4 work: the text
+  integration fixture test (AC3/AC4) — `create-text-report-fixture!`
+  exists but no test consumes it yet.

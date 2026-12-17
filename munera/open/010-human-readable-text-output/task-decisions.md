@@ -100,3 +100,36 @@ unchanged: exactly two positional revisions; unknown format → one
 stderr line + exit 1; help exits 0 only on an otherwise well-formed
 invocation (TD-08 still holds, realised around the parse); `run`
 never throws. Recorded in design.md Summary/D1/D3 and plan/steps slice 4.
+
+## TD-13: cli owns every flag token; option-looking revisions fail at the parse layer
+
+Follow-up to TD-12, recorded 2026-12-16 during slice-4 completion.
+The earlier WIP kept hand-written layers around `cli/parse-opts` (a
+manual `-h`/`--help` token scan, a `--` stripper, and an `-f` →
+`--format` rewrite) on the belief that cli could not resolve short
+aliases or own help. Babashka 1.13's built-in cli does both:
+`:alias :f` / `:alias :h` resolve natively, and a boolean `:help`
+spec key with `:coerce :boolean` parses `-h`/`--help` in any position
+without consuming the following revision tokens. All rewriting layers
+are therefore removed; `cli/parse-opts` is the only parser, with
+`:restrict true` so unknown flags become one-line parse errors.
+
+Two contract consequences, both already implied by TD-12:
+
+1. Unknown option-looking inputs (e.g. `--upload-pack=evil`) now fail
+   at the parse layer ("Unknown option: ...") instead of reaching git
+   and failing as "cannot resolve revision". Task 007's A3 shape
+   (one stderr line, exit 1, empty stdout) is unchanged; only the
+   rejecting layer moved. `--` still passes option-looking tokens
+   through as plain positionals, so task 007's escape hatch survives.
+2. `--help`/`-h` are real flags wherever they appear (TD-13 fixes the
+   ambiguity TD-12 left open). Task 008's test that pinned `--help` in
+   revision position as an unresolvable ref is re-pointed: unknown
+   options fail at the parse layer, and `--help` selects help — exit 0
+   with usage when the invocation is otherwise well-formed, error path
+   per TD-08 otherwise.
+
+Format validation moved into the spec's `:validate` with a custom
+`:ex-msg`, so the R1 message and its precedence over git work are
+unchanged. Usage text now comes from `cli/format-command-help` fed by
+the same `:desc` strings (design D3: no hand-written usage listing).
