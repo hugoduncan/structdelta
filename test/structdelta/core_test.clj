@@ -229,6 +229,13 @@
            (map #(select-keys % [:name :type :doc])
                 (:added (structdelta.core/compare-top-level-forms
                          "" "(deftest \"legacy\" foo body)"))))))
+  ;; TTR-01: middle precedence leg — pre-name ^{:doc} with no
+  ;; competing string is claimed. Symmetric per-head coverage.
+  (testing "AC2: a pre-name ^{:doc} with no competing string is claimed"
+    (is (= [{:name "foo" :type :deftest :doc "m"}]
+           (map #(select-keys % [:name :type :doc])
+                (:added (structdelta.core/compare-top-level-forms
+                         "" "(deftest ^{:doc \"m\"} foo body)"))))))
   (testing "AC3: non-symbol name position degrades to unnamed, no doc"
     (doseq [src ["(deftest [a b] (is (= 1 1)))"
                  "(deftest \"x\" (is (= 1 1)))"]]

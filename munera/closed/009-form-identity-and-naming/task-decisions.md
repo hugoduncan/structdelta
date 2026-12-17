@@ -66,6 +66,11 @@ project promotion unless stated otherwise.
   post-name wins. Concept 2/4, the Naming section, PD-02/PD-03 and
   docs/architecture.md updated to match. This closes the open owner
   flag from the Slice 2 implementation note about docstring position.
+  Amendment (2026-12-17, task 012 TD-10): when both a legacy pre-name
+  string and a pre-name `^{:doc}` exist, the leading string wins — the
+  original wording above implied metadata first, but the code (and now
+  the tests and docs) state the reverse. Ruling: keep the code; amend
+  the documents. See task 012's task-decisions.md TD-10.
 
 - TD-10 (2026-12-16, owner ruling; implements review finding F3):
   a leading run of multiple metadata headings before the name merges —

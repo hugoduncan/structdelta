@@ -31,8 +31,20 @@
       docstring-taking head list with Midje rationale (AC5, R3)
 - [x] Refine `project-decisions.md` and `task-decisions.md` if slice
       1–2 discoveries warrant it; update `implementation.md`, commit
-## Follow-up (discovered in slice 1, not this task)
+## Follow-up (discovered in slice 1, resolved by owner ruling)
 
-- [ ] Owner ruling: TD-09 wording says `^{:doc}` wins over a legacy
+- [x] Owner ruling: TD-09 wording says `^{:doc}` wins over a legacy
       leading string, but code claims the leading string instead
       (pre-existing for `defn`). Fix code or fix docs/rulings.
+      **Ruled 2026-12-17**: amend documents to match actual behaviour;
+      keep the code. Recorded in task-decisions.md TD-10; task 009
+      TD-09 amended in place with a pointer.
+
+## Correction pass (authorised by review-task-implementation)
+
+- [x] Add TTR-01 middle-leg test: `(deftest ^{:doc "m"} foo body)`
+      claims doc `"m"` (metadata-only leg, no competing string)
+- [x] Amend `docs/architecture.md` Doc bullet to state the leading-string
+      precedence and re-wrap lines 36–37 (folds in CS-M1); verify no
+      prose line exceeds 80 characters in that region
+- [x] Re-run `clj -M:test` green with the new test included
