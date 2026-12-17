@@ -582,8 +582,9 @@
   with rename detection. Each revision may be any git revision that
   names one commit (for example a SHA, tag, branch, HEAD, or main~1).
   Returns {:files [...]} on success (entries carry
-  :status and :path, or :from/:to/:similarity for renames), or
-  {:error msg} on expected failure. Never throws."
+  :status and :path, or :from/:to/:similarity for renames; unknown
+  status letters carry through as {:status :unknown :raw-status
+  token}), or {:error msg} on expected failure. Never throws."
   [repo-path revision-a revision-b]
   (git/changed-files repo-path revision-a revision-b))
 
