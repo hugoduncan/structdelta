@@ -8,12 +8,17 @@ not: `changed-lines-result`, which runs `git diff -U0` for one path and
 parses hunk headers, sits as a private function in `structdelta.core`.
 
 Move it to `structdelta.git` alongside the other git operations. Task 006
-invoked git directly from `core` because `run-git` was private; that design
-noted an alternative of putting this helper in `structdelta.git`, and its
-project-decisions flagged the duplication for promotion "if a second consumer
-appears". This task is that cleanup: it removes duplicated git-invocation
-code (spawn options, environment hygiene, output trimming) instead of
-extending it.
+invoked git directly from `core` because `run-git` was private; its design
+(`design.md`, "Line ranges for non-Clojure files") acknowledged the resulting
+duplication as an "acknowledged duplication risk" and named exactly this move —
+a small hunk-header helper in `structdelta.git` — as an alternative, noted but
+not chosen. This task discharges that note (human owner decision option (a),
+recorded in `requirements-questions.md`). The underlying invocation decision is
+task 006's `task-decisions.md` D4 (per-file single-pathspec invocation shape;
+linear cost accepted). Task 006 has no project-level record, so this task
+creates none. This task is that cleanup: it removes duplicated
+git-invocation code (spawn options and environment hygiene; `run-git`'s
+shared helper also trims its output) instead of extending it.
 
 ## Context
 
@@ -21,17 +26,23 @@ extending it.
   `git diff -U0 <sha-a> <sha-b> -- :(literal)<path>` via
   `babashka.process/shell`, with its own copy of the environment hygiene
   that `structdelta.git/run-git` already owns (GIT_CONFIG_* cleared, C
-  locale forced, trimmed output, `:continue true`). Task 006 decision D4
-  accepted this duplication as a stopgap.
+  locale forced, `:continue true`). The two copies differ in one respect:
+  `run-git` trims its output; `changed-lines-result` does not. This is an
+  internal-only difference (raw stdout never leaves the function), so adopting
+  `run-git`'s trimming is permitted under R2 and needs no divergence record.
+  Task 006's design (`design.md`, "Line ranges for non-Clojure files") noted
+  this duplication with the helper alternative "not chosen"; that note is the
+  governing basis for this task (human owner decision, recorded in
+  `requirements-questions.md`). Neither record uses the word "stopgap".
 - The one caller is `analyse-non-clojure-entry` in the same namespace; the
   result feeds the `:lines` key of delta-report entries for non-Clojure
   files.
 - Behaviour is pinned by tests in `test/structdelta/core_test.clj`,
   including a newline-in-path error test that rebinds
   `babashka.process/shell`. The test seam uses private-var references.
-- Project constraints (task 004 decisions): dual runtime (JVM Clojure and
-  Babashka), `babashka.fs`/`babashka.process` for process and filesystem
-  work.
+- Project constraints (Systura D-01, D-08): dual runtime (JVM Clojure and
+  Babashka from one codebase), `babashka.fs`/`babashka.process` for process
+  and filesystem work. Task 004 applied these; it recorded no new decisions.
 - Memories that constrain this code: `:(literal)` pathspec prefixing is
   required for repo-controlled paths; the C locale must be forced when git
   output feeds text classifiers.
@@ -53,10 +64,18 @@ extending it.
   a design decision to record, not a silent fork.
 - R4. Expected failures still never throw: git failure and unparsable diff
   output surface as `{:error msg}` maps with the same one-line guarantee
-  (path quoted via `pr-str`, newlines collapsed).
+  (path quoted via `pr-str`, newlines collapsed). This is a shape guarantee,
+  not a byte-identical-text guarantee: R2 concerns parsed `{lines}`/`{:error}`
+  values and delta-report output, so the exact error text for environment-level
+  failures (e.g. a missing repository directory) is not pinned by R2 and may
+  change when reusing `run-git`, provided it stays one-line and correctly shaped.
 - R5. Tests cover the moved capability at its new home, including the
   forced-failure error tests currently in `core_test.clj`. No test may pass
-  vacuously: a forced-failure test must assert that its shim fired.
+  vacuously: a forced-failure test must assert that its shim fired. Two cases
+  must be named explicitly in the new test set: (a) a mode change combined with
+  content changes reports real line ranges (not empty, not an error); (b) a
+  filename containing pathspec metacharacters (`*`, `?`) or starting with `:`
+  is matched literally and returns only that file's ranges.
 - R6. The implementation works unchanged under both Clojure and Babashka.
 
 ## Failure semantics
@@ -86,11 +105,31 @@ extending it.
 
 ## Existing requirements and decisions that constrain the task
 
-- Task 004 (babashka.fs / babashka.process, dual runtime): affects R6. Any
-  invocation code must stay within these libraries.
-- Task 006 design and D4: accepted the direct-git duplication in core as a
-  stopgap; this task discharges it. The `:(literal)` pathspec rule (D15) and
-  C-locale rule (D24) are behavioural requirements the moved code keeps.
+- Systura D-01 (dual runtime from one codebase) and D-08 (babashka.fs, with
+  babashka.process for subprocesses): affect R6. Any invocation code must stay
+  within these libraries. Task 004 applied D-01/D-08 without recording new
+  project decisions; its `task-decisions.md` only verifies call presence per
+  migration site.
+- Task 006 design and plan: noted the direct-git duplication in core with the
+  helper alternative "not chosen" (`design.md`); this task discharges that note
+  (human owner decision option (a), recorded in `requirements-questions.md`).
+  The earlier plan-step-9 framing ("promotion if a second consumer appears")
+  mis-cited `task-decisions.md` and is not the basis for this task.
+  D4 records the per-file invocation shape but not the duplication wording.
+  The `:(literal)` pathspec rule (D15) and
+  C-locale rule (D24) are behavioural requirements the moved code keeps. The
+  C locale is forced by `run-git`'s existing env map, so reuse satisfies the
+  C-locale rule with no separate mechanism or dedicated new test; a *new*
+  unit-level test asserting env contents would test `run-git`, not this task.
+  The existing D24 pin test (`diff-revision-range-git-diff-runs-in-c-locale-
+  succeeds`) is retained: it drives the public entry point through a
+  record-only shim and stays green via `run-git`; deleting it would drop the
+  fix for governing decision D24 and violate AC2's non-shrinking coverage.
+- Rename handling: for a renamed non-Clojure file the moved capability must keep
+  diffing the rename's `:to` (new) path, as today. This is a behaviour contract
+  (diffing the wrong side of a rename yields silently wrong ranges), not an
+  implementation detail; how the path parameter is named or shaped remains open
+  under R1.
 - Task 010 D5/PD-02 (unknown status carry-through): not in scope here, but
   the `:lines` consumer (`analyse-non-clojure-entry`) handles those entries;
   R2 covers them by unchanged behaviour.
@@ -130,7 +169,12 @@ Not in scope (separate tasks):
   private vars; behaviour tests for changed-line edge cases (binary, mode
   change, empty file, error one-lining) still exist and pass at the new
   home or via the public entry point.
-- AC3. `bb fmt check`, `bb lint`, `clj -M:test`, and `bb test` all succeed.
-- AC4. The spawn-options duplication is gone: exactly one place in the
+- AC3. The new test set at the moved capability's home names R5's
+  obligations explicitly: a mode change combined with content changes reports
+  real line ranges (R5a); a filename containing pathspec metacharacters or
+  starting with `:` is matched literally (R5b); and every forced-failure test
+  asserts its shim fired (no vacuous passes).
+- AC4. `bb fmt check`, `bb lint`, `clj -M:test`, and `bb test` all succeed.
+- AC5. The spawn-options duplication is gone: exactly one place in the
   codebase constructs git invocations (R3), or any necessary divergence is
   recorded as a design decision.
