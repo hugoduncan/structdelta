@@ -117,7 +117,17 @@ shared helper also trims its output) instead of extending it.
   mis-cited `task-decisions.md` and is not the basis for this task.
   D4 records the per-file invocation shape but not the duplication wording.
   The `:(literal)` pathspec rule (D15) and
-  C-locale rule (D24) are behavioural requirements the moved code keeps. The
+  C-locale rule (D24) are behavioural requirements the moved code keeps.
+  Human owner decision option (a), recorded and answered in
+  `requirements-questions.md` (2026-12-16): the governing basis for this
+  task is exclusively task 006's design note — the hunk-header helper
+  alternative was "noted but not chosen"; no second consumer is required,
+  and none exists. The promotion-trigger framing ("if a second consumer
+  appears" / "promotion once revisited") and any "stopgap" wording were
+  mis-citations: neither task 006's `design.md` nor its
+  `task-decisions.md` uses the word, and decision D4 carries no
+  duplication or promotion wording. These are removed from this task's
+  requirements. The
   C locale is forced by `run-git`'s existing env map, so reuse satisfies the
   C-locale rule with no separate mechanism or dedicated new test; a *new*
   unit-level test asserting env contents would test `run-git`, not this task.
@@ -175,6 +185,11 @@ Not in scope (separate tasks):
   starting with `:` is matched literally (R5b); and every forced-failure test
   asserts its shim fired (no vacuous passes).
 - AC4. `bb fmt check`, `bb lint`, `clj -M:test`, and `bb test` all succeed.
-- AC5. The spawn-options duplication is gone: exactly one place in the
-  codebase constructs git invocations (R3), or any necessary divergence is
-  recorded as a design decision.
+- AC5. The production-code (`src/`) spawn-options duplication is gone:
+  within `src/`, exactly one place constructs git invocations with spawn
+  options and environment hygiene (R3), or any necessary divergence is
+  recorded as a design decision. Test fixtures are excluded: fixture
+  helpers in `test/` construct their own git invocations deliberately, so
+  the git-module tests do not become self-referential by building repos
+  through the module under test. This AC targets R3's production-code
+  duplication; it does not target fixtures or other test infrastructure.
