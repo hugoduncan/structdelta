@@ -1,0 +1,5 @@
+💡 All git spawning in src/ goes through private `run-git` — one construction point
+
+Task 011 moved the changed-lines query from core into `structdelta.git` (public `changed-lines-by-sha`, Systura D-09) so that `src/` builds git spawn options and environment hygiene in exactly one place: the private `run-git` helper. That helper owns hermetic env (GIT_CONFIG_GLOBAL/GIT_CONFIG_SYSTEM cleared), forced C locale, `:(literal)` pathspec prefixing for repo-controlled paths, output trimming, and NUL-byte/missing-directory guards.
+
+Rule for future work: any new git query must live in `structdelta.git` and reuse `run-git`; do not add a second spawn-options/env copy or require `babashka.process` elsewhere — behavioural constraints travel with the code only when there is one place to build the invocation. The anti-duplication scope is spawn options and env hygiene, not tiny string helpers (a two-line private `one-line` per namespace is accepted). See also the C-locale and `:(literal)` memories — they are invariants of `run-git`, not caller duties.
