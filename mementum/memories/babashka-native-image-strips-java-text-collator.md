@@ -1,0 +1,5 @@
+❌ java.text.Collator is stripped from GraalVM native-image Babashka
+
+bb v1.13.231 (native image): `Class/forName` resolves `java.text.Collator` but it is an empty stub — zero declared methods; reflective `getInstance()` throws NoSuchMethodException; direct interop fails at bb analysis time. Classpath workarounds also fail in the native image: jars added via `babashka.classpath/add-classpath` are resource-visible but not definable (Class/forName fails), and URLClassLoader hits MissingReflectionRegistrationError. The strip is Collator-specific — `java.text.Normalizer` and `BreakIterator` do work.
+
+Consequence for dual-runtime design: never plan locale collation via java.text on the bb side. structdelta task 010 resolved this by switching to plain codepoint `(compare a b)` ordering, giving identical behaviour on both runtimes with no dependency.

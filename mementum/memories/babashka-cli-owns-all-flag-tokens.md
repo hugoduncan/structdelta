@@ -1,0 +1,5 @@
+✅ Let org.babashka/cli own every flag token
+
+Task 010 WIP wrapped `cli/parse-opts` in hand-written layers (a `--help` token scan, a `--` stripper, an `-f` → `--format` rewrite) on the belief that bb's built-in cli could not resolve short aliases or own help. It did neither correctly — the layers crashed with an ArityException under bb whenever the namespace loaded via the test runner, failing every invocation. Rewritten (TD-12/TD-13): one `cli/parse-opts` call is the only parser — `:alias :f` / `:alias :h` resolve natively, a boolean `:help` spec key parses `-h`/`--help` in any position without consuming following positionals, `:restrict true` makes unknown flags one-line parse errors, usage text comes from `cli/format-command-help` fed by the spec `:desc`s (no hand-written listing), and custom `:validate` + `:ex-msg` carry contract messages.
+
+Lesson before layering: verify what the built-in parser already does; rewriting around it created a fragile failure mode the library path never had.

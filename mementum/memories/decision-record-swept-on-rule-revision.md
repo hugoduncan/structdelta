@@ -1,0 +1,5 @@
+🔁 When a task decision rule changes, sweep every artifact for the stale rule
+
+Task 010 revised TD-10 (`:ref` carries the input token verbatim), but PD-01 in `project-decisions.md` still carried the discarded "`:ref nil` for raw-SHA" rule — found only in a later review round because the contradiction lived across files (design vs decision record). The fix required a sweep of *all* task artifacts for other stale occurrences.
+
+Pattern: design-review resolutions update `design.md` and `task-decisions.md`, but the same rule is often restated in requirements notes, plans, README/docs, and — worst — `project-decisions.md` (the promotion candidate to the Systura model). A stale rule promoted from a decision record outlives the task. On any rule revision, grep the whole task directory for the old wording before closing the review round; never let `project-decisions.md` diverge from its source TD.
