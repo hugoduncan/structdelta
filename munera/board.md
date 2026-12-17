@@ -2,10 +2,9 @@
 
 ## Open
 
-- [ ] 011 - Move changed-lines querying to the git module (`open/011-move-changed-lines-to-git-module`)
-
 ## Closed
 
+- [x] 011 - Move changed-lines querying to the git module (`closed/011-move-changed-lines-to-git-module`)
 - [x] 010 - Human-readable text output format (`closed/010-human-readable-text-output`)
 
 - [x] 009 - Form identity and naming in diff output (`closed/009-form-identity-and-naming`)
