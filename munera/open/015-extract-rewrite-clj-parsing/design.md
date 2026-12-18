@@ -33,7 +33,6 @@ Moves from `structdelta.core`:
 | `form-location` | private | |
 | `describe-top-level-forms` | private | |
 | `ns-context` | private | |
-| `top-level-forms` | private | |
 | `tagged-literal-discriminator` | private (const) | |
 
 ### Public API of `structdelta.parse`
