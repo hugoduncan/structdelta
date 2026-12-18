@@ -609,34 +609,36 @@
         pairable? (fn [k]
                     (when (and k (= 1 (get rc k 0)) (= 1 (get ac k 0)))
                       k))
+        ;; Map each uniquely keyed added description by its identity
+        ;; key, then correlate the removed side. The when-let chain is
+        ;; fail closed: a pairable key always finds its added
+        ;; counterpart here, but no counterpart means unpaired rather
+        ;; than a guess. A duplicate key on the added side never pairs
+        ;; (the ac-count guard above keeps it out of this map).
+        added-by-name (->> added-pairs
+                           (keep (fn [desc]
+                                   (when-let [k (identity-key desc)]
+                                     (when (= 1 (get ac k 0))
+                                       (vec [k desc])))))
+                           (into {}))
+        pairs     (keep (fn [rdesc]
+                          (when-let [k (pairable? (identity-key rdesc))]
+                            (when-let [adesc (get added-by-name k)]
+                              (unified-entry rdesc adesc))))
+                        removed-pairs)
+        sorted    (sort-by (fn [u]
+                             [(-> u :before :location :start-row)
+                              (-> u :before :location :start-col)
+                              (:name u)
+                              (:type u)])
+                           pairs)
         keep-fn   (fn [desc]
                     ;; Keep when unpairable: no identity key, or the
                     ;; key has no unique 1-to-1 counterpart.
                     (nil? (pairable? (identity-key desc))))]
-    ;; Map each uniquely keyed added description by its identity key.
-    (let [added-by-name (->> added-pairs
-                             (keep (fn [desc]
-                                     (when-let [k (identity-key desc)]
-                                       (when (= 1 (get ac k 0))
-                                         (vec [k desc])))))
-                             (into {}))
-              pairs     (keep (fn [rdesc]
-                                (let [k (pairable? (identity-key rdesc))]
-                                  (when-let [adesc (and k (get added-by-name k))]
-                                    ;; A paired side is always found; the
-                                    ;; guard keeps the fail-closed rule:
-                                    ;; no counterpart means unpaired.
-                                    (unified-entry rdesc adesc))))
-                              removed-pairs)
-              sorted    (sort-by (fn [u]
-                                   [(-> u :before :location :start-row)
-                                    (-> u :before :location :start-col)
-                                    (:name u)
-                                    (:type u)])
-                                 pairs)]
-      [(vec sorted)
-       (vec (filter keep-fn removed-pairs))
-       (vec (filter keep-fn added-pairs))])))
+    [(vec sorted)
+     (vec (filter keep-fn removed-pairs))
+     (vec (filter keep-fn added-pairs))]))
 
 (defn compare-top-level-forms
   "Compare two Clojure source strings and report top-level form changes.

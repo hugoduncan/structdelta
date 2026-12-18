@@ -212,13 +212,13 @@
     ;; carrying each side's own doc (PD-03).
     (let [r (structdelta.core/compare-top-level-forms
              "(defn foo \"old doc\" [] 1)"
-             "(defn foo \"new doc\" [] 1)")]
-      (let [u (first (:updated r))]
-        (is (= {:name "foo" :type :defn}
+             "(defn foo \"new doc\" [] 1)")
+          u (first (:updated r))]
+      (is (= {:name "foo" :type :defn}
                (select-keys u [:name :type]))
             "name and type equal on both sides")
-        (is (= "old doc" (get-in u [:before :doc])))
-        (is (= "new doc" (get-in u [:after :doc]))))))
+      (is (= "old doc" (get-in u [:before :doc])))
+      (is (= "new doc" (get-in u [:after :doc])))))
   (testing "post-name string wins over ^{:doc} metadata"
     (is (= [{:name "foo" :type :defn :doc "s"}]
            (map #(select-keys % [:name :type :doc])
