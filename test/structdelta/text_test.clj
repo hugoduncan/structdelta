@@ -177,6 +177,51 @@
             "  ! error: diff data unavailable"]
            (text/render-entry e)))))
 
+(deftest render-entry-unified-updated-form-renders-one-line-succeeds
+  ;; Task 013 D6: a unified entry renders as one `~` line with both
+  ;; sides' ranges; no removal/addition lines appear for it, and the
+  ;; renderer reads only the entry's own fields.
+  (testing "unified entry renders one updated line"
+    (let [e {:status :modified
+             :path "a.clj"
+             :diff {:before {:namespace nil :ns-analysis :absent}
+                    :after  {:namespace "my.ns" :ns-analysis :plain}
+                    :added   []
+                    :removed []
+                    :updated [{:name "foo" :type :defn
+                               :before {:doc nil
+                                        :location {:start-row 10
+                                                   :end-row 14}}
+                               :after  {:doc nil
+                                        :location {:start-row 10
+                                                   :end-row 15}}}]}}]
+      (is (= ["my.ns a.clj"
+              "  ~ foo :defn old lines 10–14 → after lines 10–15"]
+             (text/render-entry e)))))
+  (testing "missing or foreign :updated renders nothing extra"
+    ;; Degrades to today's output: the fixture entry with no :updated
+    ;; key at all.
+    (let [e (clojure-entry)]
+      (is (= ["my.ns src/a.clj"
+              "  + foo :defn after lines 12–15"
+              "  - bar :defn- old lines 30–44"]
+             (text/render-entry e))))
+    ;; A present-but-foreign value also degrades, never throws.
+    (let [e (clojure-entry :diff {:after {:namespace "my.ns"
+                                          :ns-analysis :plain}
+                                  :added [] :removed [] :updated :bogus})]
+      (is (= ["my.ns src/a.clj" "  (no changes)"]
+             (text/render-entry e)))))
+  (testing "a malformed updated entry drops its missing range, not the line"
+    (let [e {:status :modified :path "a.clj"
+             :diff {:after {:namespace nil :ns-analysis :absent}
+                    :added [] :removed []
+                    :updated [{:name "foo" :type :defn
+                               :before {} :after {}}]}}]
+      (is (= ["(unknown ns) a.clj"
+              "  ~ foo :defn"]
+             (text/render-entry e))))))
+
 (deftest render-result-code-entries-render-added-before-removed-succeeds
   ;; D7: added lines come first, category visible via the markers.
   (let [out (text/render-result {:revisions (full-revisions)

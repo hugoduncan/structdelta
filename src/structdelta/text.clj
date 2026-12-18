@@ -146,16 +146,50 @@
         (str marker " " n " " t " " side-label (when r (str " " r)))
         (str marker " (" (or t "?") ") " side-label " " r)))))
 
+(defn- updated-line
+  "One `~` line per unified entry (task 013 D6):
+
+      ~ foo :defn old lines 10–14 → after lines 10–15
+
+  The renderer reads only the entry's own fields — identity is never
+  re-derived (task 010 contract). A missing side or location drops its
+  range rather than inventing one; a foreign shape degrades to nil,
+  leaving the total-on-anything rule to handle the result."
+  [u]
+  (when (map? u)
+    (let [name (:name u)
+          type (:type u)
+          before (:before u)
+          after  (:after u)
+          side-range (fn [side label]
+                       (let [loc (:location side)]
+                         (when-let [r (range-text (:start-row loc)
+                                                  (:end-row loc))]
+                           (str label " " r))))
+          rb (side-range before "old")
+          ra (side-range after "after")]
+      (when name
+        (str "~ " name " " type
+             (when rb (str " " rb))
+             (when (and rb ra) " → ")
+             (when ra (str ra)))))))
+
 (defn- render-code-entry
-  "Lines for one code file: group header, then added-then-removed
-  entries, a diff error line, or an explicit no-changes marker — never
-  silence and never an empty group (D7/R4)."
+  "Lines for one code file: group header, then updated-then-added-then-
+  removed entries, a diff error line, or an explicit no-changes marker
+  — never silence and never an empty group (D7/R4; task 013 D6 puts
+  the `~` updated section between additions and removals)."
   [entry d]
   (let [body (cond
                (map? d)
                (if-let [e (:error d)]
                  [(str "  " (markers :error) " " e)]
                  (let [lines (concat
+                              ;; A missing or foreign :updated degrades
+                              ;; to no updated lines; only a vector is
+                              ;; iterated (task 013 D6).
+                              (when (vector? (:updated d))
+                                (keep #(updated-line %) (:updated d)))
                               (keep #(form-line "+" "after" %) (:added d))
                               (keep #(form-line "-" "old" %) (:removed d)))]
                    (if (seq lines)
