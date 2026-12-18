@@ -176,9 +176,11 @@ existing test suite plus systura/pinned decisions are the contract.
    (`:structdelta.core/...` → `:structdelta/...`, recorded under "Open
    questions for the user" item 1 and commit 39be56d). (Verifies
    behaviour preservation under normal conditions.)
-4. CLI smoke check produces identical output before/after for a fixed
-   example repo pair. (Verifies external EDN shape unchanged — the
-   internal conversion keywords are not part of it.)
+4. CLI smoke check produces equal results before/after for a fixed
+   example repo pair, compared as parsed values per the project's
+   determinism ruling (equal-value determinism; user ruling 2026-12-18:
+   no byte-equality requirement anywhere). Verifies external result
+   unchanged — the internal conversion keywords are not part of it.
 5. The `structdelta` systura entities model gains exactly one new
    entity for the extracted parsing namespace (per the 2026-12-18 user
    ruling); no other existing entity is changed; the decisions model
