@@ -2,6 +2,8 @@
 
 ## Open
 
+- [ ] 016 - Simplify line-range markers in text output (`open/016-simplify-line-range-markers`)
+
 ## Closed
 
 - [x] 015 - Extract rewrite-clj parsing into structdelta.parse (`closed/015-extract-rewrite-clj-parsing`)
