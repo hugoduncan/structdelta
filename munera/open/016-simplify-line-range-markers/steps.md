@@ -19,3 +19,9 @@
 
 - [x] Run full test suite; all tests pass (229 tests, 0 failures)
 - [x] Confirm degrade-and-marker tests pass unchanged (no wording in those assertions changed)
+## Slice 4 — Assessment corrections (Groups A–C)
+
+- [x] Group A (RTI-01, TT-01, TT-02, TS-2, CS-1 partial): rename three `deftest` symbols and fix four stale comments in `text_test.clj`; no assertion changes
+- [x] Group B (TT-03, TS-3, CS-1 partial): remove the em-dash separator from the `other-status-line` docstring in `text.clj`
+- [x] Group C (TS-1): add one-sided degrade fixtures (`:start-row` only, `:end-row` only) pinned to `"  + foo :defn 7"`; no production code changes
+- [x] Full suite green after all fixes (`clojure -M:test` and `bb test :dev`: 229 tests, 0 failures, 0 errors); grep for `labelled old` and `— ranges` returns no hits

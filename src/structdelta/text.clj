@@ -266,7 +266,7 @@
     :else nil))
 
 (defn- other-status-line
-  "One `M|A|D <path> — ranges` line; the status letter maps from the
+  "One `M|A|D <path> ranges` line; the status letter maps from the
   entry's keyword status."
   [letter entry]
   (let [t (lines-tail (:status entry) (:lines entry))]

@@ -110,7 +110,7 @@
            (text/render-entry e)))))
 
 (deftest render-entry-single-line-range-shows-one-number-succeeds
-  ;; D7: a start == end row renders `lines n`, not `lines n–n`.
+  ;; D7: a start == end row renders the bare number, not `n–n`.
   (let [e (clojure-entry :diff {:after {:namespace "my.ns" :ns-analysis :plain}
                                 :added   [{:name "foo" :type :defn :doc nil
                                            :location {:start-row 7
@@ -121,8 +121,8 @@
             "  + foo :defn 7"]
            (text/render-entry e)))))
 
-(deftest render-entry-removed-lines-labelled-old-succeeds
-  ;; Q1: removals carry the old-side range, clearly labelled old.
+(deftest render-entry-removed-lines-show-bare-range-succeeds
+  ;; Q1: removals carry the old-side range as bare text.
   (let [e (clojure-entry :diff {:after {:namespace "my.ns" :ns-analysis :plain}
                                 :added []
                                 :removed [{:name "bar" :type :defn- :doc nil
@@ -212,6 +212,25 @@
                                   :added [] :removed [] :updated :bogus})]
       (is (= ["my.ns src/a.clj" "  (no changes)"]
              (text/render-entry e)))))
+  (testing "a one-sided location degrades to the endpoint that is present"
+    ;; R4/D20: a missing endpoint never invents a range; the form
+    ;; still renders with the single row that is present.
+    (let [e (clojure-entry :diff {:after {:namespace "my.ns" :ns-analysis :plain}
+                                  :added   [{:name "foo" :type :defn :doc nil
+                                             :location {:start-row 7}
+                                             :occurrence nil}]
+                                  :removed []})]
+      (is (= ["my.ns src/a.clj"
+              "  + foo :defn 7"]
+             (text/render-entry e))))
+    (let [e (clojure-entry :diff {:after {:namespace "my.ns" :ns-analysis :plain}
+                                  :added   [{:name "foo" :type :defn :doc nil
+                                             :location {:end-row 7}
+                                             :occurrence nil}]
+                                  :removed []})]
+      (is (= ["my.ns src/a.clj"
+              "  + foo :defn 7"]
+             (text/render-entry e)))))
   (testing "a malformed updated entry drops its missing range, not the line"
     (let [e {:status :modified :path "a.clj"
              :diff {:after {:namespace nil :ns-analysis :absent}
@@ -260,7 +279,7 @@
             "  - bar :defn- 30–44"]
            (str/split-lines out)))))
 
-(deftest render-other-entry-modified-line-shows-new-labelled-ranges-succeeds
+(deftest render-other-entry-modified-line-shows-new-ranges-succeeds
   ;; R3/Q1: added/modified files show newer-version ranges.
   (is (= ["  M README.md 3, 10–12"]
          (text/render-entry {:status :modified :path "README.md"
@@ -269,8 +288,8 @@
                                      {:old-start 10 :old-count 3
                                       :new-start 10 :new-count 3}]}))))
 
-(deftest render-other-entry-deleted-line-shows-old-labelled-ranges-succeeds
-  ;; Q11: deleted files show old-side ranges, labelled old.
+(deftest render-other-entry-deleted-line-shows-old-ranges-succeeds
+  ;; Q11: deleted files show old-side ranges.
   (is (= ["  D old.txt 1–8"]
          (text/render-entry {:status :deleted :path "old.txt"
                              :lines [{:old-start 1 :old-count 8
