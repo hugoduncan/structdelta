@@ -31,3 +31,7 @@
 - [x] Record extraction decision in `project-decisions.md` (update PD-015.01 status from Proposed to Decided).
 - [x] Run Systura entities validation checks per AC 5.
 - [x] Run `python3 .psi/skills/systura/scripts/systura.py decisions review validate`.
+## Post-review fixes (assessment batch)
+
+- [x] D1 (Material): Create `systura/decisions/structdelta/decisions/D-10-extract-parse-namespace.md` recording the parse-namespace extraction as a systura decision. Verified: `validate` passes.
+- [x] TS-01 (Advisory): Add `[structdelta.parse]` to `core_test.clj` `:require` vector to make the dependency explicit. Verified: all tests pass.

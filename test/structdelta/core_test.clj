@@ -7,6 +7,7 @@
    [clojure.string :as str]
    [clojure.test :refer [deftest is testing]]
    [structdelta.core]
+   [structdelta.parse]
    [structdelta.git]
    [structdelta.git-fixtures :as fx]))
 
