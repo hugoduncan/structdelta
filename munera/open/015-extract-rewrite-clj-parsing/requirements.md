@@ -136,14 +136,13 @@ No streamed collections; all parsing is per-file and already eager.
   earns its keep. (Task-level decision, recorded in
   `task-decisions.md`.)
 - **Purity of the seam vs keyword churn:** the conversion keywords
-  (`:structdelta.core/meta`, `:structdelta.core/fn`, ...) are
-  externally visible EDN values pinned by tests and documented as part
-  of output shape. Keeping their names avoids external churn; moving
-  the code that produces them to another namespace makes the names
-  slightly misleading. Resolution constraint: **output data must not
-  change** — keep the existing keyword names even after extraction,
-  unless design explicitly rules otherwise and records it as a
-  breaking-change decision requiring user approval.
+  (`:structdelta.core/meta`, `:structdelta.core/fn`, ...) are internal
+  values used only for change detection; converted form values never
+  appear in output entries. User ruling (task creation): they may be
+  renamed without affecting output. Simplify to `:structdelta/...`
+  (e.g. `:structdelta/meta`, `:structdelta/fn`). The rename must keep
+  the same non-collision property versus user-authored forms, and tests
+  pinning the old names update accordingly.
 
 ## Maturity and criticality
 
@@ -165,7 +164,8 @@ existing test suite plus systura/pinned decisions are the contract.
    changed only as the extraction requires. (Verifies behaviour
    preservation under normal conditions.)
 4. CLI smoke check produces identical output before/after for a fixed
-   example repo pair. (Verifies external EDN shape unchanged.)
+   example repo pair. (Verifies external EDN shape unchanged — the
+   internal conversion keywords are not part of it.)
 5. No change to any systura model of existing entities beyond recording
    the new component as a decision; `project-decisions.md` and
    `task-decisions.md` exist with recorded decisions. (Verifies
@@ -194,13 +194,13 @@ existing test suite plus systura/pinned decisions are the contract.
   behaviour-preservation constraint on PD-01..PD-06 output rules and
   the architecture decision to keep EDN as external representation.
 - Minimal-requirements-challenge applied: no new guarantees invented;
-  the keyword-name question is the only place where a design choice
-  could change success criteria, and it is pinned with a default
-  (keep names) pending user override.
+  the keyword-name question was resolved by user ruling — internal
+  values, renamed to `:structdelta/...`, output unaffected.
 
 ## Open questions for the user
 
-1. Conversion keywords (`:structdelta.core/meta`, `:structdelta.core/fn`,
-   `:structdelta.core/tagged-literal` discriminator): keep the existing
-   names as-is (default), or rename to match the new namespace and treat
-   it as a breaking output change?
+None outstanding. Resolved during task creation:
+
+1. Conversion keywords are internal (change detection only, never in
+   output entries). User ruled: rename to `:structdelta/...`; this is
+   not an external change.
