@@ -1330,3 +1330,121 @@
                      :new-start 2 :new-count 1}]
                    (:lines colon))
                 "':-prefixed name reports only its own hunk")))))))
+
+;; ---------------------------------------------------------------------
+;; Task 014: new git-layer functions for diff ranges
+;; ---------------------------------------------------------------------
+
+(deftest changed-files-diff-index-vs-worktree-succeeds
+  (testing "changed-files-diff with no args lists unstaged changes"
+    (fs/with-temp-dir [td {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! td)
+            ;; Modify a tracked file without staging.
+            _   (fx/write-file! repo "file.txt" "modified\n")
+            result (structdelta.git/changed-files-diff repo [])]
+        (fx/assert-success result)
+        (is (= [{:status :modified :path "file.txt"}]
+               (:files result)))))))
+
+(deftest changed-files-diff-cached-succeeds
+  (testing "changed-files-diff with --cached lists staged changes"
+    (fs/with-temp-dir [td {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! td)
+            _   (fx/write-file! repo "file.txt" "staged change\n")
+            _   (fx/run-git! repo "add" "file.txt")
+            result (structdelta.git/changed-files-diff repo ["--cached"])]
+        (fx/assert-success result)
+        (is (= [{:status :modified :path "file.txt"}]
+               (:files result)))))))
+
+(deftest changed-files-diff-with-rev-succeeds
+  (testing "changed-files-diff with a revision arg compares against that rev"
+    (fs/with-temp-dir [td {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! td)
+            ;; HEAD is at sha2; compare against sha1 via git diff.
+            result (structdelta.git/changed-files-diff repo [sha1])]
+        (fx/assert-success result)
+        ;; sha2 has file.txt with "version 2\n", working tree matches,
+        ;; so no changes against HEAD... but we're comparing sha1 vs
+        ;; worktree: file.txt differs.
+        (is (= :modified (:status (first (:files result)))))))))
+
+(deftest changed-files-diff-non-repo-gives-error
+  (testing "changed-files-diff on non-repo returns error"
+    (fx/assert-error-matching
+     (structdelta.git/changed-files-diff "/nonexistent/path" [])
+     #"not a git repository")))
+
+(deftest show-index-path-returns-staged-content-succeeds
+  (testing "show-index-path returns content from the index"
+    (fs/with-temp-dir [td {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! td)
+            _   (fx/write-file! repo "file.txt" "staged version\n")
+            _   (fx/run-git! repo "add" "file.txt")
+            result (structdelta.git/show-index-path repo "file.txt")]
+        (is (= "staged version\n" (:content result)))))))
+
+(deftest show-index-path-missing-file-returns-empty-succeeds
+  (testing "show-index-path on a path not in the index returns empty content"
+    (fs/with-temp-dir [td {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! td)
+            result (structdelta.git/show-index-path repo "nonexistent.txt")]
+        (is (= "" (:content result)))))))
+
+(deftest read-worktree-path-existing-file-succeeds
+  (testing "read-worktree-path reads content from disk"
+    (fs/with-temp-dir [td {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! td)
+            result (structdelta.git/read-worktree-path repo "file.txt")]
+        (is (= "version 2\n" (:content result)))))))
+
+(deftest read-worktree-path-missing-file-returns-empty-succeeds
+  (testing "read-worktree-path on a missing file returns empty content"
+    (fs/with-temp-dir [td {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! td)
+            result (structdelta.git/read-worktree-path repo "no-such.txt")]
+        (is (= "" (:content result)))))))
+
+(deftest merge-base-success-succeeds
+  (testing "merge-base returns {:sha s} for related revisions"
+    (fs/with-temp-dir [td {:prefix "structdelta-git-test"}]
+      (let [fixture (fx/create-divergent-fixture! td)
+            result (structdelta.git/merge-base
+                    (:repo fixture) (:sha-main fixture) (:sha-side fixture))]
+        (fx/assert-success result)
+        (is (= (:base fixture) (:sha result))
+            "merge base equals the common ancestor commit")))))
+
+(deftest merge-base-unrelated-gives-error-succeeds
+  (testing "merge-base on unrelated histories gives error"
+    (fs/with-temp-dir [td {:prefix "structdelta-git-test"}]
+      ;; Create two separate repos and add one as a remote.
+      (let [repo1 (fx/init-repo! (str td "/r1"))
+            _     (fx/write-file! repo1 "a.txt" "one\n")
+            _     (fx/run-git! repo1 "add" ".")
+            _     (fx/run-git! repo1 "commit" "-q" "-m" "first")
+            sha1  (fx/run-git! repo1 "rev-parse" "HEAD")
+            ;; Create an orphan branch with no shared history.
+            _     (fx/run-git! repo1 "checkout" "--orphan" "unborn")
+            _     (fx/run-git! repo1 "rm" "-rf" ".")
+            _     (fx/write-file! repo1 "b.txt" "two\n")
+            _     (fx/run-git! repo1 "add" ".")
+            _     (fx/run-git! repo1 "commit" "-q" "-m" "unborn commit")
+            sha2  (fx/run-git! repo1 "rev-parse" "HEAD")
+            result (structdelta.git/merge-base repo1 sha1 sha2)]
+        (fx/assert-error-matching result #"no merge base")))))
+
+(deftest changed-lines-by-diff-basic-succeeds
+  (testing "changed-lines-by-diff extracts hunks with caller-supplied args"
+    (fs/with-temp-dir [td {:prefix "structdelta-git-test"}]
+      (let [{:keys [repo sha1]} (fx/create-non-clojure-modification-fixture! td)
+            ;; Compare working tree against sha1 for notes.md.
+            result (structdelta.git/changed-lines-by-diff repo [sha1] "notes.md")]
+        (fx/assert-success result)
+        (is (vector? (:lines result)))))))
+
+(deftest changed-lines-by-diff-non-repo-gives-error
+  (testing "changed-lines-by-diff on non-repo gives error"
+    (let [result (structdelta.git/changed-lines-by-diff "/nonexistent" [] "f.txt")]
+      ;; The run-git inside handles the error path.
+      (is (:error result)))))

@@ -364,3 +364,93 @@
       (is (= {:before {:side :commit :sha sha1 :ref sha1}
               :after  {:side :commit :sha sha2 :ref sha2}}
              (:revisions form))))))
+
+;; ---------------------------------------------------------------------
+;; Task 014: CLI integration tests for new argument forms (X1–X8)
+;; ---------------------------------------------------------------------
+
+(deftest cli-x2-no-args-reports-unstaged-changes
+  ;; X2: unstaged edit to a tracked .clj, structdelta (no args).
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+          _   (fx/write-file! repo "src.clj" "(def x 99)\n")
+          r   (run-cli [] repo)]
+      (is (= 0 (:status r)))
+      (is (= "" (:err r)))
+      (let [form (edn/read-string (:out r))]
+        (is (= 1 (count (:files form))))
+        (is (= :modified (:status (first (:files form)))))))))
+
+(deftest cli-x3-no-args-clean-is-empty
+  ;; X3: only staged changes and clean working tree → no changed files.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+          _   (fx/write-file! repo "src.clj" "(def x 1)\n(def z 0)\n")
+          _   (fx/run-git! repo "add" "src.clj")
+          r   (run-cli [] repo)]
+      (is (= 0 (:status r)))
+      (let [form (edn/read-string (:out r))]
+        (is (= [] (:files form)))))))
+
+(deftest cli-x4-one-arg-reports-against-worktree
+  ;; X4: structdelta <rev> from a branch ahead of main.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo sha1]} (fx/create-clj-change-fixture! td)
+          r (run-cli [sha1] repo)]
+      (is (= 0 (:status r)))
+      (let [form (edn/read-string (:out r))]
+        ;; sha1 vs working tree (which is at sha2): should show changes.
+        (is (pos? (count (:files form))))
+        (is (= :commit (:side (:before (:revisions form)))))
+        (is (= :worktree (:side (:after (:revisions form)))))))))
+
+(deftest cli-x5-range-token-equals-two-args
+  ;; X5: structdelta a..b gives same result as a b.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
+          two-args (run-cli [sha1 sha2] repo)
+          range    (run-cli [(str sha1 ".." sha2)] repo)]
+      (is (= 0 (:status two-args)))
+      (is (= 0 (:status range)))
+      (let [f1 (edn/read-string (:out two-args))
+            f2 (edn/read-string (:out range))]
+        (is (= (:files f1) (:files f2))
+            "range token gives same files as two args")))))
+
+(deftest cli-x7-cached-flag-succeeds
+  ;; X7: --cached reports index vs HEAD.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+          _   (fx/write-file! repo "src.clj" "(def x 2)\n(def new 'y)\n")
+          _   (fx/run-git! repo "add" "src.clj")
+          r   (run-cli ["--cached"] repo)]
+      (is (= 0 (:status r)))
+      (let [form (edn/read-string (:out r))]
+        (is (= :index (:side (:before (:revisions form)))))
+        (is (= :commit (:side (:after (:revisions form)))))))))
+
+(deftest cli-x7-staged-alias-succeeds
+  ;; --staged is an alias for --cached.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+          r (run-cli ["--staged"] repo)]
+      (is (= 0 (:status r))))))
+
+(deftest cli-x7-cached-two-args-is-error
+  ;; X7: two or more positionals with --cached exit 1.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo sha1]} (fx/create-clj-change-fixture! td)
+          r (run-cli ["--cached" sha1 "extra"] repo)]
+      (is (= 1 (:status r)))
+      (is (str/includes? (:err r) "at most one")))))
+
+(deftest cli-x8-untracked-file-not-in-diff
+  ;; X8: untracked .clj file does not appear in any diff.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+          _   (fx/write-file! repo "new.clj" "(def fresh 7)\n")
+          r   (run-cli [] repo)]
+      (is (= 0 (:status r)))
+      (let [form (edn/read-string (:out r))]
+        (is (= [] (:files form))
+            "untracked files never appear in diff")))))

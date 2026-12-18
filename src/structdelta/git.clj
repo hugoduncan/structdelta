@@ -568,18 +568,23 @@
   show :<path>`; returns {:content s} or {:error msg}. A path not in
   the index returns {:content \"\"}. Never throws.
 
-  repo-path - path to a local git repository directory
-  path      - repo-relative path string"
+  Uses process/shell directly (not run-git) to avoid trimming, which
+  would alter file content."
   [repo-path path]
   (if-let [repo-error (repo-or-error repo-path)]
     repo-error
     (try
-      (let [r (run-git repo-path "show" (str ":" path))]
-        (if-not (git-ok? r)
+      (let [{:keys [exit out]}
+            (process/shell {:dir repo-path :out :string :err :string
+                            :continue true
+                            :env {"GIT_CONFIG_GLOBAL" "" "GIT_CONFIG_SYSTEM" ""
+                                  "LC_ALL" "C" "LC_MESSAGES" "C"}}
+                           "git" "show" (str ":" path))]
+        (if-not (zero? exit)
           ;; git show :<path> fails for paths not in the index; treat
           ;; as empty content per failure semantics table.
           {:content ""}
-          {:content (:out r)}))
+          {:content (str out)}))
       (catch Exception e
         {:error (one-line (ex-message e))}))))
 

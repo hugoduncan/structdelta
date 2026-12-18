@@ -1703,3 +1703,71 @@
         (fx/assert-error-present via-error "bad second endpoint")
         (is (not (contains? via-error :revisions))
             ":error results are unchanged, with no :revisions key")))))
+
+;; ---------------------------------------------------------------------
+;; Task 014: structdelta.core/diff tests for non-commit comparison kinds
+;; ---------------------------------------------------------------------
+
+(deftest diff-index-vs-worktree-reports-unstaged-changes
+  (testing "diff with :index-vs-worktree reports unstaged edits"
+    (fs/with-temp-dir [td {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! td)
+            _   (fx/write-file! repo "file.txt" "changed in worktree\n")
+            result (structdelta.core/diff repo {:kind :index-vs-worktree})]
+        (fx/assert-success result)
+        (is (= [{:status :modified :path "file.txt"}]
+               (map #(select-keys % [:status :path]) (:files result))))
+        (is (= {:side :index} (:before (:revisions result))))
+        (is (= {:side :worktree} (:after (:revisions result))))))))
+
+(deftest diff-index-vs-worktree-clean-is-empty
+  (testing "diff with :index-vs-worktree on a clean tree yields no files"
+    (fs/with-temp-dir [td {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! td)
+            result (structdelta.core/diff repo {:kind :index-vs-worktree})]
+        (fx/assert-success result)
+        (is (= [] (:files result)))))))
+
+(deftest diff-commit-vs-worktree-reports-changes
+  (testing "diff with :commit-vs-worktree reports committed vs on-disk"
+    (fs/with-temp-dir [td {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1]} (fx/create-clj-change-fixture! td)
+            ;; Working tree is at sha2; compare against sha1.
+            resolved (structdelta.git/resolve-revision repo sha1)
+            result   (structdelta.core/diff
+                      repo {:kind :commit-vs-worktree
+                            :base sha1
+                            :resolved-sha (:sha resolved)})]
+        (fx/assert-success result)
+        (is (= 2 (count (:files result))))
+        (is (= :commit (:side (:before (:revisions result)))))
+        (is (= :worktree (:side (:after (:revisions result)))))))))
+
+(deftest diff-index-vs-head-succeeds
+  (testing "diff with :index-vs-head reports staged changes"
+    (fs/with-temp-dir [td {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo]} (fx/create-simple-fixture! td)
+            _   (fx/write-file! repo "file.txt" "staged\n")
+            _   (fx/run-git! repo "add" "file.txt")
+            result (structdelta.core/diff repo {:kind :index-vs-head})]
+        (fx/assert-success result)
+        (is (= 1 (count (:files result))))
+        (is (= :index (:side (:before (:revisions result)))))
+        (is (= :commit (:side (:after (:revisions result)))))))))
+
+(deftest diff-index-vs-commit-succeeds
+  (testing "diff with :index-vs-commit reports staged vs a revision"
+    (fs/with-temp-dir [td {:prefix "structdelta-core-test"}]
+      (let [{:keys [repo sha1]} (fx/create-simple-fixture! td)
+            ;; Stage a change.
+            _   (fx/write-file! repo "file.txt" "new staged\n")
+            _   (fx/run-git! repo "add" "file.txt")
+            resolved (structdelta.git/resolve-revision repo sha1)
+            result   (structdelta.core/diff
+                      repo {:kind :index-vs-commit
+                            :base sha1
+                            :resolved-sha (:sha resolved)})]
+        (fx/assert-success result)
+        (is (= 1 (count (:files result))))
+        (is (= :index (:side (:before (:revisions result)))))
+        (is (= :commit (:side (:after (:revisions result)))))))))

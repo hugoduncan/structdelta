@@ -50,10 +50,14 @@ The eventual tool must support:
 
 ## Current scope note
 
-The initial scope is Clojure source code only. The tool currently
-supports structural comparison of two Git revisions via the library
-function `structdelta.core/diff-revision-range` and the command-line
-interface (`bb diff <before> <after>`). The command line selects the
+The initial scope is Clojure source code only. The tool supports
+structural comparison of two Git revisions, a revision against the
+working tree, the index against HEAD or a revision, and the working
+tree against the index. Accepted argument forms: no arguments (index vs
+working tree), one revision (`<rev>` vs working tree), two revisions
+(`<a> <b>` commit-to-commit), range tokens `<a>..<b>` and
+`<a>...<b>` (merge-base). A `--cached`/`--staged` flag compares staged
+index content instead of the working tree. The command line selects the
 output format with `--format`, `-f` or `--format=`: the default EDN
 form, or `text` for a human-readable report. The text rendering is also
 available to library code as `structdelta.text/render-result`. Listing
