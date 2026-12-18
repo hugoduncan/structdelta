@@ -47,10 +47,14 @@ working tree.
 - R2. A `--cached` flag (alias `--staged`) moves the comparison to the
   index, matching git:
   - no revision argument: index against HEAD (`git diff --cached`).
-  - one argument `<rev>`: `<rev>` against the index
-    (`git diff --cached <rev>`).
-  - Two positional revisions with `--cached` are an error; git does
-    not allow it either.
+  - one argument `<rev>`: the index against `<rev>`, matching git's
+    direction — it shows what is staged relative to `<rev>`, with
+    `<rev>` as the base being compared against
+    (`git diff --cached <rev>`). No single-revision form gives
+    "`<rev>` against the index"; that comparison needs two arguments.
+  - More than one positional revision argument with `--cached` is an
+    error; git does not allow it either (modern git accepts at most
+    one commit argument with `--cached`).
 - R2a. The usage message and `--help` describe every argument form
   accepted by R1 and both aliases of the R2 flag (`--cached`,
   `--staged`). This carries forward task 007 R4 (wrong-argument-count
@@ -114,9 +118,10 @@ working tree.
   `structdelta main feature/x`.
 - X6. On diverged branches, `structdelta main...feature/x` matches
   `git diff $(git merge-base main feature/x) feature/x` in file set.
-- X7. `structdelta --cached main` reports staged-vs-main changes;
-  `structdelta --cached` reports index-vs-HEAD; three positionals with
-  `--cached` exit 1 with one error line.
+- X7. `structdelta --cached main` shows what is staged, relative to
+  main (the index against main, with main as the base);
+  `structdelta --cached` reports index-vs-HEAD; two or more positionals
+  with `--cached` exit 1 with one error line.
 - X8. A new untracked `.clj` file appears in no diff result until it
   is staged or committed.
 
