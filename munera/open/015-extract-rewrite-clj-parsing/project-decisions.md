@@ -9,7 +9,7 @@ It owns all rewrite-clj interaction and syntax-to-EDN conversion.
 **Rationale:** Confinement of rewrite-clj to one namespace (AC 1);
 separation allows independent review and testing of parsing logic.
 
-**Status:** Proposed (pending implementation).
+**Status:** Decided. Implemented: `structdelta.parse` created; core rewired.
 
 ## PD-015.02: Conversion keywords renamed to `:structdelta/...`
 
@@ -31,4 +31,4 @@ representing the extracted parsing namespace.
 **Rationale:** AGENTS.md Systura protocol requires component creation to
 be modelled. User ruling 2026-12-18 amended AC 5 to permit this addition.
 
-**Status:** Proposed (pending implementation).
+**Status:** Decided. Implemented: entity SD-parse created and index updated.

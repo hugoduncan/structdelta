@@ -1,3 +1,4 @@
 SD-cli	returns	SD-delta-report	
 SD-cli	uses	SD-core-interface	
 SD-core-interface	returns	SD-delta-report	
+SD-core-interface	uses	SD-parse	

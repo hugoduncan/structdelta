@@ -12,21 +12,21 @@
 
 (deftest top-level-forms-extraction
   (testing "empty string yields no forms"
-    (is (= [] (#'structdelta.core/top-level-forms
-               (#'structdelta.core/parse-root "")))))
+    (is (= [] (structdelta.parse/top-level-forms
+               (#'structdelta.parse/parse-root "")))))
   (testing "whitespace-only source yields no forms"
-    (is (= [] (#'structdelta.core/top-level-forms
-               (#'structdelta.core/parse-root "\n\n   \n")))))
+    (is (= [] (structdelta.parse/top-level-forms
+               (#'structdelta.parse/parse-root "\n\n   \n")))))
   (testing "comment-only source yields no forms"
-    (is (= [] (#'structdelta.core/top-level-forms
-               (#'structdelta.core/parse-root ";; just a comment\n")))))
+    (is (= [] (structdelta.parse/top-level-forms
+               (#'structdelta.parse/parse-root ";; just a comment\n")))))
   (testing "mixed forms with interleaved comments and blank lines"
     ;; top-level-forms returns [value description] pairs; the values
     ;; must be in source order. Descriptions are asserted elsewhere.
     (is (= ['(defn foo [] 1) '(def bar 2)]
            (map first
-                (#'structdelta.core/top-level-forms
-                 (#'structdelta.core/parse-root
+                (structdelta.parse/top-level-forms
+                 (#'structdelta.parse/parse-root
                   "\n;; leading comment\n(defn foo [] 1)\n\n#_ignored\n(def bar 2)\n;; trailing\n")))))))
 
 (deftest compare-identical-source-no-changes
@@ -600,7 +600,7 @@
     ;; A user-written vector with a keyword element does not collide.
     (let [r (structdelta.core/compare-top-level-forms
              "#foo {:x 1}"
-             "[structdelta.core/tagged-literal :foo {:x 1}]")]
+             "[structdelta/tagged-literal :foo {:x 1}]")]
       (is (= 1 (count (:removed r))))
       (is (= 1 (count (:added r))))))
   (testing "set discriminator collision is a known limitation"
@@ -608,7 +608,7 @@
     ;; DOES collide — this is documented as an accepted edge case.
     (let [r (structdelta.core/compare-top-level-forms
              "#foo bar"
-             "[#{:structdelta.core/tagged-literal} foo bar]")]
+             "[#{:structdelta/tagged-literal} foo bar]")]
       ;; They compare equal, so no changes are reported.
       (is (= [] (:added r)))
       (is (= [] (:removed r))))))
@@ -720,22 +720,22 @@
 
 (deftest form-value-metadata-participates-in-conversion
   ;; Task 009 slice 1: metadata on a top-level form is no longer
-  ;; stripped; it becomes [:structdelta.core/meta <metadata-form>
+  ;; stripped; it becomes [:structdelta/meta <metadata-form>
   ;; <annotated-form>]. Reaching through the private vars matches the
   ;; established pattern used by top-level-forms-extraction.
   ;; top-level-forms now returns [value description] pairs, so the
   ;; assertions project out the converted values with `map first`;
   ;; the descriptions themselves are covered by the entry-shape tests.
   (testing "top-level metadata converts to the meta sentinel"
-    (is (= [[:structdelta.core/meta {:doc "d"} 42]]
+    (is (= [[:structdelta/meta {:doc "d"} 42]]
            (map first
-                (#'structdelta.core/top-level-forms
-                 (#'structdelta.core/parse-root "^{:doc \"d\"} 42"))))))
+                (structdelta.parse/top-level-forms
+                 (#'structdelta.parse/parse-root "^{:doc \"d\"} 42"))))))
   (testing "nested metadata is retained at its nested position"
-    (is (= [(list 'def [:structdelta.core/meta :private 'x] 1)]
+    (is (= [(list 'def [:structdelta/meta :private 'x] 1)]
            (map first
-                (#'structdelta.core/top-level-forms
-                 (#'structdelta.core/parse-root "(def ^:private x 1)"))))))
+                (structdelta.parse/top-level-forms
+                 (#'structdelta.parse/parse-root "(def ^:private x 1)"))))))
   (testing "R5: an edit that changes only metadata is visible"
     ;; Two otherwise identical sources differing only in metadata
     ;; convert to different values, so change detection sees the edit.
