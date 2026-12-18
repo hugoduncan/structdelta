@@ -4,6 +4,7 @@
 
 ## Closed
 
+- [x] 015 - Extract rewrite-clj parsing into structdelta.parse (`closed/015-extract-rewrite-clj-parsing`)
 - [x] 014 - Git-style diff ranges (`closed/014-git-style-diff-ranges`)
 - [x] 013 - Unified entries for updated top-level forms (`closed/013-unified-updated-form-entries`)
 - [x] 012 - Recognise `deftest` as a named definition head (`closed/012-recognize-deftest-heads`)
