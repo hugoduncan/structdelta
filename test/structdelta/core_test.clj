@@ -899,8 +899,8 @@
 
         (fx/assert-success result)
         (is (= [] (:files result)))
-        (is (= {:before {:sha sha1 :ref sha1}
-                :after  {:sha sha1 :ref sha1}}
+        (is (= {:before {:side :commit :sha sha1 :ref sha1}
+                :after  {:side :commit :sha sha1 :ref sha1}}
                (:revisions result)))))))
 
 (deftest diff-revision-range-broadened-form-equals-full-sha-succeeds
@@ -1677,8 +1677,8 @@
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! (str td))
             via-refs (structdelta.core/diff-revision-range repo "HEAD~1" sha2)]
         (fx/assert-success via-refs)
-        (is (= {:before {:sha sha1 :ref "HEAD~1"}
-                :after  {:sha sha2 :ref sha2}}
+        (is (= {:before {:side :commit :sha sha1 :ref "HEAD~1"}
+                :after  {:side :commit :sha sha2 :ref sha2}}
                (:revisions via-refs))
             "refs recorded verbatim next to resolved SHAs")))))
 
@@ -1689,8 +1689,8 @@
       (let [{:keys [repo sha1 sha2]} (fx/create-changed-files-fixture! (str td))
             via-shas (structdelta.core/diff-revision-range repo sha1 sha2)]
         (fx/assert-success via-shas)
-        (is (= {:before {:sha sha1 :ref sha1}
-                :after  {:sha sha2 :ref sha2}}
+        (is (= {:before {:side :commit :sha sha1 :ref sha1}
+                :after  {:side :commit :sha sha2 :ref sha2}}
                (:revisions via-shas))
             "raw SHA inputs recorded verbatim")))))
 

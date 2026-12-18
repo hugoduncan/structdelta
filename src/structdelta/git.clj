@@ -485,6 +485,140 @@
   benign."
   #"(?m)^(?:old|new file|deleted file) mode \d+$")
 
+(defn- parse-hunk-records
+  "Extract line-range records from a git diff output string. Shared by
+  changed-lines-by-sha and changed-lines-by-diff (TD-02). Returns
+  {:lines [...]} on success, or {:error msg} when the diff carries a
+  binary marker or has no parsable hunk headers."
+  [out path]
+  (let [hunk-re #"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@"
+        lines   (str/split-lines (str out))
+        header? #(str/starts-with? % "@@")
+        records (keep
+                 (fn [line]
+                   (when-let [[_ os oc ns' nc]
+                              (re-find hunk-re line)]
+                     {:old-start (parse-long os)
+                      :old-count (parse-long (or oc "1"))
+                      :new-start (parse-long ns')
+                      :new-count (parse-long (or nc "1"))}))
+                 lines)]
+    (cond
+      ;; Benign hunk-less diffs change no content.
+      (and (not-any? header? lines)
+           (not (str/includes? (str out) "Binary files"))
+           (re-find benign-mode-re (str out)))
+      {:lines []}
+
+      ;; A non-empty diff with no parsable hunk header.
+      (and (seq out) (not-any? header? lines))
+      {:error (str "no hunk headers in diff output for "
+                   (pr-str path))}
+
+      :else
+      {:lines (vec records)})))
+
+(defn changed-lines-by-diff
+  "Report changed line ranges for one path using git diff with
+  caller-supplied arguments. The `git diff -U0` invocation is scoped to
+  a single path via the :(literal) prefix so callers cannot forget it.
+
+  Returns {:lines [...]} or {:error msg}; same record shape and
+  failure semantics as changed-lines-by-sha. Never throws.
+
+  repo-path - path to a local git repository directory
+  git-args  - vector of git arguments for the tree-ish comparison
+              (e.g. [\"--cached\"] or [\"<sha>\" \"<sha>\"] or [])
+  path      - repo-controlled path string"
+  [repo-path git-args path]
+  (try
+    (let [r (apply run-git repo-path
+                   "diff" "-U0"
+                   (conj (vec git-args) "--"
+                         (str ":(literal)" path)))]
+      (if-not (git-ok? r)
+        {:error (str "git diff failed for " (pr-str path)
+                     ": " (one-line (:err r)))}
+        (parse-hunk-records (:out r) path)))
+    (catch Exception e
+      {:error (one-line (ex-message e))})))
+
+(defn changed-files-diff
+  "List files changed according to git diff with caller-supplied
+  arguments. Runs `git diff --name-status -M -z` with the given args
+  and parses output via parse-name-status. Returns {:files [...]} or
+  {:error msg}. Never throws.
+
+  repo-path - path to a local git repository directory
+  git-args  - vector of additional git arguments for the comparison
+              (e.g. [\"--cached\"] or [\"<sha>\"] or [])"
+  [repo-path git-args]
+  (if-let [repo-error (repo-or-error repo-path)]
+    repo-error
+    (let [r (apply run-git repo-path
+                   "diff" "--name-status" "-M" "-z"
+                   git-args)]
+      (if-not (git-ok? r)
+        {:error (str "git diff failed: "
+                     (str/replace (:err r) #"\n+" " "))}
+        (parse-name-status (:out r))))))
+
+(defn show-index-path
+  "Return the content of a file as staged in the index. Runs `git
+  show :<path>`; returns {:content s} or {:error msg}. A path not in
+  the index returns {:content \"\"}. Never throws.
+
+  repo-path - path to a local git repository directory
+  path      - repo-relative path string"
+  [repo-path path]
+  (if-let [repo-error (repo-or-error repo-path)]
+    repo-error
+    (try
+      (let [r (run-git repo-path "show" (str ":" path))]
+        (if-not (git-ok? r)
+          ;; git show :<path> fails for paths not in the index; treat
+          ;; as empty content per failure semantics table.
+          {:content ""}
+          {:content (:out r)}))
+      (catch Exception e
+        {:error (one-line (ex-message e))}))))
+
+(defn read-worktree-path
+  "Read a file from the working tree at repo-root/path. Returns
+  {:content s} or {:content \"\"} when the file is missing on disk.
+  Never throws.
+
+  repo-root - path to the repository root directory
+  path      - repo-relative path string"
+  [repo-root path]
+  (try
+    (let [f (fs/file repo-root path)]
+      (if (fs/exists? f)
+        {:content (slurp f)}
+        {:content ""}))
+    (catch Exception e
+      {:error (one-line (ex-message e))})))
+
+(defn merge-base
+  "Resolve the merge base of two revisions. Returns {:sha s} on
+  success, or {:error msg} (\"no merge base\" on non-zero exit).
+  Never throws.
+
+  repo-path - path to a local git repository directory
+  rev-a     - first revision string
+  rev-b     - second revision string"
+  [repo-path rev-a rev-b]
+  (if-let [repo-error (repo-or-error repo-path)]
+    repo-error
+    (try
+      (let [r (run-git repo-path "merge-base" rev-a rev-b)]
+        (if-not (git-ok? r)
+          {:error (str "no merge base between " (pr-str rev-a)
+                       " and " (pr-str rev-b))}
+          {:sha (:out r)}))
+      (catch Exception e
+        {:error (one-line (ex-message e))}))))
+
 (defn changed-lines-by-sha
   "Report changed line ranges for one path between two already-resolved
   commit SHAs in repo-path. Skips re-resolution, mirroring
@@ -521,47 +655,7 @@
       (if-not (git-ok? r)
         {:error (str "git diff failed for " (pr-str path)
                      ": " (one-line (:err r)))}
-        (let [out     (:out r)
-              hunk-re #"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@"
-              lines   (str/split-lines (str out))
-              header? #(str/starts-with? % "@@")
-              records (keep
-                       (fn [line]
-                         (when-let [[_ os oc ns' nc]
-                                    (re-find hunk-re line)]
-                           {:old-start (parse-long os)
-                            :old-count (parse-long (or oc "1"))
-                            :new-start (parse-long ns')
-                            :new-count (parse-long (or nc "1"))}))
-                       lines)]
-          (cond
-            ;; Benign hunk-less diffs change no content, so report no
-            ;; ranges rather than an error: a pure mode change prints
-            ;; "old mode" lines (D16), and an empty-file add/delete
-            ;; prints "new file mode"/"deleted file mode" against an
-            ;; empty blob (`index 0000000..<empty>` or the reverse).
-            ;; Both cases carry a mode line and no hunks. A mode change
-            ;; plus content changes still falls through to hunk parsing.
-            ;; The binary marker blocks this branch: adding a non-empty
-            ;; binary file also prints "new file mode" (D22), so any
-            ;; output containing "Binary files" must fall to the error
-            ;; branch below rather than report empty ranges.
-            (and (not-any? header? lines)
-                 (not (str/includes? (str out) "Binary files"))
-                 (re-find benign-mode-re (str out)))
-            {:lines []}
-
-            ;; A non-empty diff with no parsable hunk header (e.g. a
-            ;; binary change — modification or add, which prints
-            ;; "Binary files ... differ" with no @@ lines) cannot yield
-            ;; line ranges; surface it as an error instead of silently
-            ;; reporting none (R6).
-            (and (seq out) (not-any? header? lines))
-            {:error (str "no hunk headers in diff output for "
-                         (pr-str path))}
-
-            :else
-            {:lines (vec records)}))))
+        (parse-hunk-records (:out r) path)))
     (catch Exception e
       {:error (one-line (ex-message e))})))
 

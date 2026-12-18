@@ -15,6 +15,8 @@
   {:unknown-ns    "(unknown ns)"
    :incomplete-ns "[ns analysis incomplete]"
    :no-revision   "(no revision identity)"
+   :index-label   "(index)"
+   :worktree-label "(working tree)"
    :error         "! error:"
    :mode-only     "no changed lines (content identical)"
    :no-changes    "(no changes)"
@@ -82,17 +84,21 @@
 ;;; Revision header (D4/TD-11)
 
 (defn- render-side
-  "One header slot: `<ref> (<short-sha>)`. A side carrying no strings
-  at all degrades to the absence marker; a partial side renders only
+  "One header slot: `<ref> (<short-sha>)`. Branches on :side for
+  non-commit representations. A side carrying no strings at all
+  degrades to the absence marker; a partial side renders only
   what it actually holds."
   [side]
-  (let [ref (:ref side)
+  (let [s (:side side)
+        ref (:ref side)
         sha (short-sha (:sha side))]
     (cond
-      (and ref sha) (str ref " (" sha ")")
-      ref           (str ref)
-      sha           (str "(" sha ")")
-      :else         (markers :no-revision))))
+      (= :index s)    (markers :index-label)
+      (= :worktree s) (markers :worktree-label)
+      (and ref sha)   (str ref " (" sha ")")
+      ref             (str ref)
+      sha             (str "(" sha ")")
+      :else           (markers :no-revision))))
 
 (defn- render-header
   "The revision-identity header line. An absent or non-map :revisions

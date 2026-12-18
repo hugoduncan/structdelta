@@ -825,9 +825,11 @@
             ;; Extract temp-dir/checkout lifecycle into helper.
             (with-two-checkouts repo-path sha-a sha-b
               (fn [{:keys [path-a path-b]}]
-                {:revisions {:before {:sha (:sha-a resolved)
+                {:revisions {:before {:side :commit
+                                      :sha (:sha-a resolved)
                                       :ref  (:ref-a resolved)}
-                             :after  {:sha (:sha-b resolved)
+                             :after  {:side :commit
+                                      :sha (:sha-b resolved)
                                       :ref  (:ref-b resolved)}}
                  :files (mapv
                          (fn [entry]
@@ -836,3 +838,123 @@
                              (analyse-non-clojure-entry entry repo-path
                                                         sha-a sha-b)))
                          (:files listed))}))))))))
+
+(defn- read-side-content
+  "Read file content for one side of a comparison. Dispatches on
+  :side kind: :commit uses checkout, :index uses git show, :worktree
+  reads from disk."
+  [side-info repo-path path]
+  (case (:side side-info)
+    :commit
+    (let [{:keys [sha]} side-info
+          tmp (str (fs/create-temp-dir))]
+      (try
+        (let [co (git/checkout-revision repo-path sha tmp)]
+          (if-let [err (:error co)]
+            {:error err}
+            {:content (read-checkout-source (:path co) path)}))
+        (finally
+          (delete-temp-tree! tmp))))
+
+    :index
+    (git/show-index-path repo-path path)
+
+    :worktree
+    (git/read-worktree-path repo-path path)))
+
+(defn- analyse-entry-diff-based
+  "Analyse one entry for non-commit comparison kinds. Reads content
+  per side and produces :diff or :lines as appropriate."
+  [entry before-info after-info repo-path diff-git-args]
+  (let [old-path (entry-old-path entry)
+        new-path (entry-new-path entry)]
+    (if (clojure-file? entry)
+      ;; Clojure file: compare structural forms.
+      (try
+        (let [before-result (read-side-content before-info repo-path old-path)
+              after-result  (read-side-content after-info repo-path new-path)]
+          (cond
+            (:error before-result)
+            (assoc entry :diff {:error (:error before-result)})
+
+            (:error after-result)
+            (assoc entry :diff {:error (:error after-result)})
+
+            :else
+            (assoc entry :diff
+                   (compare-top-level-forms
+                    (:content before-result)
+                    (:content after-result)))))
+        (catch Exception e
+          (assoc entry :diff {:error (one-line (ex-message e))})))
+      ;; Non-Clojure: line ranges via git diff.
+      (let [{:keys [error lines]}
+            (git/changed-lines-by-diff repo-path diff-git-args new-path)]
+        (if error
+          (assoc entry :lines {:error error})
+          (assoc entry :lines lines))))))
+
+(defn diff
+  "Analyse changes between two sides of a comparison, dispatching on
+  the comparison request kind. Returns the same result shape as
+  diff-revision-range: {:files [...] :revisions {...}} or
+  {:error msg}. Never throws.
+
+  repo-path is the path to a local git repository directory.
+  request is a comparison request map with at least a :kind key
+  (see structdelta.cli for the grammar that produces these)."
+  [repo-path request]
+  (if-not (git/repo-root repo-path)
+    {:error (git/not-a-repo-error repo-path)}
+    (case (:kind request)
+      :commit-vs-commit
+      (diff-revision-range repo-path (:a request) (:b request))
+
+      ;; All other kinds use git diff-based listing and content reading.
+      (let [;; Determine git args for file listing and line ranges,
+            ;; side descriptors, and revisions map.
+            {:keys [git-args before after]}
+            (case (:kind request)
+              :index-vs-worktree
+              {:git-args []
+               :before   {:side :index}
+               :after    {:side :worktree}}
+
+              :commit-vs-worktree
+              {:git-args [(str (:base request))]
+               :before   {:side :commit
+                          :sha  (:resolved-sha request)
+                          :ref  (:base request)}
+               :after    {:side :worktree}}
+
+              :index-vs-head
+              {:git-args ["--cached"]
+               :before   {:side :index}
+               :after    {:side :commit
+                          :sha  (git/resolve-revision repo-path "HEAD")
+                          :ref  "HEAD"}}
+
+              :index-vs-commit
+              {:git-args (concat ["--cached"] [(:base request)])
+               :before   {:side :index}
+               :after    {:side :commit
+                          :sha  (:resolved-sha request)
+                          :ref  (:base request)}}
+
+              ;; Unknown kind.
+              {:error (str "unknown comparison kind: " (pr-str (:kind request)))})]
+
+        (if-let [e (:error before)]
+          {:error e}
+          (let [listed (git/changed-files-diff repo-path
+                                               (vec git-args))]
+            (if-let [err (:error listed)]
+              {:error err}
+              ;; For line ranges we need the same git args that were
+              ;; used for listing, scoped per path.
+              {:revisions {:before before :after after}
+               :files (mapv
+                       #(analyse-entry-diff-based % before after
+                                                  repo-path
+                                                  (vec git-args))
+                       (:files listed))})))))))

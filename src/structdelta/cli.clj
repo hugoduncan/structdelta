@@ -1,7 +1,8 @@
 (ns structdelta.cli
   "The command-line entry point for structdelta."
   (:require [babashka.cli :as cli]
-            [structdelta.core :refer [diff-revision-range]]
+            [clojure.string :as str]
+            [structdelta.core :refer [diff diff-revision-range]]
             [structdelta.git :as git]
             [structdelta.text :as text]))
 
@@ -42,6 +43,11 @@
             :validate {:pred valid-formats
                        :ex-msg (fn [{:keys [value]}]
                                  (format-value-error value))}}
+   :cached {:alias    :s
+            :coerce   :boolean
+            :desc     "Compare staged/index content instead of working tree"}
+   :staged {:coerce   :boolean
+            :desc     "Alias for --cached (compare staged/index content)"}
    :help   {:alias    :h
             :coerce   :boolean
             :desc     "Print this help"}})
@@ -55,23 +61,90 @@
 
 (defn- parse-args
   "Parse args with babashka.cli, returning {:format s :args positionals
-  :help? boolean} or {:error msg}. Positionals come from the parse
-  result's metadata under :org.babashka/cli. cli owns every flag form
-  (`-f`, `--format <v>`, `--format=<v>`; `-h`, `--help`), and reports
-  invalid invocations by throwing; any throw maps to the one-line
-  error contract (D3/TD-12). A repeated format flag takes the last
-  value, like most command-line parsers."
+  :help? boolean :cached boolean} or {:error msg}. Positionals come from
+  the parse result's metadata under :org.babashka/cli. cli owns every flag
+  form (`-f`, `--format <v>`, `--format=<v>`; `-h`, `--help`;
+  `--cached`, `--staged`), and reports invalid invocations by throwing; any
+  throw maps to the one-line error contract (D3/TD-12). A repeated format
+  flag takes the last value, like most command-line parsers."
   [args]
   (try
     (let [result (cli/parse-opts args cli-opts)
           positional (vec (get-in (meta result) [:org.babashka/cli :args]))]
       {:format (:format result "edn")
        :args   positional
-       :help?  (boolean (:help result))})
+       :help?  (boolean (:help result))
+       :cached (or (boolean (:cached result))
+                   (boolean (:staged result)))})
     (catch Exception e
       ;; cli's exceptions carry :msg in their data; fall back to the
       ;; message for safety.
       {:error (or (:msg (ex-data e)) (.getMessage e))})))
+
+(def ^:private range-re #"\.\.\.")
+
+(defn- split-range-token
+  "Split a positional argument that contains '..' or '...' into its
+  parts. Returns {:a s :b s} for `a...b` (merge-base), {:a s :b s} for
+  `a..b`, or nil when the token contains no range separator."
+  [tok]
+  (cond
+    (str/includes? tok "...")
+    (let [[a b] (str/split tok #"\.\.\." 2)]
+      (when (and (seq a) (seq b))
+        {:a a :b b :merge-base? true}))
+
+    (str/includes? tok "..")
+    (let [[a b] (str/split tok #"\.\." 2)]
+      (when (and (seq a) (seq b))
+        {:a a :b b :merge-base? false}))
+
+    :else nil))
+
+(defn- build-request
+  "Build a comparison request map from positionals and cached flag.
+  Returns the request map or {:error msg}."
+  [positional cached]
+  (let [;; Expand range tokens in positionals. Collect args vector
+        ;; and detect merge-base mode.
+        expanded
+        (reduce
+         (fn [[acc merge?] tok]
+           (if-let [r (split-range-token tok)]
+             [(into acc [(:a r) (:b r)])
+              (or merge? (boolean (:merge-base? r)))]
+             [(conj acc tok) merge?]))
+         [[] false] positional)
+        [args merge-mode?] expanded]
+
+    (cond
+      ;; Merge-base needs resolution before building request.
+      merge-mode?
+      {:merge-base args}
+
+      cached
+      (case (count args)
+        0 {:kind :index-vs-head}
+        1 {:kind :index-vs-commit :base (first args)}
+        {:error "--cached accepts at most one revision argument"})
+
+      :else
+      (case (count args)
+        0 {:kind :index-vs-worktree}
+        1 {:kind :commit-vs-worktree :base (first args)}
+        2 {:kind :commit-vs-commit :a (nth args 0) :b (nth args 1)}
+        {:error "usage: structdelta [<before> <after>] or range token"}))))
+
+
+(defn- resolve-merge-base-request
+  "When the request carries :merge-base, resolve it via git and return
+  the resulting commit-vs-commit request map, or an error."
+  [repo-path args]
+  (let [[a b] args
+        mb    (git/merge-base repo-path a b)]
+    (if-let [err (:error mb)]
+      {:error err}
+      {:kind :commit-vs-commit :a (:sha mb) :b b})))
 
 (defn- usage-text
   "The conventional help listing rendered by babashka.cli from the
@@ -79,17 +152,20 @@
   []
   (cli/format-command-help
    {:prog "structdelta"
-    :doc  ["Analyse changes between two git revisions of the current repository."
+    :doc  ["Analyse changes in a git repository."
            ""
-           "Takes exactly two revision arguments, <before> <after>."]
+           "Accepted argument forms:"
+           "  structdelta                     index vs working tree"
+           "  structdelta <rev>               <rev> vs working tree"
+           "  structdelta <a> <b>             commit <a> vs commit <b>"
+           "  structdelta <a>..<b>            same as two arguments"
+           "  structdelta <a>...<b>           merge-base(a,b) vs b"
+           "  structdelta --cached            index vs HEAD"
+           "  structdelta --cached <rev>      index vs <rev>"
+           ""
+           "Flags:"
+           ""]
     :table [{:cmds [] :fn nil :spec cli-spec}]}))
-
-(defn- validate-positionals!
-  "Check the parsed positional count; returns an error map naming the
-  signature when it is not exactly two revisions."
-  [positional]
-  (when-not (= 2 (count positional))
-    {:error "usage: structdelta <before> <after>"}))
 
 (defn- emit-result!
   "Write the analysis result to out in the selected format: `edn` is
@@ -101,44 +177,55 @@
                  (pr-str result))))
 
 (defn run
-  "Run the CLI. Returns an exit status (0 or 1).
-
-  Arguments: exactly two revisions, <before> <after>, plus optional
-  flags in any position: `--format edn|text` / `--format=...` /
-  `-f ...` selects the output format (default edn), and -h/--help
-  prints the usage listing to out.
-
-  On success, prints the diff-revision-range result to out in the
-  selected format and returns 0. On failure, prints one error line to
-  err and returns 1. A help flag succeeds only when the rest of the
-  invocation validates; combined with a malformed invocation it takes
-  the error path (TD-08). Format validation precedes repository
-  discovery. Repository discovery starts from dir; it defaults to the
-  JVM's current working directory (user.dir). Never throws for bad
-  input."
+  "Run the CLI. Returns an exit status (0 or 1)."
   ([args out err]
    (run args out err (System/getProperty "user.dir")))
   ([args out err dir]
    (let [parsed (parse-args args)]
      (if (:error parsed)
        (fail! err (:error parsed))
-       ;; TD-08: help succeeds only when the rest of the invocation
-       ;; validates; a malformed invocation takes the error path. The
-       ;; format value is already validated by cli's :validate, so
-       ;; only the positional count remains to check.
-       (let [shape-error (validate-positionals! (:args parsed))]
+       (let [request (build-request (:args parsed) (:cached parsed))]
          (cond
-           shape-error     (fail! err (:error shape-error))
-           (:help? parsed) (do (print-line! out (usage-text))
-                               0)
-           :else           (let [[before after] (:args parsed)]
-                             (if-let [repo (git/repo-root dir)]
-                               (let [result (diff-revision-range repo before after)]
-                                 (if (:error result)
-                                   (fail! err (:error result))
-                                   (do (emit-result! out (:format parsed) result)
-                                       0)))
-                               (fail! err (git/not-a-repo-error dir))))))))))
+           (:merge-base request)
+           (if-let [repo (git/repo-root dir)]
+             (let [resolved (resolve-merge-base-request repo (:merge-base request))]
+               (if (:error resolved)
+                 (fail! err (:error resolved))
+                 (let [result (diff repo resolved)]
+                   (if (:error result)
+                     (fail! err (:error result))
+                     (do (emit-result! out (:format parsed) result)
+                         0)))))
+             (fail! err (git/not-a-repo-error dir)))
+
+           (:error request)
+           (fail! err (:error request))
+
+           (:help? parsed)
+           (do (print-line! out (usage-text))
+               0)
+
+           :else
+           (if-let [repo (git/repo-root dir)]
+             (let [req (case (:kind request)
+                         :commit-vs-worktree
+                         (let [r (git/resolve-revision repo (:base request))]
+                           (if (:error r) r
+                               (assoc request :resolved-sha (:sha r))))
+                         :index-vs-commit
+                         (let [r (git/resolve-revision repo (:base request))]
+                           (if (:error r) r
+                               (assoc request :resolved-sha (:sha r))))
+                         request)]
+               (if (:error req)
+                 (fail! err (:error req))
+                 (let [result (diff repo req)]
+                   (if (:error result)
+                     (fail! err (:error result))
+                     (do (emit-result! out (:format parsed) result)
+                         0)))))
+             (fail! err (git/not-a-repo-error dir)))))))))
+
 
 (defn -main
   "Entry point. Expects two revision arguments, <before> <after>, and

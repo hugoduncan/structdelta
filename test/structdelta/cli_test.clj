@@ -188,33 +188,31 @@
               (str "option-looking arg fails at the cli parse layer ("
                    (pr-str args) "); got: " (:err r)))))))
   (testing "--help is a real help flag, not an unresolvable revision"
-    ;; TD-13 amendment to task 007's option-looking-input contract.
-    ;; With only one remaining positional the invocation is malformed,
-    ;; and per TD-08 help takes the error path; with a well-formed
-    ;; pair plus --help it prints usage and exits 0.
+    ;; With the new grammar, 0+ args are valid, so --help succeeds
+    ;; regardless of positional count. Help output lists all flags.
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
       (let [{:keys [repo sha1 sha2]} (fx/create-clj-change-fixture! td)
-            malformed  (run-cli [sha1 "--help"] repo)
-            wellformed (run-cli [sha1 sha2 "--help"] repo)]
-        (assert-cli-failure! "malformed help ([sha1 --help])"
-                             malformed "<before> <after>")
-        (is (= 0 (:status wellformed))
-            "well-formed help exits 0")
-        (is (= "" (:err wellformed)))
-        (is (str/includes? (:out wellformed) "--format")
-            (str "help output lists the format flag; got: " (:out wellformed)))))))
+            one-arg  (run-cli [sha1 "--help"] repo)
+            pair     (run-cli [sha1 sha2 "--help"] repo)]
+        (is (= 0 (:status one-arg))
+            "help with one positional exits 0")
+        (is (= 0 (:status pair))
+            "help with two positionals exits 0")
+        (is (= "" (:err one-arg)))
+        (is (str/includes? (:out one-arg) "--format")
+            (str "help output lists the format flag; got: " (:out one-arg)))))))
 
 (deftest failure-wrong-argument-count
-  (testing "0, 1, and 3 args exit 1 with a usage line naming <before> <after>"
-    ;; Argument count is checked before any discovery directory access,
-    ;; so no fixture repo is needed; a temp dir stands in for the dir.
+  (testing "3+ args exit 1 with a usage line"
+    ;; 0 and 1 args are now valid forms (index-vs-worktree,
+    ;; commit-vs-worktree); only 3+ positionals without --cached
+    ;; trigger the argument-count error.
     (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
-      (let [cases [[[]] [["only-one"]] [["a" "b" "c"]]]]
+      (let [cases [["a" "b" "c"] ["x" "y" "z" "w"]]]
         (doseq [args cases]
           (let [r (run-cli args (.toString td))]
-            ;; Usage line names the signature.
             (assert-cli-failure! (str "args: " (pr-str args))
-                                 r "<before> <after>")))))))
+                                 r "usage")))))))
 
 (deftest default-discovery-directory-is-user-dir
   ;; Pins R2 wiring at the only place it can be tested directly: with
@@ -363,6 +361,6 @@
           r    (run-cli [sha1 sha2] repo)
           form (edn/read-string (:out r))]
       (is (= 0 (:status r)))
-      (is (= {:before {:sha sha1 :ref sha1}
-              :after  {:sha sha2 :ref sha2}}
+      (is (= {:before {:side :commit :sha sha1 :ref sha1}
+              :after  {:side :commit :sha sha2 :ref sha2}}
              (:revisions form))))))
