@@ -222,6 +222,31 @@
               "  ~ foo :defn"]
              (text/render-entry e))))))
 
+(deftest render-entry-all-three-sections-populated-render-added-updated-removed-in-order-succeeds
+  ;; Task 013 D6 pins the section order: added, then updated, then
+  ;; removed. This fixture has all three lists populated at once.
+  (let [e {:status :modified
+           :path "a.clj"
+           :diff {:after  {:namespace "my.ns" :ns-analysis :plain}
+                  :added   [{:name "new" :type :defn :doc nil
+                             :location {:start-row 50 :end-row 52}
+                             :occurrence nil}]
+                  :updated [{:name "foo" :type :defn
+                             :before {:doc nil
+                                      :location {:start-row 10
+                                                 :end-row 14}}
+                             :after  {:doc nil
+                                      :location {:start-row 10
+                                                 :end-row 15}}}]
+                  :removed [{:name "bar" :type :defn- :doc nil
+                             :location {:start-row 30 :end-row 44}
+                             :occurrence nil}]}}]
+    (is (= ["my.ns a.clj"
+            "  + new :defn after lines 50–52"
+            "  ~ foo :defn old lines 10–14 → after lines 10–15"
+            "  - bar :defn- old lines 30–44"]
+           (text/render-entry e)))))
+
 (deftest render-result-code-entries-render-added-before-removed-succeeds
   ;; D7: added lines come first, category visible via the markers.
   (let [out (text/render-result {:revisions (full-revisions)

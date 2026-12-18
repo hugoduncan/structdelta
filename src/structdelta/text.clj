@@ -175,22 +175,23 @@
              (when ra (str ra)))))))
 
 (defn- render-code-entry
-  "Lines for one code file: group header, then updated-then-added-then-
-  removed entries, a diff error line, or an explicit no-changes marker
-  — never silence and never an empty group (D7/R4; task 013 D6 puts
-  the `~` updated section between additions and removals)."
+  "Lines for one code file: group header, then added-updated-removed
+  entries, a diff error line, or an explicit no-changes marker — never
+  silence and never an empty group (D7/R4; task 013 D6 puts the `~`
+  updated section between additions and removals)."
   [entry d]
   (let [body (cond
                (map? d)
                (if-let [e (:error d)]
                  [(str "  " (markers :error) " " e)]
                  (let [lines (concat
-                              ;; A missing or foreign :updated degrades
-                              ;; to no updated lines; only a vector is
-                              ;; iterated (task 013 D6).
+                              ;; D6: added, then updated (between the
+                              ;; other two), then removed. A missing or
+                              ;; foreign :updated degrades to no updated
+                              ;; lines; only a vector is iterated.
+                              (keep #(form-line "+" "after" %) (:added d))
                               (when (vector? (:updated d))
                                 (keep #(updated-line %) (:updated d)))
-                              (keep #(form-line "+" "after" %) (:added d))
                               (keep #(form-line "-" "old" %) (:removed d)))]
                    (if (seq lines)
                      (mapv #(str "  " %) lines)

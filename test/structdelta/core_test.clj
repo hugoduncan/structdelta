@@ -101,6 +101,16 @@
     (is (= [] (:removed r)))
     "the paired form moved out of both lists"))
 
+(deftest compare-type-mismatch-does-not-pair-succeeds
+  ;; Task 013 D1/PD-07: the type must be equal on both sides, so a
+  ;; `defn foo` vs `defmacro foo` change stays unpaired.
+  (let [r (structdelta.core/compare-top-level-forms
+           "(defn foo [] 1)"
+           "(defmacro foo [] 1)")]
+    (is (= [] (:updated r)))
+    (is (= [:defn] (map :type (:removed r))))
+    (is (= [:defmacro] (map :type (:added r))))))
+
 (deftest compare-unified-updated-entries-succeeds
   ;; Task 013 acceptance rows: the :updated key is always present;
   ;; unnamed forms never pair (T-Q2); parse errors short-circuit with

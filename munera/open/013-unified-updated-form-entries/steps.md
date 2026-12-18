@@ -66,3 +66,13 @@
 - [x] Record slice decisions in `task-decisions.md`; promote durable
       ones to `project-decisions.md`; final full-suite run on both
       runtimes; append outcome notes to `implementation.md`
+## Review-pass corrections (assessment batch)
+
+- [x] Batch item 1 (Material: review-task-implementation-M1,
+      task-test-review-A1 test-order sub-point, CS-01): render-code-entry
+      section order now added → updated → removed per D6; docstring fixed;
+      new text test pins the order with all three lists populated; clj -M:test
+      and bb test green
+- [x] Batch item 2 (Advisory: task-test-review-A2, TS-1): new core test
+      asserts `defn foo` vs `defmacro foo` does not pair (:updated empty,
+      types preserved on :removed/:added); clj -M:test and bb test green
