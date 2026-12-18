@@ -2,10 +2,9 @@
 
 ## Open
 
-- [ ] 014 - Git-style diff ranges (`open/014-git-style-diff-ranges`)
-
 ## Closed
 
+- [x] 014 - Git-style diff ranges (`closed/014-git-style-diff-ranges`)
 - [x] 013 - Unified entries for updated top-level forms (`closed/013-unified-updated-form-entries`)
 - [x] 012 - Recognise `deftest` as a named definition head (`closed/012-recognize-deftest-heads`)
 - [x] 011 - Move changed-lines querying to the git module (`closed/011-move-changed-lines-to-git-module`)
