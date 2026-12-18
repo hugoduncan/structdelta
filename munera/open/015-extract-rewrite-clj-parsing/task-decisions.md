@@ -8,13 +8,46 @@ large. Split later only if evidence demands it.
 **Rationale:** Requirements suggest single ns; premature splitting adds
 churn without reducing cognitive load.
 
-## TD-015.02: Minimal public seam (two functions)
+## TD-015.02: Minimal public seam (three functions)
 
-**Decision:** Only `parse-or-error` and `top-level-forms` are public from
-the new namespace. Everything else stays private.
+**Decision:** `parse-or-error`, `top-level-forms`, and `ns-context` are
+public from the new namespace. Everything else stays private.
 
 **Rationale:** No consumer outside core needs intermediate functions;
 widening visibility would leak parsing concerns into orchestration.
+`ns-context` is public because `compare-top-level-forms` calls it
+directly (core lines 680–681); keeping it private while moving its
+implementation to the parse namespace would break the call graph or
+force rewrite-clj helpers back into core, defeating the extraction.
+(Revised from two to three functions after design review flagged the
+inconsistency — see TD-015.04.)
+
+## TD-015.04: `ns-context` is a public seam function (resolves review finding)
+
+**Decision:** Add `ns-context` as a third public function in
+`structdelta.parse`, alongside `parse-or-error` and `top-level-forms`.
+
+**Context:** Design review found that the original design listed
+`ns-context` as private but declared only two public functions, while
+core's `compare-top-level-forms` calls `ns-context` directly at lines
+680–681. The seam contract was inconsistent with the actual call graph.
+
+**Alternatives considered and rejected:**
+- Return ns-context alongside `top-level-forms`' payload: rejected —
+  changes the shape of an existing return value, adds coupling between
+  two independent reads, and forces callers to destructure a combined
+  result when they only need one half.
+- Keep `ns-context` in core: rejected — it uses `filtered-children`,
+  `token-sexpr`, `node/tag`, `pre-name-walk`, and
+  `top-level-reader-conditional?`, all rewrite-clj helpers that must
+  move; keeping it in core would retain rewrite-clj requires there,
+  violating AC 1.
+
+**Rationale:** Making `ns-context` public is the minimal change that
+preserves the call graph exactly. It adds one function to the seam
+surface but keeps the return shape unchanged and avoids coupling. The
+seam is still minimal: three functions, each mapping to one concern
+(parse, extract forms, read ns context).
 
 ## TD-015.03: Duplicate `one-line` rather than export it
 

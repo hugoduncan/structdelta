@@ -32,12 +32,12 @@ Moves from `structdelta.core`:
 | `describe-node` | private | |
 | `form-location` | private | |
 | `describe-top-level-forms` | private | |
-| `ns-context` | private | |
+| `ns-context` | **public** | Called directly from core's `compare-top-level-forms` (lines 680–681) |
 | `tagged-literal-discriminator` | private (const) | |
 
 ### Public API of `structdelta.parse`
 
-Two public functions:
+Three public functions:
 
 ```clojure
 (parse-or-error ^String input-name ^String source)
@@ -45,9 +45,15 @@ Two public functions:
 
 (top-level-forms root)
 ;; → [[form-value desc-map] ...]
+
+(ns-context root)
+;; → {:namespace str-or-nil, :ns-analysis :plain|:incomplete|:absent}
 ```
 
-This is the minimal seam: `compare-top-level-forms` calls these two.
+This is the minimal seam: `compare-top-level-forms` calls these three.
+`ns-context` must be public because core reads it directly (lines 680–681)
+after calling `top-level-forms`; it uses rewrite-clj helpers internally,
+so it cannot stay in core without leaking parsing concerns there.
 
 ### The `one-line` duplication problem
 
@@ -87,7 +93,8 @@ replace with an explicit qualified keyword: `:structdelta/tagged-literal`.
 - Add `(require [structdelta.parse :as parse])`.
 - In `compare-top-level-forms`: replace `parse-or-error` with
   `parse/parse-or-error`, replace `top-level-forms` with
-  `parse/top-level-forms`.
+  `parse/top-level-forms`, replace `ns-context` with
+  `parse/ns-context`.
 - Keep the private `one-line` (unchanged).
 
 ### Test updates
@@ -110,7 +117,7 @@ the decisions model and in `project-decisions.md`.
   suggest one namespace, and splitting further without evidence of pain
   adds churn. Single ns first; split if it earns its keep.
 - **Widening visibility** (making `form-value`, `describe-node` public):
-  rejected — no consumer outside core needs them today; only the two
+  rejected — no consumer outside core needs them today; only the three
   entry points above are called by orchestration.
 
 ## Interface contracts
@@ -124,6 +131,12 @@ the current private `parse-or-error`. `{:root ...}` on success,
 `[form-value desc-map]` pairs as today. The desc-map keys (`:type`,
 `:name`, `:doc`, `:occurrence`) are unchanged; only internal keyword
 namespaces shift per the table above.
+
+`structdelta.parse/ns-context`: takes a parsed root (from
+`parse-or-error`'s `:root`), returns the same map as today:
+`{:namespace str-or-nil, :ns-analysis :plain|:incomplete|:absent}`.
+No behaviour change; signature and return shape are identical to the
+current private function in core.
 
 ## Risks and mitigations
 
