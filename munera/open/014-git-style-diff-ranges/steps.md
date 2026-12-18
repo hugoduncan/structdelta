@@ -38,5 +38,5 @@
 
 ## Follow-up items
 
-- [ ] Review the `diff-commit-vs-worktree` and `diff-index-vs-head` flows end-to-end for correctness of the `:revisions` map shape when the commit side has a resolved SHA (the CLI resolves before calling diff; library callers must supply `:resolved-sha`).
-- [ ] Consider whether `index-vs-head` should resolve HEAD at call time or accept an explicit SHA from the caller.
+- [x] Review the `diff-commit-vs-worktree` and `diff-index-vs-head` flows end-to-end for correctness of the `:revisions` map shape when the commit side has a resolved SHA (the CLI resolves before calling diff; library callers must supply `:resolved-sha`). Fixed: `diff` now resolves internally via `:base request` when `:resolved-sha` is absent, and checks `(:error after)` in addition to `(:error before)`.
+- [x] Consider whether `index-vs-head` should resolve HEAD at call time or accept an explicit SHA from the caller. Decision: resolve at call time (matches git semantics; HEAD is dynamic). Fixed: proper error handling when HEAD resolution fails.

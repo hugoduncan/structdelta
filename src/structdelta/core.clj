@@ -921,30 +921,43 @@
                :after    {:side :worktree}}
 
               :commit-vs-worktree
-              {:git-args [(str (:base request))]
-               :before   {:side :commit
-                          :sha  (:resolved-sha request)
-                          :ref  (:base request)}
-               :after    {:side :worktree}}
+              (let [r (or (when-let [rs (:resolved-sha request)]
+                            {:sha rs})
+                          (git/resolve-revision repo-path (:base request)))]
+                (if-let [e (:error r)]
+                  {:error e}
+                  {:git-args [(str (:base request))]
+                   :before   {:side :commit
+                              :sha  (:sha r)
+                              :ref  (:base request)}
+                   :after    {:side :worktree}}))
 
               :index-vs-head
-              {:git-args ["--cached"]
-               :before   {:side :index}
-               :after    {:side :commit
-                          :sha  (git/resolve-revision repo-path "HEAD")
-                          :ref  "HEAD"}}
+              (let [head-r (git/resolve-revision repo-path "HEAD")]
+                (if-let [e (:error head-r)]
+                  {:error e}
+                  {:git-args ["--cached"]
+                   :before   {:side :index}
+                   :after    {:side :commit
+                              :sha  (:sha head-r)
+                              :ref  "HEAD"}}))
 
               :index-vs-commit
-              {:git-args (concat ["--cached"] [(:base request)])
-               :before   {:side :index}
-               :after    {:side :commit
-                          :sha  (:resolved-sha request)
-                          :ref  (:base request)}}
+              (let [r (or (when-let [rs (:resolved-sha request)]
+                            {:sha rs})
+                          (git/resolve-revision repo-path (:base request)))]
+                (if-let [e (:error r)]
+                  {:error e}
+                  {:git-args (concat ["--cached"] [(:base request)])
+                   :before   {:side :index}
+                   :after    {:side :commit
+                              :sha  (:sha r)
+                              :ref  (:base request)}}))
 
               ;; Unknown kind.
               {:error (str "unknown comparison kind: " (pr-str (:kind request)))})]
 
-        (if-let [e (:error before)]
+        (if-let [e (or (:error before) (:error after))]
           {:error e}
           (let [listed (git/changed-files-diff repo-path
                                                (vec git-args))]
