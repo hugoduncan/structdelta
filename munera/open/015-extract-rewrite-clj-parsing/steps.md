@@ -17,12 +17,12 @@
 - [ ] In `compare-top-level-forms`: replace `parse-or-error` with `parse/parse-or-error`, `top-level-forms` with `parse/top-level-forms`, `ns-context` with `parse/ns-context`.
 - [ ] Verify AC 1: `rg -l rewrite-clj src` lists only `structdelta.parse`.
 - [ ] Verify AC 2: confirm four public functions (`compare-top-level-forms`, `changed-files-between`, `diff-revision-range`, `diff`) remain in core with unchanged arities.
-- [ ] In `test/structdelta/core_test.clj`: update private var references from `#'structdelta.core/top-level-forms` and `#'structdelta.core/parse-root` to use `#'structdelta.parse/...`.
+- [ ] In `test/structdelta/core_test.clj`: update `#'structdelta.core/parse-root` → `#'structdelta.parse/parse-root`; update direct calls from `structdelta.core/top-level-forms` → `structdelta.parse/top-level-forms` (public function, no var dereference).
 - [ ] Update keyword assertions: `:structdelta.core/meta` → `:structdelta/meta`, `:structdelta.core/fn` → `:structdelta/fn`, etc.
 - [ ] Update fixture source strings containing `structdelta.core/tagged-literal` → `structdelta/tagged-literal` (lines ~603, 611, 723–735).
 - [ ] Run full test suite on Clojure (`clojure -M:test`). Verify AC 3.
 - [ ] Run full test suite on Babashka (`bb test`). Verify AC 3.
-- [ ] CLI smoke check: run structdelta against a fixed example repo pair before and after; compare parsed values for equality. Verify AC 4.
+- [ ] CLI smoke check: run structdelta on the structdelta repository itself, comparing two existing commits that contain Clojure changes (e.g. `bb diff HEAD~1 HEAD`); confirm equal output before and after. Verify AC 4.
 
 ## Slice 3: Systura entity and decisions
 

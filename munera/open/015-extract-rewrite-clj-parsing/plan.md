@@ -60,8 +60,8 @@ In `src/structdelta/core.clj`:
 
 In `test/structdelta/core_test.clj`:
 
-- Replace `#'structdelta.core/top-level-forms` and
-  `#'structdelta.core/parse-root` with the parse namespace equivalents.
+- Replace `#'structdelta.core/parse-root` → `#'structdelta.parse/parse-root`;
+  replace direct calls to `structdelta.core/top-level-forms` → `structdelta.parse/top-level-forms` (public, no var dereference).
 - Replace conversion keywords in assertions: `:structdelta.core/meta` →
   `:structdelta/meta`, `:structdelta.core/fn` → `:structdelta/fn`,
   `:structdelta.core/syntax-quote` → `:structdelta/syntax-quote`,
@@ -73,8 +73,9 @@ In `test/structdelta/core_test.clj`:
 **Artifacts:** `src/structdelta/core.clj`, `test/structdelta/core_test.clj`.
 **Verification:** AC 3 — full test suite passes on Clojure
 (`clojure -M:test`) and Babashka (`bb test`). AC 4 — CLI smoke check
-produces equal parsed-value output before/after (using a fixed example
-repo pair).
+on the structdelta repository itself, comparing two existing commits
+that contain Clojure changes (e.g. `bb diff HEAD~1 HEAD`); confirm
+equal output before/after.
 
 ## Slice 3: Systura entity and decisions (AC 5, PD-015.03)
 
