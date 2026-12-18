@@ -95,9 +95,12 @@ Out of scope (separate tasks if needed):
 - All existing tests pass without any change to their assertions about
   output data — except where a test pins a now-moved private var or a
   moved conversion keyword's namespace (see acceptance criteria).
-- The test suite and both runtimes stay green: Clojure
-  (`clojure -M:test` / `bb -A:test`) and Babashka (CLI smoke via
-  `bb`).
+- The test suite and both runtimes stay green: Clojure (`clojure
+  -M:test`, per the `:test` alias in deps.edn) and Babashka
+  (`bb test`, the task defined in bb.edn; README documents this
+  invocation). CLI smoke runs via `bb`. (`bb -A:test` is not a valid
+  command here: bb.edn defines no aliases, so Babashka rejects the
+  `-A` argument.)
 
 ## Lifecycle
 
@@ -185,9 +188,19 @@ existing test suite plus systura/pinned decisions are the contract.
    entity for the extracted parsing namespace (per the 2026-12-18 user
    ruling); no other existing entity is changed; the decisions model
    records the extraction as a decision; `project-decisions.md` and
-   `task-decisions.md` exist with recorded decisions. Model edits pass
-   `python3 .psi/skills/systura/scripts/systura.py decisions review
-   validate`. (Verifies protocol compliance.)
+   `task-decisions.md` exist with recorded decisions. The entity-model
+   edit is verified by the Systura Entities validation checks in
+   `.psi/skills/systura/systura-entities-protocol/validation.md`
+   (working-definition checks on the changed paths, catalog agreement
+   with the derived index) plus human semantic review of the new
+   entity; the CLI's four Entities reads (`python3
+   .psi/skills/systura/scripts/systura.py entities models|members|read|graph`)
+   confirm placement. The decisions records are validated separately
+   with `python3 .psi/skills/systura/scripts/systura.py decisions
+   review validate`. (`systura.py` has no entity-validation command:
+   its `decisions` scope is Decisions-only and its `entities` scope
+   offers only the four reads, so a decisions-validate check cannot
+   cover the entities edit.) (Verifies protocol compliance.)
 
 ## Complexity notes
 
