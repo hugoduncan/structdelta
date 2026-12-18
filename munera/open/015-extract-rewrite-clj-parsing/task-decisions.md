@@ -11,7 +11,9 @@ churn without reducing cognitive load.
 ## TD-015.02: Minimal public seam (three functions)
 
 **Decision:** `parse-or-error`, `top-level-forms`, and `ns-context` are
-public from the new namespace. Everything else stays private.
+public from the new namespace. Everything else stays private. User
+ruling 2026-12-18 confirms this rule: any function core needs after the
+extraction must be public in `structdelta.parse`.
 
 **Rationale:** No consumer outside core needs intermediate functions;
 widening visibility would leak parsing concerns into orchestration.
@@ -26,6 +28,14 @@ inconsistency — see TD-015.04.)
 
 **Decision:** Add `ns-context` as a third public function in
 `structdelta.parse`, alongside `parse-or-error` and `top-level-forms`.
+
+**User ruling (2026-12-18):** Make `ns-context`, and anything else
+needed by core, a public function in the parse namespace. Verified
+against the call graph: core's only remaining dependency on moving
+code beyond the three seam functions is `one-line` (lines 760, 889),
+which TD-015.03 duplicates rather than exports — consistent with the
+ruling, since duplication avoids adding a public function at all. No
+other function from the move list is called outside the moving set.
 
 **Context:** Design review found that the original design listed
 `ns-context` as private but declared only two public functions, while

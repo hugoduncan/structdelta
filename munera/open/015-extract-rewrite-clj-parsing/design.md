@@ -51,9 +51,14 @@ Three public functions:
 ```
 
 This is the minimal seam: `compare-top-level-forms` calls these three.
-`ns-context` must be public because core reads it directly (lines 680–681)
-after calling `top-level-forms`; it uses rewrite-clj helpers internally,
-so it cannot stay in core without leaking parsing concerns there.
+User ruling (2026-12-18): any function core needs after the extraction
+must be public here. Verified against the call graph — core's only
+other dependency on moving code is `one-line`, which is duplicated in
+core rather than exported (see below), so no fourth public function is
+needed. `ns-context` must be public because core reads it directly
+(lines 680–681) after calling `top-level-forms`; it uses rewrite-clj
+helpers internally, so it cannot stay in core without leaking parsing
+concerns there.
 
 ### The `one-line` duplication problem
 
