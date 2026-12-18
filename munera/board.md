@@ -2,6 +2,8 @@
 
 ## Open
 
+- [ ] 014 - Git-style diff ranges (`open/014-git-style-diff-ranges`)
+
 ## Closed
 
 - [x] 013 - Unified entries for updated top-level forms (`closed/013-unified-updated-form-entries`)
