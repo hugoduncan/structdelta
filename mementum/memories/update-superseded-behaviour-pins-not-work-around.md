@@ -11,4 +11,8 @@ values), which are easy to leave unpinned.
 
 Practical scan when a reporting shape changes: grep test fixtures for the old
 shape across `core_test` and `text_test` literal pins before declaring the
-slice green.
+slice green. A wording-only refactor makes this worse, not better: task 016
+changed only output text, so all assertions updated cleanly and stayed green —
+yet deftest names, docstrings, and comments still described the old wording and
+were caught only in review. Widen the grep to test symbol names and prose
+(docstrings/comments), not just pinned strings.
