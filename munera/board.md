@@ -2,10 +2,11 @@
 
 ## Open
 
-- [ ] 012 - Recognise `deftest` as a named definition head (`open/012-recognize-deftest-heads`)
+(none)
 
 ## Closed
 
+- [x] 012 - Recognise `deftest` as a named definition head (`closed/012-recognize-deftest-heads`)
 - [x] 011 - Move changed-lines querying to the git module (`closed/011-move-changed-lines-to-git-module`)
 - [x] 010 - Human-readable text output format (`closed/010-human-readable-text-output`)
 

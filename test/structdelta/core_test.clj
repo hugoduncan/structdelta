@@ -248,7 +248,7 @@
     (is (= [{:name nil :type :deftest :doc nil}]
            (map #(select-keys % [:name :type :doc])
                 (:added (structdelta.core/compare-top-level-forms
-                         "" "(deftest \"a\" \"b\" foo body)")))))) 
+                         "" "(deftest \"a\" \"b\" foo body)"))))))
   (testing "malformed forms degrade to unnamed, no doc"
     (doseq [src ["(deftest [a b] (is (= 1 1)))"
                  "(deftest \"x\" (is (= 1 1)))"]]
