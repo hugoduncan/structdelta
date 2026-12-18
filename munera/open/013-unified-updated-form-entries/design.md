@@ -9,14 +9,14 @@ new dependencies; no similarity heuristics.
 
 ### D1. Pairing rule: unique [name type] match within each comparison
 
-After `excess` produces the changed forms on each side (and before or
-after occurrence labelling — labelled lists only carry unnamed entries,
-which never pair), partition the changed entries by identity key
-`[name type]`:
+After `excess` produces the changed forms on each side, partition the
+description maps by identity key `[name type]`:
 
-- Unnamed entries (`name` nil) are excluded outright — they never pair
-  (T-Q2 ruling; R4). Occurrence labels stay as today on `:added` /
-  `:removed`.
+- Pairing operates on the description maps regardless of occurrence
+  labelling: `label-occurrences` runs on every entry and keeps named
+  entries too (attaching `:occurrence nil`). The only exclusion is by
+  name — unnamed entries (`name` nil) never pair (T-Q2 ruling; R4).
+  Occurrence labels stay as today on `:added` / `:removed`.
 - For each key where exactly one removed entry and exactly one added
   entry exist, the two forms pair into one unified entry. The type must
   be equal (`defn foo` before, `defmacro foo` after does not pair).
@@ -123,6 +123,11 @@ modes, parse errors short-circuit before pairing is considered.
   detection stays uniform per PD-03, reporting unifies when a unique
   [name type] match exists, so no governing document contradicts the
   delivered behaviour for doc-only or metadata-only edits.
+- `src/structdelta/core.clj`: update the `compare-top-level-forms`
+  docstring and the public-API summary to describe the new always-
+  present `:updated` key (empty vector when no pairs), that paired
+  entries move out of `:added` / `:removed`, and the unified entry
+  shape per D3 — so the code's stated contract matches R3/D2.
 
 ## Test changes
 
