@@ -1,0 +1,3 @@
+# Design steps — 015
+
+- [ ] Resolve `ns-context` seam: the design lists `ns-context` as moving to `structdelta.parse` but only declares two public functions (`parse-or-error`, `top-level-forms`). However, `compare-top-level-forms` calls `ns-context` directly (lines 680–681 of core). Since `ns-context` uses rewrite-clj helpers and must move, decide how core accesses it: add a third public function to the parse API, or have `top-level-forms` return ns-context alongside its current payload, or another approach. Update design.md's "Public API" section accordingly.
