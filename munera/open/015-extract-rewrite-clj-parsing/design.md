@@ -41,7 +41,7 @@ Three public functions:
 
 ```clojure
 (parse-or-error ^String input-name ^String source)
-;; → {:root <rewrite-clj root>} | {:error msg}
+;; → <rewrite-clj root node> | {:error msg}
 
 (top-level-forms root)
 ;; → [[form-value desc-map] ...]
@@ -128,20 +128,22 @@ the decisions model and in `project-decisions.md`.
 ## Interface contracts
 
 `structdelta.parse/parse-or-error`: same signature and return shape as
-the current private `parse-or-error`. `{:root ...}` on success,
-`{:error msg}` on parse failure. Message is one-line.
+the current private `parse-or-error`. On success returns the raw
+rewrite-clj root node directly (no envelope); on parse failure returns
+`{:error msg}`, message one-line. Callers distinguish the two by
+checking for `:error`.
 
-`structdelta.parse/top-level-forms`: takes a parsed root (from
-`parse-or-error`'s `:root`), returns the same vector of
-`[form-value desc-map]` pairs as today. The desc-map keys (`:type`,
+`structdelta.parse/top-level-forms`: takes a parsed root (the raw root
+node returned by `parse-or-error` on success), returns the same vector
+of `[form-value desc-map]` pairs as today. The desc-map keys (`:type`,
 `:name`, `:doc`, `:occurrence`) are unchanged; only internal keyword
 namespaces shift per the table above.
 
-`structdelta.parse/ns-context`: takes a parsed root (from
-`parse-or-error`'s `:root`), returns the same map as today:
-`{:namespace str-or-nil, :ns-analysis :plain|:incomplete|:absent}`.
-No behaviour change; signature and return shape are identical to the
-current private function in core.
+`structdelta.parse/ns-context`: takes a parsed root (the raw root node
+returned by `parse-or-error` on success), returns the same map as
+today: `{:namespace str-or-nil, :ns-analysis
+:plain|:incomplete|:absent}`. No behaviour change; signature and return
+shape are identical to the current private function in core.
 
 ## Risks and mitigations
 

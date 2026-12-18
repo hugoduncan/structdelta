@@ -59,6 +59,26 @@ surface but keeps the return shape unchanged and avoids coupling. The
 seam is still minimal: three functions, each mapping to one concern
 (parse, extract forms, read ns context).
 
+## TD-015.05: Preserve the raw-root return shape (no `{:root ...}` envelope)
+
+**Decision:** `parse-or-error` returns the raw rewrite-clj root node
+directly on success, or `{:error msg}` on failure — exactly as the
+current code does. The design's earlier claim of a `{:root ...}`
+envelope was a misstatement and is removed; no envelope is introduced.
+
+**Context:** Design review found that design.md described
+`parse-or-error` as returning `{:root <rewrite-clj root>}`, but the
+code returns the raw root node from `parse-root` on success. Both
+`top-level-forms` and `ns-context` consume that raw node directly.
+
+**Rationale:** Task 015 is a behaviour-preserving extraction.
+Introducing an envelope would change internal call sites for no gain
+and risk altering behaviour, violating the requirements' behaviour-
+preservation constraint. The minimal-change option (preserve the shape)
+is correct. `top-level-forms` and `ns-context` argument descriptions in
+design.md updated to say "the raw root node returned by
+`parse-or-error` on success".
+
 ## TD-015.03: Duplicate `one-line` rather than export it
 
 **Decision:** Keep a private `one-line` in both `structdelta.core` and
