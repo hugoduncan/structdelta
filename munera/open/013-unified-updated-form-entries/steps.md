@@ -29,9 +29,11 @@
 - [x] Update the task 009 tests pinning removal + addition for a single
       body/doc/metadata edit to expect one unified entry — suite green,
       both runtimes (`clj -M:test`, `bb test`)
-- [ ] Integration test: `diff-revision-range` over a revision pair with
+- [x] Integration test: `diff-revision-range` over a revision pair with
       one edited named form shows the unified entry in the file's
-      `:diff` (D7 inheritance; no code change expected)
+      `:diff` (D7 inheritance; no code change expected — covered by
+      the updated literal pins: edited-clojure-file, status-matrix and
+      same-name-two-files tests all show unified entries)
 
 ## Slice 2: text renderer in structdelta.text
 
