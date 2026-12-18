@@ -63,13 +63,24 @@ Out of scope (separate tasks if needed):
   delegate, but must keep its current public functions
   (`compare-top-level-forms`, `changed-files-between`,
   `diff-revision-range`, `diff`).
-- **Form identity and labelling rules (PD-01..PD-06):** these are
-  closed rule sets that describe output. Moving the code that
-  implements them must not alter their behaviour.
+- **Form identity and labelling rules (as recorded in
+  docs/architecture.md; PD numbers are task-scoped and cited there —
+  e.g. 009's PD-01/PD-02 as amended by later 009 rulings, 012's PD-06
+  superseding its PD-05, 013's PD-07..PD-10; task 014 re-uses some PD
+  numbers for different decisions):** these are closed rule sets that
+  describe output. Moving the code that implements them must not alter
+  their behaviour.
 - **Systura protocol (AGENTS.md):** component creation/splitting is a
-  systura-recordable decision. The new namespace becomes (or relates
-  to) a modelled entity; record decisions in
-  `project-decisions.md` and `task-decisions.md`.
+  systura-recordable decision. The new namespace becomes a modelled
+  entity; record decisions in `project-decisions.md` and
+  `task-decisions.md`. User ruling (2026-12-18, recorded in
+  `requirements-questions.md`): create the new systura entity for the
+  extracted parsing namespace even though the entities model currently
+  excludes the internal analysis pipeline — designing and modelling the
+  parsing seam is itself the design decision that admission rule
+  anticipates. This takes precedence over the model's current
+  exclusion; the model update is allowed by amended acceptance
+  criterion 5.
 - **Test strategy (no mocks):** tests call the real namespaces; the
   existing cognitect test-runner setup stays unchanged.
 - **Simplified technical English** for docstrings and any new prose.
@@ -160,16 +171,21 @@ existing test suite plus systura/pinned decisions are the contract.
    change needed for them to work. (Verifies architecture constraint:
    core stays the entry point.)
 3. Full test suite passes on both Clojure and Babashka, with test
-   edits limited to var references and conversion-keyword namespaces
-   changed only as the extraction requires. (Verifies behaviour
-   preservation under normal conditions.)
+   edits limited to var references, conversion-keyword namespace
+   changes required by the move, and the user-ruled keyword rename
+   (`:structdelta.core/...` → `:structdelta/...`, recorded under "Open
+   questions for the user" item 1 and commit 39be56d). (Verifies
+   behaviour preservation under normal conditions.)
 4. CLI smoke check produces identical output before/after for a fixed
    example repo pair. (Verifies external EDN shape unchanged — the
    internal conversion keywords are not part of it.)
-5. No change to any systura model of existing entities beyond recording
-   the new component as a decision; `project-decisions.md` and
-   `task-decisions.md` exist with recorded decisions. (Verifies
-   protocol compliance.)
+5. The `structdelta` systura entities model gains exactly one new
+   entity for the extracted parsing namespace (per the 2026-12-18 user
+   ruling); no other existing entity is changed; the decisions model
+   records the extraction as a decision; `project-decisions.md` and
+   `task-decisions.md` exist with recorded decisions. Model edits pass
+   `python3 .psi/skills/systura/scripts/systura.py decisions review
+   validate`. (Verifies protocol compliance.)
 
 ## Complexity notes
 
@@ -191,16 +207,21 @@ existing test suite plus systura/pinned decisions are the contract.
 - Adverse conditions: parse-failure path explicitly unchanged (Failure
   semantics); nothing unresolved.
 - Failure-traceability: all failure requirements trace to the
-  behaviour-preservation constraint on PD-01..PD-06 output rules and
-  the architecture decision to keep EDN as external representation.
+  behaviour-preservation constraint on the effective output rules
+  (recorded in docs/architecture.md under their task-scoped PD numbers;
+  see the constraints section for provenance) and the
+  architecture decision to keep EDN as external representation.
 - Minimal-requirements-challenge applied: no new guarantees invented;
   the keyword-name question was resolved by user ruling — internal
   values, renamed to `:structdelta/...`, output unaffected.
 
 ## Open questions for the user
 
-None outstanding. Resolved during task creation:
+None outstanding. Resolved during task creation and review:
 
 1. Conversion keywords are internal (change detection only, never in
    output entries). User ruled: rename to `:structdelta/...`; this is
    not an external change.
+2. Systura modelling of the extracted namespace: user ruled option (b)
+   — create a new entity and amend AC 5 (see
+   `requirements-questions.md`, 2026-12-18).
