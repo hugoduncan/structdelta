@@ -391,3 +391,15 @@
               "notes.txt → notes.clj"
               "  ! error: diff data unavailable"]
              lines)))))
+
+(deftest render-result-index-worktree-sides
+  ;; M-02: :side :index renders "(index)" and :side :worktree renders
+  ;; "(working tree)" in the header.
+  (let [result {:revisions {:before {:side :index}
+                            :after  {:side :worktree}}
+                :files []}
+        out    (text/render-result result)]
+    (is (str/includes? out "(index)")
+        "header includes (index) for :side :index")
+    (is (str/includes? out "(working tree)")
+        "header includes (working tree) for :side :worktree")))

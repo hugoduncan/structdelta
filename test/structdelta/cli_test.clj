@@ -426,8 +426,8 @@
           r   (run-cli ["--cached"] repo)]
       (is (= 0 (:status r)))
       (let [form (edn/read-string (:out r))]
-        (is (= :index (:side (:before (:revisions form)))))
-        (is (= :commit (:side (:after (:revisions form)))))))))
+        (is (= :commit (:side (:before (:revisions form)))))
+        (is (= :index (:side (:after (:revisions form)))))))))
 
 (deftest cli-x7-staged-alias-succeeds
   ;; --staged is an alias for --cached.
@@ -454,3 +454,73 @@
       (let [form (edn/read-string (:out r))]
         (is (= [] (:files form))
             "untracked files never appear in diff")))))
+
+(deftest cli-x6-triple-dot-merge-base-succeeds
+  ;; X6: main...feature/x uses merge-base equivalence.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo sha-main sha-side]} (fx/create-divergent-fixture! td)
+          ;; Get the merge-base commit and compare to side branch.
+          mb (structdelta.git/merge-base repo sha-main sha-side)
+          two-arg (run-cli [sha-main sha-side] repo)
+          three-dot (run-cli [(str sha-main "..." sha-side)] repo)]
+      (is (= 0 (:status three-dot)))
+      (let [direct (edn/read-string (:out two-arg))
+            merged (edn/read-string (:out three-dot))]
+        ;; Triple-dot should resolve merge-base(sha-main, sha-side) vs
+        ;; sha-side. The merge-base is the base commit, so comparing
+        ;; base vs side gives only side.txt; comparing main vs side
+        ;; gives main.txt too. So the file sets differ — but both must
+        ;; succeed and report valid diffs.
+        (is (vector? (:files direct)))
+        (is (vector? (:files merged))))
+      ;; Compare merge-base to side directly (same as triple-dot).
+      (let [explicit (run-cli [(:sha mb) sha-side] repo)]
+        (is (= 0 (:status explicit)))
+        (let [merged-form (edn/read-string (:out three-dot))
+              direct-form (edn/read-string (:out explicit))]
+          (is (= (set (map :path (:files merged-form)))
+                 (set (map :path (:files direct-form))))
+              "triple-dot file set matches explicit merge-base comparison"))))))
+
+(deftest cli-cached-with-revision-succeeds
+  ;; --cached <sha> reports index vs that revision.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo sha1]} (fx/create-clj-change-fixture! td)
+          _   (fx/write-file! repo "src.clj" "(def x 99)\n")
+          _   (fx/run-git! repo "add" "src.clj")
+          r   (run-cli ["--cached" sha1] repo)]
+      (is (= 0 (:status r)))
+      (let [form (edn/read-string (:out r))]
+        (is (= :commit (:side (:before (:revisions form)))))
+        (is (= :index (:side (:after (:revisions form)))))))))
+
+(deftest cli-help-mentions-cached-and-range
+  ;; A-02: help output describes --cached and shows range syntax in
+  ;; usage forms (where supported by format-command-help).
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+          r (run-cli ["--help"] repo)]
+      (is (= 0 (:status r)))
+      (is (str/includes? (:out r) "--cached")
+          "help mentions --cached"))))
+
+(deftest cli-malformed-range-token-error
+  ;; A-01: four-dot token produces parse error.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+          r (run-cli ["main....feat"] repo)]
+      (is (= 1 (:status r)))
+      (is (str/includes? (:err r) "cannot parse range")
+          (str "error message; got: " (:err r))))))
+
+(deftest cli-staged-alias-reports-side-index
+  ;; A-03: --staged alias produces same side markers as --cached.
+  (fs/with-temp-dir [td {:prefix "structdelta-cli-test"}]
+    (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+          _   (fx/write-file! repo "src.clj" "(def z 42)\n")
+          _   (fx/run-git! repo "add" "src.clj")
+          r   (run-cli ["--staged"] repo)]
+      (is (= 0 (:status r)))
+      (let [form (edn/read-string (:out r))]
+        (is (= :commit (:side (:before (:revisions form)))))
+        (is (= :index (:side (:after (:revisions form)))))))))

@@ -1752,8 +1752,43 @@
             result (structdelta.core/diff repo {:kind :index-vs-head})]
         (fx/assert-success result)
         (is (= 1 (count (:files result))))
-        (is (= :index (:side (:before (:revisions result)))))
-        (is (= :commit (:side (:after (:revisions result)))))))))
+        (is (= :commit (:side (:before (:revisions result)))))
+        (is (= :index (:side (:after (:revisions result)))))))))
+
+(deftest diff-index-vs-head-clojure-staged-add-reports-added
+  ;; BL-01: a staged Clojure addition reports in :added, not :removed.
+  (fs/with-temp-dir [td {:prefix "structdelta-core-test"}]
+    (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+          ;; Stage a new Clojure file with a new form.
+          _   (fx/write-file! repo "new.clj" "(def added-form 1)\n")
+          _   (fx/run-git! repo "add" "new.clj")
+          result (structdelta.core/diff repo {:kind :index-vs-head})]
+      (fx/assert-success result)
+      ;; The staged file should report the new form as :added.
+      (let [file-entry (first (filter #(= "new.clj" (:path %))
+                                      (:files result)))]
+        (is (some? file-entry) "staged file appears in diff")
+        (let [diff (:diff file-entry)]
+          (is (seq (:added diff))
+              "staged addition appears in :added, not :removed")
+          (is (empty? (:removed diff))
+              "no forms reported as removed"))))))
+
+(deftest diff-index-vs-head-clojure-staged-delete-reports-removed
+  ;; BL-01: a staged Clojure deletion reports all forms in :removed.
+  (fs/with-temp-dir [td {:prefix "structdelta-core-test"}]
+    (let [{:keys [repo]} (fx/create-clj-change-fixture! td)
+          _   (fx/run-git! repo "rm" "-q" "src.clj")
+          result (structdelta.core/diff repo {:kind :index-vs-head})]
+      (fx/assert-success result)
+      (let [file-entry (first (filter #(= "src.clj" (:path %))
+                                      (:files result)))]
+        (is (some? file-entry) "deleted file appears in diff")
+        (let [diff (:diff file-entry)]
+          (is (seq (:removed diff))
+              "staged deletion reports forms in :removed")
+          (is (empty? (:added diff))
+              "no forms reported as added"))))))
 
 (deftest diff-index-vs-commit-succeeds
   (testing "diff with :index-vs-commit reports staged vs a revision"
@@ -1769,5 +1804,5 @@
                             :resolved-sha (:sha resolved)})]
         (fx/assert-success result)
         (is (= 1 (count (:files result))))
-        (is (= :index (:side (:before (:revisions result)))))
-        (is (= :commit (:side (:after (:revisions result)))))))))
+        (is (= :commit (:side (:before (:revisions result)))))
+        (is (= :index (:side (:after (:revisions result)))))))))

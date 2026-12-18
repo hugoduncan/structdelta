@@ -40,3 +40,16 @@
 
 - [x] Review the `diff-commit-vs-worktree` and `diff-index-vs-head` flows end-to-end for correctness of the `:revisions` map shape when the commit side has a resolved SHA (the CLI resolves before calling diff; library callers must supply `:resolved-sha`). Fixed: `diff` now resolves internally via `:base request` when `:resolved-sha` is absent, and checks `(:error after)` in addition to `(:error before)`.
 - [x] Consider whether `index-vs-head` should resolve HEAD at call time or accept an explicit SHA from the caller. Decision: resolve at call time (matches git semantics; HEAD is dynamic). Fixed: proper error handling when HEAD resolution fails.
+
+## Assessment corrections
+
+- [x] BL-01 — Swap before/after side ordering for `:index-vs-head` and `:index-vs-commit` in core.clj so before=commit (base) and after=index. Add Clojure-file tests for staged-add and staged-delete asserting correct `:added`/`:removed`.
+- [x] M-01 — Add CLI integration test for triple-dot merge-base (`create-divergent-fixture!`) asserting file-set equivalence with explicit merge-base comparison.
+- [x] M-02 — Add text_test.clj unit test rendering a result with `{:side :index}` and `{:side :worktree}`, asserting labels appear.
+- [x] M-03 — Update README Maturity sentence, Usage examples (all argument forms including `--cached`), and `:revisions` paragraph to match delivered behaviour.
+- [x] M-04 — Add CLI test for `["--cached" sha1]` asserting exit 0, correct side markers.
+- [x] A-01 — Add validation for four-dot tokens in `split-range-token`, producing "cannot parse range". Add CLI test.
+- [x] A-02 — Strengthen `changed-lines-by-diff-basic-succeeds` with content assertions. Add help-text substring assertion for `--cached`.
+- [x] A-03 — Strengthen `cli-x7-staged-alias-succeeds` with `:side :index`/`:commit` assertions on before/after revisions.
+- [x] A-04 — Remove dead `range-re` binding from cli.clj; update stale `-main` docstring.
+- [x] CS-1 — Factor out `diff-and-emit!` helper to avoid triple-copying the emit/error tail in cli.clj.

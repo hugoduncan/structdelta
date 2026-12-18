@@ -18,10 +18,12 @@ comparison does not imply semantic equivalence.
 
 ## Maturity
 
-Early stage. The `bb diff` command diffs two git revisions and reports
-structural changes as EDN or human-readable text. Known limitation:
-revision names that move between the start of a run and revision
-resolution can yield results inconsistent with the requested range.
+Early stage. The `bb diff` command analyses structural changes in a
+git repository — between two commits, a commit and the working tree,
+or staged (index) content and a base revision — and reports them as EDN
+or human-readable text. Known limitation: revision names that move
+between the start of a run and revision resolution can yield results
+inconsistent with the requested range.
 
 ## AI usage disclaimer
 
@@ -31,13 +33,29 @@ AI coding agents.
 
 ## Usage
 
-Diff two revisions of the current git repository. Run from inside a
-repository or any subdirectory. Each revision may be any git revision
-that names one commit, such as a commit SHA, tag, branch, or HEAD:
+Analyse changes in the current git repository. Run from inside a
+repository or any subdirectory. Revision arguments may be any git
+revision that names one commit, such as a commit SHA, tag, branch, or
+HEAD:
 
 ```sh
+# Staged (index) content vs working tree (no arguments)
+bb diff
+
+# One revision vs working tree
+bb diff <rev>
+
+# Two revisions
 bb diff <before> <after>
 # e.g. bb diff main feature/x
+
+# Range tokens
+bb diff main..feature/x        # same as two arguments
+bb diff main...feature/x       # merge-base(main, feature/x) vs feature/x
+
+# Staged content (index vs HEAD or index vs a specific revision)
+bb diff --cached
+bb diff --cached <rev>
 ```
 
 Select the output format with `--format` or `-f`, accepted in any
@@ -56,10 +74,12 @@ format flag, and exits 0 when the rest of the invocation is well
 formed; combined with a malformed invocation it takes the error path.
 
 With the default `edn` format, the tool prints one EDN map with
-`:files` — one entry per changed file — and an additive `:revisions`
-map carrying each endpoint's resolved SHA and the input revision token
-verbatim. Each changed Clojure file's entry carries a `:diff` key with
-five parts:
+`:files` — one entry per changed file — and a `:revisions` map carrying
+each endpoint's side information. For commit sides, `:side :commit` is
+accompanied by `:sha` (the resolved SHA) and `:ref` (the input revision
+token verbatim). For non-commit sides, `:side :index` or `:side
+:worktree` carries only the side keyword. Each changed Clojure file's
+entry carries a `:diff` key with five parts:
 
 - `:before` and `:after` — the per-side namespace context:
   `{:namespace ns-or-nil :ns-analysis status}`. The namespace string,

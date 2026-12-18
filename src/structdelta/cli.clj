@@ -81,14 +81,17 @@
       ;; message for safety.
       {:error (or (:msg (ex-data e)) (.getMessage e))})))
 
-(def ^:private range-re #"\.\.\.")
-
 (defn- split-range-token
   "Split a positional argument that contains '..' or '...' into its
   parts. Returns {:a s :b s} for `a...b` (merge-base), {:a s :b s} for
-  `a..b`, or nil when the token contains no range separator."
+  `a..b`, {:error msg} for malformed tokens (e.g. four dots), or nil
+  when the token contains no range separator."
   [tok]
   (cond
+    ;; Four or more consecutive dots is malformed.
+    (re-find #"\.{4,}" tok)
+    {:error "cannot parse range"}
+
     (str/includes? tok "...")
     (let [[a b] (str/split tok #"\.\.\." 2)]
       (when (and (seq a) (seq b))
@@ -111,13 +114,21 @@
         (reduce
          (fn [[acc merge?] tok]
            (if-let [r (split-range-token tok)]
-             [(into acc [(:a r) (:b r)])
-              (or merge? (boolean (:merge-base? r)))]
+             (if (:error r)
+               (reduced {:error (:error r)})
+               [(into acc [(:a r) (:b r)])
+                (or merge? (boolean (:merge-base? r)))])
              [(conj acc tok) merge?]))
          [[] false] positional)
-        [args merge-mode?] expanded]
+        [args merge-mode?] (if (:error expanded)
+                             [nil nil]
+                             expanded)]
 
     (cond
+      ;; Range token parse error.
+      (:error expanded)
+      expanded
+
       ;; Merge-base needs resolution before building request.
       merge-mode?
       {:merge-base args}
@@ -176,6 +187,16 @@
                  (text/render-result result)
                  (pr-str result))))
 
+(defn- diff-and-emit!
+  "Run diff on repo-path with the given request, emit the result or
+  fail. Returns exit status 0 or 1."
+  [repo-path request format out err]
+  (let [result (diff repo-path request)]
+    (if (:error result)
+      (fail! err (:error result))
+      (do (emit-result! out format result)
+          0))))
+
 (defn run
   "Run the CLI. Returns an exit status (0 or 1)."
   ([args out err]
@@ -191,11 +212,7 @@
              (let [resolved (resolve-merge-base-request repo (:merge-base request))]
                (if (:error resolved)
                  (fail! err (:error resolved))
-                 (let [result (diff repo resolved)]
-                   (if (:error result)
-                     (fail! err (:error result))
-                     (do (emit-result! out (:format parsed) result)
-                         0)))))
+                 (diff-and-emit! repo resolved (:format parsed) out err)))
              (fail! err (git/not-a-repo-error dir)))
 
            (:error request)
@@ -219,18 +236,14 @@
                          request)]
                (if (:error req)
                  (fail! err (:error req))
-                 (let [result (diff repo req)]
-                   (if (:error result)
-                     (fail! err (:error result))
-                     (do (emit-result! out (:format parsed) result)
-                         0)))))
+                 (diff-and-emit! repo req (:format parsed) out err)))
              (fail! err (git/not-a-repo-error dir)))))))))
 
 
 (defn -main
-  "Entry point. Expects two revision arguments, <before> <after>, and
-  optional --format/-f and --help flags. Any invalid invocation exits
-  with the error line on stderr. Exits with the status returned by
-  run."
+  "Entry point for the structdelta CLI. Accepts zero or more revision
+  arguments with optional --cached, --format/-f, and --help flags. Any
+  invalid invocation exits with the error line on stderr. Exits with the
+  status returned by run."
   [& args]
   (System/exit (run args *out* *err*)))

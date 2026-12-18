@@ -1441,7 +1441,16 @@
             ;; Compare working tree against sha1 for notes.md.
             result (structdelta.git/changed-lines-by-diff repo [sha1] "notes.md")]
         (fx/assert-success result)
-        (is (vector? (:lines result)))))))
+        (is (vector? (:lines result)))
+        (is (seq (:lines result))
+            "at least one hunk reported")
+        ;; The fixture changes l2→L2 and inserts 'new' after l3.
+        ;; Verify the records carry the expected shape.
+        (let [hunks (:lines result)]
+          (is (every? #(and (integer? (:old-start %))
+                            (integer? (:new-start %)))
+                      hunks)
+              "each hunk has numeric old-start and new-start"))))))
 
 (deftest changed-lines-by-diff-non-repo-gives-error
   (testing "changed-lines-by-diff on non-repo gives error"

@@ -937,10 +937,10 @@
                 (if-let [e (:error head-r)]
                   {:error e}
                   {:git-args ["--cached"]
-                   :before   {:side :index}
-                   :after    {:side :commit
+                   :before   {:side :commit
                               :sha  (:sha head-r)
-                              :ref  "HEAD"}}))
+                              :ref  "HEAD"}
+                   :after    {:side :index}}))
 
               :index-vs-commit
               (let [r (or (when-let [rs (:resolved-sha request)]
@@ -949,10 +949,10 @@
                 (if-let [e (:error r)]
                   {:error e}
                   {:git-args (concat ["--cached"] [(:base request)])
-                   :before   {:side :index}
-                   :after    {:side :commit
+                   :before   {:side :commit
                               :sha  (:sha r)
-                              :ref  (:base request)}}))
+                              :ref  (:base request)}
+                   :after    {:side :index}}))
 
               ;; Unknown kind.
               {:error (str "unknown comparison kind: " (pr-str (:kind request)))})]
