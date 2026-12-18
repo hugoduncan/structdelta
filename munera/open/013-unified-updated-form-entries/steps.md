@@ -46,6 +46,11 @@
       existing text tests that assume every change lands in
       `:added`/`:removed`; suite green, both runtimes
 
+- [ ] Follow-up discovered in review: `src/structdelta/core.clj` now
+      exceeds the project's 800-line file limit (clojure-coding-
+      standards). Extract the form-identity/naming section or a future
+      matching helper into its own namespace as a separate task.
+
 ## Slice 3: documentation
 
 - [x] `docs/architecture.md` per R6: promote "Cross-revision form
