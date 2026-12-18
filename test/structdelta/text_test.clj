@@ -106,7 +106,7 @@
                              :occurrence 2}]
                   :removed []}}]
     (is (= ["my.ns a.clj"
-            "  + (:vector) after lines 40–45"]
+            "  + (:vector) 40–45"]
            (text/render-entry e)))))
 
 (deftest render-entry-single-line-range-shows-one-number-succeeds
@@ -118,7 +118,7 @@
                                            :occurrence nil}]
                                 :removed []})]
     (is (= ["my.ns src/a.clj"
-            "  + foo :defn after lines 7"]
+            "  + foo :defn 7"]
            (text/render-entry e)))))
 
 (deftest render-entry-removed-lines-labelled-old-succeeds
@@ -130,7 +130,7 @@
                                                       :end-row 44}
                                            :occurrence nil}]})]
     (is (= ["my.ns src/a.clj"
-            "  - bar :defn- old lines 30–44"]
+            "  - bar :defn- 30–44"]
            (text/render-entry e)))))
 
 (deftest render-entry-renamed-clojure-file-header-shows-both-paths-succeeds
@@ -142,7 +142,7 @@
                              :occurrence nil}]
                   :removed []}}]
     (is (= ["old.clj → new.clj"
-            "  + foo :defn after lines 1–2"]
+            "  + foo :defn 1–2"]
            (text/render-entry e)))))
 
 (deftest render-entry-unknown-and-incomplete-ns-markers-succeeds
@@ -196,15 +196,15 @@
                                         :location {:start-row 10
                                                    :end-row 15}}}]}}]
       (is (= ["my.ns a.clj"
-              "  ~ foo :defn old lines 10–14 → after lines 10–15"]
+              "  ~ foo :defn 10–14 → 10–15"]
              (text/render-entry e)))))
   (testing "missing or foreign :updated renders nothing extra"
     ;; Degrades to today's output: the fixture entry with no :updated
     ;; key at all.
     (let [e (clojure-entry)]
       (is (= ["my.ns src/a.clj"
-              "  + foo :defn after lines 12–15"
-              "  - bar :defn- old lines 30–44"]
+              "  + foo :defn 12–15"
+              "  - bar :defn- 30–44"]
              (text/render-entry e))))
     ;; A present-but-foreign value also degrades, never throws.
     (let [e (clojure-entry :diff {:after {:namespace "my.ns"
@@ -242,9 +242,9 @@
                              :location {:start-row 30 :end-row 44}
                              :occurrence nil}]}}]
     (is (= ["my.ns a.clj"
-            "  + new :defn after lines 50–52"
-            "  ~ foo :defn old lines 10–14 → after lines 10–15"
-            "  - bar :defn- old lines 30–44"]
+            "  + new :defn 50–52"
+            "  ~ foo :defn 10–14 → 10–15"
+            "  - bar :defn- 30–44"]
            (text/render-entry e)))))
 
 (deftest render-result-code-entries-render-added-before-removed-succeeds
@@ -256,13 +256,13 @@
             "code changes:"
             ""
             "my.ns src/a.clj"
-            "  + foo :defn after lines 12–15"
-            "  - bar :defn- old lines 30–44"]
+            "  + foo :defn 12–15"
+            "  - bar :defn- 30–44"]
            (str/split-lines out)))))
 
 (deftest render-other-entry-modified-line-shows-new-labelled-ranges-succeeds
   ;; R3/Q1: added/modified files show newer-version ranges.
-  (is (= ["  M README.md — new lines 3, 10–12"]
+  (is (= ["  M README.md 3, 10–12"]
          (text/render-entry {:status :modified :path "README.md"
                              :lines [{:old-start 3 :old-count 1
                                       :new-start 3 :new-count 1}
@@ -271,7 +271,7 @@
 
 (deftest render-other-entry-deleted-line-shows-old-labelled-ranges-succeeds
   ;; Q11: deleted files show old-side ranges, labelled old.
-  (is (= ["  D old.txt — old lines 1–8"]
+  (is (= ["  D old.txt 1–8"]
          (text/render-entry {:status :deleted :path "old.txt"
                              :lines [{:old-start 1 :old-count 8
                                       :new-start 0 :new-count 0}]}))))
@@ -287,7 +287,7 @@
 
 (deftest render-other-entry-mode-only-change-shows-explicit-marker-succeeds
   ;; R3: an empty :lines vector is a visible change, not missing data.
-  (is (= ["  M LICENSE — no changed lines (content identical)"]
+  (is (= ["  M LICENSE no changed lines (content identical)"]
          (text/render-entry {:status :modified :path "LICENSE"
                              :lines []}))))
 
@@ -330,17 +330,17 @@
             "code changes:"
             ""
             "my.ns src/a.clj"
-            "  + foo :defn after lines 12–15"
-            "  - bar :defn- old lines 30–44"
+            "  + foo :defn 12–15"
+            "  - bar :defn- 30–44"
             ""
             "other changes:"
             ""
             "(no extension):"
-            "  A LICENSE — no changed lines (content identical)"
+            "  A LICENSE no changed lines (content identical)"
             "md:"
-            "  M a.md — no changed lines (content identical)"
+            "  M a.md no changed lines (content identical)"
             "txt:"
-            "  M z.txt — no changed lines (content identical)"]
+            "  M z.txt no changed lines (content identical)"]
            lines))))
 
 (deftest render-result-error-entry-renders-as-error-line-succeeds

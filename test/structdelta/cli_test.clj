@@ -293,23 +293,23 @@
       (is (= ["code changes:"
               ""
               "(unknown ns) bare.clj"
-              (str "  + (:vector) after lines 2")
+              (str "  + (:vector) 2")
               "(unknown ns) src.clj"
-              "  + fresh :defn after lines 2"
-              "  - gone-old :def old lines 2"
+              "  + fresh :defn 2"
+              "  - gone-old :def 2"
               "moved.clj → dest/moved.clj"
               "  (no changes)"
               ""
               "other changes:"
               ""
               "(no extension):"
-              "  M LICENSE — no changed lines (content identical)"
+              "  M LICENSE no changed lines (content identical)"
               "md:"
-              (str "  D gone.md — old lines 1" dash "3")
+              (str "  D gone.md 1" dash "3")
               "  R old-notes.md → new-notes.md"
-              (str "  M notes.md — new lines 2, 4")
+              (str "  M notes.md 2, 4")
               "txt:"
-              "  A notes.txt — new lines 1"]
+              "  A notes.txt 1"]
              (drop 2 lines))
           (str "full text rendering; got:\n" (:out r))))))
 

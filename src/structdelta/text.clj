@@ -45,15 +45,14 @@
     (subs sha 0 (min 8 (count sha)))))
 
 (defn- range-text
-  "`lines n` for a single-line change; `lines n–m` for a span from a
-  start/end row pair. A missing endpoint degrades to the one that is
-  present; when neither exists there is no range text — ranges are
-  never invented (R3)."
+  "Bare range: `n` for a single-line change, `n–m` for a span. A
+  missing endpoint degrades to the one that is present; when neither
+  exists there is no range text — ranges are never invented (R4)."
   [start end]
   (when (or start end)
     (if (and start end (not= start end))
-      (str "lines " start (en-dash) end)
-      (str "lines " (or end start)))))
+      (str start (en-dash) end)
+      (str (or end start)))))
 
 (defn- record-range
   "The newer-side (added/modified) or old-side (deleted) span of one
@@ -136,10 +135,9 @@
 
 (defn- form-line
   "One `+`/`-` line per added/removed entry. Named forms render
-  `marker name :type side lines n–m`; unnamed forms degrade to type
-  plus range only — no occurrence claim (Q6). The label is `after` for
-  additions and `old` for removals (Q1)."
-  [marker side-label e]
+  `marker name :type range`; unnamed forms degrade to type plus range
+  only — no occurrence claim (Q6)."
+  [marker e]
   (when (map? e)
     (let [loc (:location e)
           r   (range-text (:start-row loc) (:end-row loc))
@@ -147,15 +145,13 @@
       ;; `str` rather than `name`: renders keywords identically but
       ;; stays total on a foreign :type value (TD-11).
       (if-let [n (:name e)]
-        ;; Range text is absent only on a malformed entry; drop the
-        ;; dangling label rather than render it bare.
-        (str marker " " n " " t " " side-label (when r (str " " r)))
-        (str marker " (" (or t "?") ") " side-label " " r)))))
+        (str marker " " n " " t (when r (str " " r)))
+        (str marker " (" (or t "?") ")" (when r (str " " r)))))))
 
 (defn- updated-line
   "One `~` line per unified entry (task 013 D6):
 
-      ~ foo :defn old lines 10–14 → after lines 10–15
+      ~ foo :defn 10–14 → 12–15
 
   The renderer reads only the entry's own fields — identity is never
   re-derived (task 010 contract). A missing side or location drops its
@@ -167,13 +163,11 @@
           type (:type u)
           before (:before u)
           after  (:after u)
-          side-range (fn [side label]
+          side-range (fn [side]
                        (let [loc (:location side)]
-                         (when-let [r (range-text (:start-row loc)
-                                                  (:end-row loc))]
-                           (str label " " r))))
-          rb (side-range before "old")
-          ra (side-range after "after")]
+                         (range-text (:start-row loc) (:end-row loc))))
+          rb (side-range before)
+          ra (side-range after)]
       (when name
         (str "~ " name " " type
              (when rb (str " " rb))
@@ -195,10 +189,10 @@
                               ;; other two), then removed. A missing or
                               ;; foreign :updated degrades to no updated
                               ;; lines; only a vector is iterated.
-                              (keep #(form-line "+" "after" %) (:added d))
+                              (keep #(form-line "+" %) (:added d))
                               (when (vector? (:updated d))
                                 (keep #(updated-line %) (:updated d)))
-                              (keep #(form-line "-" "old" %) (:removed d)))]
+                              (keep #(form-line "-" %) (:removed d)))]
                    (if (seq lines)
                      (mapv #(str "  " %) lines)
                      [(str "  " (markers :no-changes))])))
@@ -247,8 +241,7 @@
       "(no extension)")))
 
 (defn- range-summary
-  "Comma-joined distinct spans over :lines records, e.g. `lines 3,
-  10–12`: the shared `lines ` prefix appears once (design D6 example)."
+  "Comma-joined distinct spans over :lines records, e.g. `3, 10–12`."
   [status records]
   (let [deleted? (= :deleted status)
         spans    (->> records
@@ -256,20 +249,17 @@
                       (remove nil?)
                       distinct)]
     (when (seq spans)
-      (str "lines " (str/join ", " (map #(str/replace-first % "lines " "")
-                                        spans))))))
+      (str/join ", " spans))))
 
 (defn- lines-tail
-  "The trailing `— ...` text for a non-code line: old/new-labelled
-  ranges, or the explicit mode-only marker for an empty :lines vector.
-  A non-vector, non-error :lines shape claims no ranges."
+  "The trailing range or mode-only marker for a non-code line. A
+  non-vector, non-error :lines shape claims no ranges."
   [status lines]
   (cond
     (vector? lines)
     (if (empty? lines)
-      (str "— " (markers :mode-only))
-      (when-let [t (range-summary status lines)]
-        (str "— " (if (= :deleted status) "old " "new ") t)))
+      (markers :mode-only)
+      (range-summary status lines))
 
     ;; {:error msg} and foreign shapes: the error line below carries
     ;; them; nothing here.
