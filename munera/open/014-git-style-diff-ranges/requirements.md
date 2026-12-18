@@ -51,6 +51,13 @@ working tree.
     (`git diff --cached <rev>`).
   - Two positional revisions with `--cached` are an error; git does
     not allow it either.
+- R2a. The usage message and `--help` describe every argument form
+  accepted by R1 and both aliases of the R2 flag (`--cached`,
+  `--staged`). This carries forward task 007 R4 (wrong-argument-count
+  errors print a usage message naming the signature) and task 010 R1
+  (usage lists all output formats; `--help` prints it): with the new
+  grammar, help text derived from the old two-revision signature would
+  misdescribe the tool.
 - R3. File listing and line ranges defer to git for every form, using
   index/worktree-aware git commands rather than commit-to-commit
   `diff-tree`. Untracked files never appear.
@@ -78,6 +85,18 @@ working tree.
   How the header names such a side is left to design, bound by Q1's
   outcome; the choice must not invent a fake SHA. This does not change
   the default EDN behaviour or task 010's other rendering rules.
+- R8. After delivery, docs/requirements.md's "Current scope note"
+  (which still says the tool supports comparison of two Git revisions,
+  `bb diff <before> <after>`) must be amended to match the delivered
+  behaviour, as it was already amended for task 010's `--format`.
+  Precedent: owner-ruled memory
+  `amend-docs-to-match-code-when-behaviour-coherent` — amend docs to
+  match coherent code behaviour. No scope exception is needed: project
+  requirement R-01 already mandates revision-with-working-tree
+  comparison, and the Systura update follows the normal
+  extract-task-decisions lifecycle. Design must either deliver the
+  scope-note refresh or explicitly record it as deferred; it must not
+  be silently dropped.
 
 ## Acceptance examples
 
@@ -85,7 +104,10 @@ working tree.
 - X2. With an unstaged edit to a tracked `.clj` file, `structdelta`
   (no args) reports that file's change under the Clojure diff; exit 0.
 - X3. With only staged changes and a clean working tree, `structdelta`
-  exits 0 with `{:files []}` (index equals working tree).
+  exits 0 and reports no changed files: `:files` is empty, and
+  `:revisions` follows R5 (its shape pending Q1). The example must not
+  be pinned to a literal `{:files []}` map — task 010 R7 made revision
+  identity part of every `diff-revision-range` result.
 - X4. `structdelta main` from a branch ahead of `main` reports the
   committed differences against the current files.
 - X5. `structdelta main..feature/x` gives the same result as
