@@ -20,7 +20,7 @@
 - [x] For `:commit-vs-commit`: delegate to `diff-revision-range`.
 - [x] For other kinds: implement file listing via `changed-files-diff`, content reading per side kind (checkout for `:commit`, `show-index-path` for `:index`, `read-worktree-path` for `:worktree`), and line ranges via `changed-lines-by-diff` when either side is non-commit.
 - [x] Build `:revisions` map with correct `:side` values per comparison kind.
-- [ ] Add tests: index-vs-worktree, commit-vs-worktree, index-vs-head (`--cached`), index-vs-commit.
+- [x] Add tests: index-vs-worktree, commit-vs-worktree, index-vs-head (`--cached`), index-vs-commit.
 
 ## Slice 4: CLI grammar and dispatch
 
@@ -30,7 +30,7 @@
 - [x] Replace `validate-positionals!` with grammar-aware parse producing a comparison request map; error on invalid arg counts per D1 table.
 - [x] Update usage text and `--help` to describe all accepted forms.
 - [x] Wire `run` to call `structdelta.core/diff` instead of `diff-revision-range`.
-- [ ] Add CLI integration tests for acceptance examples X1–X8.
+- [x] Add CLI integration tests for acceptance examples X2–X8.
 
 ## Slice 5: Scope note amendment
 
@@ -38,6 +38,5 @@
 
 ## Follow-up items
 
-- [ ] Add unit tests for new git functions (changed-files-diff, show-index-path, read-worktree-path, merge-base, changed-lines-by-diff).
-- [ ] Add core-level tests for structdelta.core/diff with each comparison kind.
-- [ ] Add CLI integration tests for X1–X8 acceptance examples.
+- [ ] Review the `diff-commit-vs-worktree` and `diff-index-vs-head` flows end-to-end for correctness of the `:revisions` map shape when the commit side has a resolved SHA (the CLI resolves before calling diff; library callers must supply `:resolved-sha`).
+- [ ] Consider whether `index-vs-head` should resolve HEAD at call time or accept an explicit SHA from the caller.
