@@ -1,4 +1,5 @@
 {:paths ["src"]
+ :bbin/bin {structdelta {:main-opts ["-m" "structdelta.cli"]}}
  :tasks {:requires ([structdelta.cli])
          diff {:doc "Diff two revisions of the current git repository: bb diff <before> <after>"
                :task (apply structdelta.cli/-main *command-line-args*)}

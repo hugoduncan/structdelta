@@ -126,6 +126,24 @@ clojure -M -m structdelta.cli <before> <after>
 
 ## Installation
 
+### bbin
+
+Install the `structdelta` command with [bbin](https://github.com/babashka/bbin):
+
+```sh
+bbin install hugoduncan/structdelta
+```
+
+This puts a `structdelta` executable on your path. It runs against any
+git repository: change into the repository you want to diff, then run
+`structdelta <before> <after>`.
+
+To install from a local clone instead:
+
+```sh
+bbin install /path/to/structdelta
+```
+
 ### Babashka tool
 
 Clone the repository:
@@ -140,10 +158,6 @@ Run tasks from the repository root:
 ```sh
 bb test
 ```
-
-You can also build a native executable from a local clone with
-`bb install`. This compiles the project's Babashka tasks into a single
-binary.
 
 ### Clojure library
 
