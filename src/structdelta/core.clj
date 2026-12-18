@@ -552,10 +552,97 @@
         (recur rest-p counts
                (conj result [value (assoc desc :occurrence nil)]))))))
 
+(defn- identity-key
+  "The [name type] pairing key of a description map, or nil when the
+  shape is unexpected or the name is absent — both cases mean never
+  pair (fail closed per D5; unnamed excluded per R4/T-Q2)."
+  [desc]
+  (when (and (map? desc) (string? (:name desc)))
+    [(:name desc) (:type desc)]))
+
+(defn- paired-key-counts
+  "Count removed-candidates and added-candidates per identity key, so
+  the pairing decision can demand exactly one on each side."
+  [removed-pairs added-pairs]
+  (letfn [(count-by [pairs]
+            (reduce (fn [m desc]
+                      (if-let [k (identity-key desc)]
+                        (update m k (fnil inc 0))
+                        m))
+                    {}
+                    pairs))]
+    [(count-by removed-pairs) (count-by added-pairs)]))
+
+(defn- unified-entry
+  "One D3 unified entry map from a paired removed/added description.
+  Always-present keys, no form text anywhere (PD-04 inherited).
+  :occurrence is not carried: a paired named entry's occurrence is nil
+  by construction."
+  [rdesc adesc]
+  {:name   (:name rdesc)
+   :type   (:type rdesc)
+   :before {:doc      (:doc rdesc)
+            :location (:location rdesc)}
+   :after  {:doc      (:doc adesc)
+            :location (:location adesc)}})
+
+(defn- pair-updated
+  "Correlate changed forms across the two sides of one comparison
+  (task 013 D1/D5; PD-07). Takes the labelled [value description]
+  excess description-lists from both sides and returns
+
+  [updated kept-removed kept-added]
+
+  `updated` is a vector of unified entry maps, sorted by
+  [before start-row before start-col name type] per D4 — no hash or
+  clock input. Pairing rule: group by identity key [name type]; a key
+  with exactly one removed and one added candidate pairs, every other
+  key (no counterpart, or more than one candidate on either side)
+  leaves all its entries unpaired. Position, order, value similarity
+  and doc equality are never consulted — R4's soundness bias.
+
+  `kept-removed`/`kept-added` carry the surviving labelled description
+  maps in source order. Fail closed: any unexpected shape degrades
+  that entry to unpaired; nothing here can throw a new shape."
+  [removed-pairs added-pairs]
+  (let [[rc ac]   (paired-key-counts removed-pairs added-pairs)
+        pairable? (fn [k]
+                    (when (and k (= 1 (get rc k 0)) (= 1 (get ac k 0)))
+                      k))
+        keep-fn   (fn [desc]
+                    ;; Keep when unpairable: no identity key, or the
+                    ;; key has no unique 1-to-1 counterpart.
+                    (nil? (pairable? (identity-key desc))))]
+    ;; Map each uniquely keyed added description by its identity key.
+    (let [added-by-name (->> added-pairs
+                             (keep (fn [desc]
+                                     (when-let [k (identity-key desc)]
+                                       (when (= 1 (get ac k 0))
+                                         (vec [k desc])))))
+                             (into {}))
+              pairs     (keep (fn [rdesc]
+                                (let [k (pairable? (identity-key rdesc))]
+                                  (when-let [adesc (and k (get added-by-name k))]
+                                    ;; A paired side is always found; the
+                                    ;; guard keeps the fail-closed rule:
+                                    ;; no counterpart means unpaired.
+                                    (unified-entry rdesc adesc))))
+                              removed-pairs)
+              sorted    (sort-by (fn [u]
+                                   [(-> u :before :location :start-row)
+                                    (-> u :before :location :start-col)
+                                    (:name u)
+                                    (:type u)])
+                                 pairs)]
+      [(vec sorted)
+       (vec (filter keep-fn removed-pairs))
+       (vec (filter keep-fn added-pairs))])))
+
 (defn compare-top-level-forms
   "Compare two Clojure source strings and report top-level form changes.
 
-  Returns {:before {...} :after {...} :added [...] :removed [...]}:
+  Returns {:before {...} :after {...} :added [...] :removed [...]
+  :updated [...]}:
 
   - :before/:after hold each side's namespace context, a map
     {:namespace ns-or-nil :ns-analysis plain|absent|incomplete}.
@@ -566,12 +653,22 @@
     display-only), and :occurrence (a per-list index among identical
     unnamed forms, or nil for named entries). Full form text is never
     included in an entry.
+  - :updated is always present — an empty vector when nothing pairs.
+    A changed form whose [name type] identity matches exactly one
+    removed and exactly one added candidate within this comparison
+    reports as one unified entry instead: {:name s :type kw
+    :before {:doc d-or-nil :location l} :after {:doc d-or-nil
+    :location l}} — always-present keys, no form text. Unnamed forms
+    never pair; ambiguous keys (redefinitions, duplicates) leave all
+    their entries in :added/:removed. Paired entries move out of
+    :added/:removed, so each changed form appears exactly once.
 
   Change detection keys on whole-form converted values only; the
   descriptions ride along on the entries that survive into :added /
-  :removed. Reformatting that changes no form value reports no
-  changes. Invalid source keeps the {:error msg} convention, naming
-  the failing input."
+  :removed or into a unified entry's sides. Reformatting that changes
+  no form value reports no changes. Invalid source keeps the
+  {:error msg} convention, naming the failing input; no pairing is
+  attempted."
   [before after]
   (let [br (parse-or-error "before" before)]
     (if (:error br)
@@ -583,9 +680,16 @@
           (let [bf (top-level-forms br)
                 af (top-level-forms ar)
                 bf-counts (frequencies (mapv first bf))
-                af-counts (frequencies (mapv first af))]
-            {:added   (label-occurrences (excess af bf-counts))
-             :removed (label-occurrences (excess bf af-counts))
+                af-counts (frequencies (mapv first af))
+                removed-pairs (label-occurrences (excess bf af-counts))
+                added-pairs   (label-occurrences (excess af bf-counts))
+                ;; Task 013: pair uniquely matched forms into unified
+                ;; entries; paired forms move out of :added/:removed.
+                [updated kept-removed kept-added]
+                (pair-updated removed-pairs added-pairs)]
+            {:added   kept-added
+             :removed kept-removed
+             :updated updated
              :before  (ns-context br)
              :after   (ns-context ar)}))))))
 

@@ -60,6 +60,7 @@
                      :location {:start-row 2 :start-col 1
                                 :end-row 2 :end-col 12}
                      :occurrence nil}]
+          :updated []
           :removed []
           :before  {:namespace nil :ns-analysis :absent}
           :after   {:namespace nil :ns-analysis :absent}}
@@ -69,6 +70,7 @@
 
 (deftest compare-removed-form
   (is (= {:added   []
+          :updated []
           :removed [{:name "foo" :type :def :doc nil
                      :location {:start-row 1 :start-col 1
                                 :end-row 1 :end-col 12}
@@ -79,19 +81,79 @@
           "(def foo 1)\n(def bar 2)"
           "(def bar 2)"))))
 
-(deftest compare-modified-form-is-removal-plus-addition
-  ;; A body-only edit removes and re-adds the same name with equal
-  ;; descriptive fields; only locations differ (same row here).
+(deftest compare-modified-form-reports-one-unified-entry
+  ;; Task 013 supersedes task 009's removal-plus-addition reporting: a
+  ;; body-only edit to a uniquely named form reports one unified entry
+  ;; (design D3), and the paired form appears exactly once.
   (let [r (structdelta.core/compare-top-level-forms
            "(defn foo [] 1)"
            "(defn foo [] 3)")]
-    (is (= [{:name "foo" :type :defn :doc nil}
-            {:name "foo" :type :defn :doc nil}]
-           (map #(select-keys % [:name :type :doc])
-                (concat (:removed r) (:added r))))
-        "both entries describe the same defn")
-    (is (= 1 (count (:added r))))
-    (is (= 1 (count (:removed r))))))
+    (is (= [{:name "foo" :type :defn
+             :before {:doc nil
+                      :location {:start-row 1 :start-col 1
+                                 :end-row 1 :end-col 16}}
+             :after  {:doc nil
+                      :location {:start-row 1 :start-col 1
+                                 :end-row 1 :end-col 16}}}]
+           (:updated r))
+        "one unified entry, name and type equal on both sides")
+    (is (= [] (:added r)))
+    (is (= [] (:removed r)))
+    "the paired form moved out of both lists"))
+
+(deftest compare-unified-updated-entries-succeeds
+  ;; Task 013 acceptance rows: the :updated key is always present;
+  ;; unnamed forms never pair (T-Q2); parse errors short-circuit with
+  ;; no pairing attempted; :updated ordering is a deterministic total
+  ;; order independent of source order on either side.
+  ;; Structure: one doseq + four testing blocks, closed below.
+  (testing "the key is always present, empty when nothing pairs"
+    ;; Pure removal: no counterpart exists, so nothing pairs.
+    (let [r (structdelta.core/compare-top-level-forms "(def x 1)" "")]
+      (is (= [] (:updated r)))
+      (is (vector? (:updated r)))))
+  (testing "changed unnamed bare vector stays unpaired"
+    ;; Occurrence labels are weak (PD-01); position alone cannot pair.
+    (let [r (structdelta.core/compare-top-level-forms "[1 2]" "[3 4]")]
+      (is (= [] (:updated r)))
+      (is (= [:vector] (map :type (:removed r))))
+      (is (= [:vector] (map :type (:added r))))))
+  (testing "identical sources report no unified entries"
+    (let [r (structdelta.core/compare-top-level-forms
+           "(defn foo [] 1)" "(defn foo [] 1)")]
+      (is (= [] (:updated r)))
+      (is (= [] (:added r)))
+      (is (= [] (:removed r)))))
+  (testing "unparseable side yields {:error msg} with no pairing"
+    ;; An error result carries no :updated key at all.
+    (let [r (structdelta.core/compare-top-level-forms "(def x" "(def x 2)")]
+      (is (str/includes? (:error r) "before"))
+      (is (not (contains? r :updated)))))
+  (testing ":updated sorts by before start-row, then name and type"
+    ;; Entries are supplied in a non-source order across two forms; the
+    ;; sort key is source position on the before side.
+    (let [r (structdelta.core/compare-top-level-forms
+             "(defn b [] 1)\n(defn a [] 2)"
+             "(defn b [] 9)\n(defn a [] 8)")]
+      ;; b sits on before row 1, a on row 2: the sort key is before-side
+      ;; source position, not the after side or name.
+      (is (= ["b" "a"] (map :name (:updated r)))
+          ":updated follows [before start-row ...], not name order")
+      (let [r2 (structdelta.core/compare-top-level-forms
+                "(defn z [] 1)\n(defn y [] 1)"
+                "(defn z [] 9)\n(defn y [] 9)")]
+        ;; Both forms sit on different before rows (row 1, row 2), so
+        ;; source position — not name order — decides.
+        (is (= ["z" "y"] (map :name (:updated r2)))
+            "before-side start-row beats name order in the sort")))))
+
+(deftest compare-unified-updated-entries-deterministic-succeeds
+  ;; R5: identical inputs give equal results including all orderings —
+  ;; the sort key depends only on the parsed sources.
+  (let [b "(defn b [] 1)\n(defn a [] 2)\n(def c [1])\n(defn a [] 3)"
+        a "(defn b [] 9)\n(defn a [] 8)\n(def c [2])"]
+    (is (= (structdelta.core/compare-top-level-forms b a)
+           (structdelta.core/compare-top-level-forms b a)))))
 
 (deftest compare-duplicate-form-added-once
   ;; The added duplicate is a named form, so no occurrence label.
@@ -146,13 +208,17 @@
   ;; claims docs post-name for docstring heads, with that position
   ;; winning over an explicit ^{:doc} (as the compiler does).
   (testing "doc-string-only edit after the name claims each doc"
+    ;; Task 013: a uniquely keyed named defn reports one unified entry
+    ;; carrying each side's own doc (PD-03).
     (let [r (structdelta.core/compare-top-level-forms
              "(defn foo \"old doc\" [] 1)"
              "(defn foo \"new doc\" [] 1)")]
-      (is (= [{:name "foo" :type :defn :doc "old doc"}
-              {:name "foo" :type :defn :doc "new doc"}]
-             (map #(select-keys % [:name :type :doc])
-                  (concat (:removed r) (:added r)))))))
+      (let [u (first (:updated r))]
+        (is (= {:name "foo" :type :defn}
+               (select-keys u [:name :type]))
+            "name and type equal on both sides")
+        (is (= "old doc" (get-in u [:before :doc])))
+        (is (= "new doc" (get-in u [:after :doc]))))))
   (testing "post-name string wins over ^{:doc} metadata"
     (is (= [{:name "foo" :type :defn :doc "s"}]
            (map #(select-keys % [:name :type :doc])
@@ -176,11 +242,14 @@
                 (:added (structdelta.core/compare-top-level-forms
                          "" "(def x \"s\" 1)"))))))
   (testing "metadata-only edit"
+    ;; Task 013: metadata is content (PD-03); the uniquely keyed def
+    ;; reports one unified entry.
     (let [r (structdelta.core/compare-top-level-forms
              "(def x 1)"
              "(def ^:private x 1)")]
-      (is (= 1 (count (:added r))))
-      (is (= 1 (count (:removed r)))))))
+      (is (= 1 (count (:updated r))))
+      (is (= [] (:added r)))
+      (is (= [] (:removed r))))))
 
 (deftest compare-recognized-head-beyond-defn-def-succeeds
   ;; The head keyword types the entry; value-binding heads beyond
@@ -285,30 +354,36 @@
         (is (= [:vector] (map :type (:added r)))
             "the bare form is reported added as a vector")))))
 
-(deftest compare-redefinitions-of-one-name-are-distinguished-by-location-succeeds
-  ;; The same name defined twice: when only one definition changes,
-  ;; the surviving pair is not reported; both changed occurrences keep
-  ;; the name with occurrence nil (named entries are never labelled).
-  (testing "changing the second of two identically named definitions"
-    (let [r (structdelta.core/compare-top-level-forms
-             "(def dup 1)\n(def dup 1)"
-             "(def dup 1)\n(def dup 2)")]
-      (is (= [{:name "dup" :type :def :doc nil :occurrence nil}]
-             (map #(select-keys % [:name :type :doc :occurrence])
-                  (:removed r)))
-          "the old second definition reports one removal")
-      (is (= [{:name "dup" :type :def :doc nil :occurrence nil}]
-             (map #(select-keys % [:name :type :doc :occurrence])
-                  (:added r)))
-          "the new second definition reports one addition")))
+(deftest compare-redefinitions-of-one-name-stay-unpaired-succeeds
+  ;; Task 013 D1: pairing keys on the excess lists only. When both
+  ;; sides change a duplicate name, each side's excess carries two
+  ;; [dup def] candidates, so nothing pairs — deterministically (R4).
   (testing "changing both of two identically named definitions"
     (let [r (structdelta.core/compare-top-level-forms
              "(def dup 1)\n(def dup 1)"
              "(def dup 2)\n(def dup 3)")]
+      (is (= [] (:updated r))
+          "duplicated keys on both sides never pair")
       (is (= ["dup" "dup"] (map :name (:removed r)))
           "both old definitions report removals, named")
       (is (= [1 2] (map (comp :start-row :location) (:added r)))
           "both new definitions report additions on their source rows"))))
+
+(deftest compare-single-changed-duplicate-of-one-name-pairs
+  ;; The other half of D1: when only one definition changes, each
+  ;; excess list carries exactly one [dup def] candidate, so the pair
+  ;; correlates into one unified entry (position never consulted).
+  (testing "changing the second of two identically named definitions"
+    (let [r (structdelta.core/compare-top-level-forms
+             "(def dup 1)\n(def dup 1)"
+             "(def dup 1)\n(def dup 2)")]
+      (is (= [] (:removed r))
+          "the changed duplicate reports no removal")
+      (is (= [] (:added r))
+          "the changed duplicate reports no addition")
+      (is (= [{:name "dup" :type :def}]
+             (map #(select-keys % [:name :type]) (:updated r)))
+          "one unified entry keyed [dup def] on both sides"))))
 
 (deftest compare-metadata-region-boundaries-succeeds
   ;; Review regression coverage: a metadata node may carry the name as
@@ -567,12 +642,14 @@
              "{:f #(inc %)}")]
       (is (= [] (:added r)))
       (is (= [] (:removed r)))))
-  (testing "changed anonymous function reports addition and removal"
+  (testing "changed anonymous function reports one unified entry"
+    ;; Task 013: the uniquely keyed named defn pairs into one entry.
     (let [r (structdelta.core/compare-top-level-forms
              "(defn foo [] #(inc %))"
              "(defn foo [] #(dec %))")]
-      (is (= 1 (count (:added r))))
-      (is (= 1 (count (:removed r)))))))
+      (is (= 1 (count (:updated r))))
+      (is (= [] (:added r)))
+      (is (= [] (:removed r))))))
 
 (deftest compare-nested-reader-discarded-forms
   (testing "reader-discarded form inside a list is ignored"
@@ -658,14 +735,11 @@
     (let [r (structdelta.core/compare-top-level-forms
              "(def x 1)"
              "(def ^:private x 1)")]
-      (is (= [{:name "x" :type :def :doc nil}]
-             (map #(select-keys % [:name :type :doc]) (:removed r)))
-          "the plain def reports one removal")
-      (is (= [{:name "x" :type :def :doc nil}
-              {:name "x" :type :def :doc nil}]
-             (map #(select-keys % [:name :type :doc])
-                  (concat (:removed r) (:added r))))
-          "the edit reads as one removal plus one addition"))))
+      ;; Task 013: uniquely keyed named def pairs into one unified entry.
+      (is (= 1 (count (:updated r)))
+          "the metadata-only edit reports one unified entry")
+      (is (= [] (:removed r)))
+      (is (= [] (:added r))))))
 
 (deftest compare-odd-map-does-not-throw
   (testing "odd-length map is handled without exception"
@@ -857,18 +931,24 @@
           (is (= {:status :modified :path "src.clj"
                   :diff    {:before  {:namespace nil :ns-analysis :absent}
                             :after   {:namespace nil :ns-analysis :absent}
-                            :added   [{:name "x" :type :def :doc nil
-                                       :location {:start-row 1 :start-col 1
-                                                  :end-row 1 :end-col 10}
-                                       :occurrence nil}
-                                      {:name "y" :type :def :doc nil
+                            ;; Task 013: the edited def x pairs into one
+                            ;; unified entry; the new def y stays added.
+                            :added   [{:name "y" :type :def :doc nil
                                        :location {:start-row 2 :start-col 1
                                                   :end-row 2 :end-col 10}
                                        :occurrence nil}]
-                            :removed [{:name "x" :type :def :doc nil
-                                       :location {:start-row 1 :start-col 1
-                                                  :end-row 1 :end-col 10}
-                                       :occurrence nil}]}}
+                            :removed []
+                            :updated [{:name "x" :type :def
+                                       :before {:doc nil
+                                                :location {:start-row 1
+                                                           :start-col 1
+                                                           :end-row 1
+                                                           :end-col 10}}
+                                       :after  {:doc nil
+                                                :location {:start-row 1
+                                                           :start-col 1
+                                                           :end-row 1
+                                                           :end-col 10}}}]}},
                  clj-entry)))))))
 
 (deftest diff-revision-range-same-form-name-in-two-files-is-distinguished-by-path-succeeds
@@ -898,23 +978,31 @@
             (is (= {:status :modified :path label}
                    (select-keys entry [:status :path])))
             (let [diff    (:diff entry)
-                  removed (filter #(= "dup" (:name %)) (:removed diff))
-                  added   (filter #(= "dup" (:name %)) (:added diff))]
-              (is (= 1 (count removed))
-                  (str label ": expected one removed form named dup"))
-              (is (= 1 (count added))
-                  (str label ": expected one added form named dup"))
-              ;; Pin the description field set: descriptions carry no
-              ;; file identity, so a per-file stamp would show up here.
-              (doseq [entry (concat removed added)]
-                (is (= #{:name :type :doc :location :occurrence}
-                       (set (keys entry)))
-                    (str label ": description carries only the documented fields")))
-              (is (= :def (:type (first added)))
-                  (str label ": the added form is :def")))
+                  updated (filter #(= "dup" (:name %)) (:updated diff))]
+              ;; Task 013: each file's edited dup pairs into one unified
+              ;; entry, so no removal/addition remains for it.
+              (is (= [] (:removed diff))
+                  (str label ": the paired form reports no removal"))
+              (is (= [] (:added diff))
+                  (str label ": the paired form reports no addition"))
+              (is (= 1 (count updated))
+                  (str label ": expected one unified entry named dup"))
+              ;; Pin the unified-entry field set: entries carry no file
+              ;; identity, so a per-file stamp would show up here.
+              (doseq [u updated]
+                (is (= #{:name :type :before :after}
+                       (set (keys u)))
+                    (str label ": unified entry carries only the documented fields"))
+                (is (= :def (:type u))
+                    (str label ": the unified form is :def"))
+                ;; Each side carries its own doc and location.
+                (is (= #{:doc :location} (set (keys (:before u))))
+                    (str label ": :before carries doc and location only"))
+                (is (= #{:doc :location} (set (keys (:after u))))
+                    (str label ": :after carries doc and location only")))
           ;; The diffs are equal, so only :path separates the entries.
             (is (= (:diff a-entry) (:diff b-entry))
-                "the diffs are equal, so only :path separates them")))))))
+                "the diffs are equal, so only :path separates them"))))))))
 
 (deftest diff-revision-range-added-non-clojure-entry-has-single-line-hunk-succeeds
   ;; An added non-Clojure file reports one changed range covering all
@@ -961,14 +1049,21 @@
           (is (= {:status :modified :path "src.clj"
                   :diff   {:before  {:namespace nil :ns-analysis :absent}
                            :after   {:namespace nil :ns-analysis :absent}
-                           :added   [{:name "x" :type :def :doc nil
-                                      :location {:start-row 1 :start-col 1
-                                                 :end-row 1 :end-col 10}
-                                      :occurrence nil}]
-                           :removed [{:name "x" :type :def :doc nil
-                                      :location {:start-row 1 :start-col 1
-                                                 :end-row 1 :end-col 10}
-                                      :occurrence nil}]}}
+                           ;; Task 013: the fixture's single edited def
+                           ;; x reports as one unified entry.
+                           :added   []
+                           :removed []
+                           :updated [{:name "x" :type :def
+                                      :before {:doc nil
+                                               :location {:start-row 1
+                                                          :start-col 1
+                                                          :end-row 1
+                                                          :end-col 10}}
+                                      :after  {:doc nil
+                                               :location {:start-row 1
+                                                          :start-col 1
+                                                          :end-row 1
+                                                          :end-col 10}}}]}},
                  (by-path "src.clj"))
               "Clojure entry carries only :diff"))))))
 
@@ -1098,13 +1193,15 @@
                                     :location {:start-row 1 :start-col 1
                                                :end-row 1 :end-col 14}
                                     :occurrence nil}]
-                         :removed []}}
+                         :removed []
+                         :updated []}}
                (by-path "new.clj"))
             "added .clj: every form reports :added")
         (is (= {:status :deleted :path "gone.clj"
                 :diff   {:before  {:namespace nil :ns-analysis :absent}
                          :after   {:namespace nil :ns-analysis :absent}
                          :added   []
+                         :updated []
                          :removed [{:name "gone" :type :def :doc nil
                                     :location {:start-row 1 :start-col 1
                                                :end-row 1 :end-col 14}
