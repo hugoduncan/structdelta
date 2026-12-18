@@ -574,10 +574,7 @@
     [(count-by removed-pairs) (count-by added-pairs)]))
 
 (defn- unified-entry
-  "One D3 unified entry map from a paired removed/added description.
-  Always-present keys, no form text anywhere (PD-04 inherited).
-  :occurrence is not carried: a paired named entry's occurrence is nil
-  by construction."
+  "One D3 unified entry map from a paired description pair; see PD-08."
   [rdesc adesc]
   {:name   (:name rdesc)
    :type   (:type rdesc)
@@ -587,34 +584,23 @@
             :location (:location adesc)}})
 
 (defn- pair-updated
-  "Correlate changed forms across the two sides of one comparison
-  (task 013 D1/D5; PD-07). Takes the labelled [value description]
-  excess description-lists from both sides and returns
+  "Correlate changed forms within one before/after comparison.
+  (task 013 D1/D5; PD-07). Takes the two excess description lists —
+  one per side, in source order — and returns
 
   [updated kept-removed kept-added]
 
   `updated` is a vector of unified entry maps, sorted by
-  [before start-row before start-col name type] per D4 — no hash or
-  clock input. Pairing rule: group by identity key [name type]; a key
-  with exactly one removed and one added candidate pairs, every other
-  key (no counterpart, or more than one candidate on either side)
-  leaves all its entries unpaired. Position, order, value similarity
-  and doc equality are never consulted — R4's soundness bias.
-
-  `kept-removed`/`kept-added` carry the surviving labelled description
-  maps in source order. Fail closed: any unexpected shape degrades
-  that entry to unpaired; nothing here can throw a new shape."
+  [before start-row before start-col name type] per D4; the kept lists
+  carry the surviving description maps in source order. Any unexpected
+  shape degrades that entry to unpaired (fail closed, PD-10)."
   [removed-pairs added-pairs]
   (let [[rc ac]   (paired-key-counts removed-pairs added-pairs)
         pairable? (fn [k]
                     (when (and k (= 1 (get rc k 0)) (= 1 (get ac k 0)))
                       k))
-        ;; Map each uniquely keyed added description by its identity
-        ;; key, then correlate the removed side. The when-let chain is
-        ;; fail closed: a pairable key always finds its added
-        ;; counterpart here, but no counterpart means unpaired rather
-        ;; than a guess. A duplicate key on the added side never pairs
-        ;; (the ac-count guard above keeps it out of this map).
+        ;; Uniquely keyed added descriptions, by identity key: a
+        ;; duplicate key stays out (ac guard), so no entry collapses.
         added-by-name (->> added-pairs
                            (keep (fn [desc]
                                    (when-let [k (identity-key desc)]
@@ -657,13 +643,12 @@
     included in an entry.
   - :updated is always present — an empty vector when nothing pairs.
     A changed form whose [name type] identity matches exactly one
-    removed and exactly one added candidate within this comparison
-    reports as one unified entry instead: {:name s :type kw
-    :before {:doc d-or-nil :location l} :after {:doc d-or-nil
-    :location l}} — always-present keys, no form text. Unnamed forms
-    never pair; ambiguous keys (redefinitions, duplicates) leave all
-    their entries in :added/:removed. Paired entries move out of
-    :added/:removed, so each changed form appears exactly once.
+    removed and one added candidate here reports as one unified entry
+    {:name :type :before {:doc :location} :after {...}} instead, with
+    always-present keys and no form text; the paired entries move out
+    of :added/:removed, so each changed form appears exactly once.
+    Unnamed forms never pair; ambiguous keys leave their entries in
+    :added/:removed.
 
   Change detection keys on whole-form converted values only; the
   descriptions ride along on the entries that survive into :added /
