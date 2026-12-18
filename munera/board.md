@@ -2,10 +2,9 @@
 
 ## Open
 
-- [ ] 016 - Simplify line-range markers in text output (`open/016-simplify-line-range-markers`)
-
 ## Closed
 
+- [x] 016 - Simplify line-range markers in text output (`closed/016-simplify-line-range-markers`)
 - [x] 015 - Extract rewrite-clj parsing into structdelta.parse (`closed/015-extract-rewrite-clj-parsing`)
 - [x] 014 - Git-style diff ranges (`closed/014-git-style-diff-ranges`)
 - [x] 013 - Unified entries for updated top-level forms (`closed/013-unified-updated-form-entries`)
