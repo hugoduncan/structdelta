@@ -9,24 +9,24 @@
 
 ## Slice 1: core pairing in structdelta.core
 
-- [ ] Add private `pair-updated` helper per D1/D5: group excess
+- [x] Add private `pair-updated` helper per D1/D5: group excess
       description maps by `[name type]`, exclude nil names (T-Q2), pair
       only 1-to-1 keys, return `[updated pairs]`; every other key stays
       unpaired; fail closed to unpaired on unexpected shapes
-- [ ] Wire into `compare-top-level-forms` between excess and result
+- [x] Wire into `compare-top-level-forms` between excess and result
       assembly per D5: move paired entries out of `:added`/`:removed`,
       add always-present `:updated` (empty vector when no pairs, D2);
       unified entry shape per D3 (`:name :type :before{:doc :location}
       :after...}`, no form text)
-- [ ] Sort `:updated` by `[before start-row before start-col name
+- [x] Sort `:updated` by `[before start-row before start-col name
       type]` per D4; confirm `:added`/`:removed` keep source order
-- [ ] Tests (named in plan verification obligations): body-only edit →
+- [x] Tests (named in plan verification obligations): body-only edit →
       one `:updated`; doc-only and metadata-only edits → per-side docs;
       pure add/remove unchanged; unnamed vector unpaired; redefinition
       unpaired deterministically; identical sources and line-shift-only
       reformatting report nothing; parse error → `{:error msg}` with no
       pairing; equal-value determinism over repeated runs
-- [ ] Update the task 009 tests pinning removal + addition for a single
+- [x] Update the task 009 tests pinning removal + addition for a single
       body/doc/metadata edit to expect one unified entry — suite green,
       both runtimes (`clj -M:test`, `bb test`)
 - [ ] Integration test: `diff-revision-range` over a revision pair with
