@@ -35,27 +35,27 @@
 
 ## Slice 2: text renderer in structdelta.text
 
-- [ ] Add `~` updated-form section to `render-code-entry` per D6,
+- [x] Add `~` updated-form section to `render-code-entry` per D6,
       between the existing sections; one line per `:updated` entry
       using both sides' ranges via the existing range-text helper
-- [ ] Degradation per D6: missing/foreign `:updated` renders nothing
+- [x] Degradation per D6: missing/foreign `:updated` renders nothing
       extra; unexpected shape falls back to total-on-anything rule; no
       identity re-derived by the renderer (task 010 contract)
-- [ ] Text test: fixture result with a unified entry renders one
+- [x] Text test: fixture result with a unified entry renders one
       updated line and no removal/addition lines for it; update any
       existing text tests that assume every change lands in
       `:added`/`:removed`; suite green, both runtimes
 
 ## Slice 3: documentation
 
-- [ ] `docs/architecture.md` per R6: promote "Cross-revision form
+- [x] `docs/architecture.md` per R6: promote "Cross-revision form
       matching" to a decided section for the within-file case (unique
       `[name type]` pairing; unnamed excluded; redefinitions unpaired);
       name cross-file and rename detection as still deferred; amend the
       PD-03-derived sentence in "Form identity and labelling"
-- [ ] Update `compare-top-level-forms` docstring and the public-API
+- [x] Update `compare-top-level-forms` docstring and the public-API
       summary in `core.clj`: always-present `:updated`, paired entries
       move out of `:added`/`:removed`, D3 entry shape
-- [ ] Record slice decisions in `task-decisions.md`; promote durable
+- [x] Record slice decisions in `task-decisions.md`; promote durable
       ones to `project-decisions.md`; final full-suite run on both
       runtimes; append outcome notes to `implementation.md`

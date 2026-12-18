@@ -25,3 +25,24 @@ compatibility (requirements: supersession clause).
 
 Per steps.md and project convention (tasks 009–012): `clj -M:test` and
 `bb test` must both be green before a slice closes.
+## TD-04: pairing counts candidates on the excess lists only
+
+The design says "group excess description maps by [name type]" (D1):
+a key with exactly one removed and exactly one added *excess* candidate
+pairs. Consequence pinned by tests: a single changed duplicate of a name
+pairs (each excess side holds one candidate); both-changed duplicates do
+not. This is the deterministic reading of D1/D5 — no position signal is
+consulted.
+
+## TD-05: text renderer iterates :updated only when it is a vector
+
+A present-but-foreign :updated value (for example a keyword) must not
+throw and must not render lines; guarding on `vector?` implements the
+design's total-on-anything rule locally instead of wrapping every entry
+in try/catch.
+
+## TD-06: README updated alongside docs/architecture.md
+
+R6 names architecture.md, but the README's per-file :diff description
+pinned the removal-plus-addition reporting; leaving it would contradict
+the delivered behaviour, so both were amended in slice 3.

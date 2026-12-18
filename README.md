@@ -59,7 +59,7 @@ With the default `edn` format, the tool prints one EDN map with
 `:files` — one entry per changed file — and an additive `:revisions`
 map carrying each endpoint's resolved SHA and the input revision token
 verbatim. Each changed Clojure file's entry carries a `:diff` key with
-four parts:
+five parts:
 
 - `:before` and `:after` — the per-side namespace context:
   `{:namespace ns-or-nil :ns-analysis status}`. The namespace string,
@@ -68,8 +68,15 @@ four parts:
 - `:added` and `:removed` — description entries that report name,
   type, doc, source line range, and an occurrence label for unnamed
   forms. A change to any form part — including metadata or a
-  docstring — is one removal plus one addition, like any code edit.
-  Full form text is never included.
+  docstring — is one detected edit, like any code edit. Full form text
+  is never included.
+- `:updated` — always present; unified entries for changed forms whose
+  name and type match exactly one removed and exactly one added
+  candidate in the same comparison. Each entry carries both sides'
+  descriptions (`{:name :type :before {:doc :location}
+  :after {...}}`) and replaces its removal/addition pair, so a changed
+  form appears exactly once. Unnamed forms never pair; ambiguous keys
+  (redefinitions) stay as removal plus addition.
 
 Non-Clojure files get changed-line records instead. File statuses are
 an open vocabulary: entries with an unknown status letter carry it
@@ -78,7 +85,7 @@ explicitly, rather than failing the run.
 
 With the `text` format, the tool prints a human-readable report: a
 header naming both revisions, then a `code changes:` section with one
-line per added or removed top-level form under `ns-name file-path`
+line per updated, added or removed top-level form under `ns-name file-path`
 headers, then an `other changes:` section grouping non-Clojure files by
 extension. Uncertain conditions (unknown namespace, per-file analysis
 errors, unknown statuses) render as explicit markers — never silently

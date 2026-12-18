@@ -52,8 +52,11 @@ a closed set of rules, recorded as project decisions (PD-01, PD-02):
 Cross-file distinguishability comes from the enclosing per-file
 entry's `:path`; form descriptions carry no file identity.
 
-Metadata and docstrings are form content: an edit to either is one
-removal plus one addition, like any code edit (PD-03). Doc strings are
+Metadata and docstrings are form content: an edit to either is a
+detected change like any code edit (PD-03). Reporting then unifies when
+the edit leaves a unique [name type] identity match within the
+comparison, so a doc-string-only or metadata-only edit reports as one
+updated entry rather than a removal plus an addition. Doc strings are
 never special-cased in detection; they are output-only descriptive
 projections.
 
@@ -72,6 +75,35 @@ context for each side of the comparison:
 
 An `ns` rename is therefore visible as two differing contexts.
 
+## Cross-revision form matching (within-file)
+
+Within one before/after file comparison, `compare-top-level-forms`
+correlates changed forms into unified entries under a bounded rule set
+(task 013; PD-07..PD-10):
+
+- Pairing keys on identity `[name type]`, computed on the excess
+  (changed) description lists only. A key with exactly one removed and
+  exactly one added candidate pairs into one `:updated` entry; every
+  other key — no counterpart, or more than one candidate on either side
+  — leaves all its entries in `:added` / `:removed`. Position, order,
+  value similarity and doc equality are never identity signals.
+- Unnamed forms (`name` nil) never pair: their occurrence labels are
+  weak (PD-01), so position or order alone cannot establish identity.
+- A unified entry carries both sides' descriptions —
+  `{:name :type :before {:doc :location} :after {:doc :location}}`,
+  always-present keys, no form text anywhere (PD-04 inherited). Paired
+  entries move out of `:added` / `:removed`, so each changed form
+  appears exactly once.
+- `:updated` is always present on the per-file result (an empty vector
+  when nothing pairs) and sorted by `[before start-row before start-col
+  name type]`; `:added` / `:removed` keep source order. Pairing fails
+  closed: unexpected shapes degrade to unpaired entries; parse errors
+  short-circuit before pairing.
+
+The rule is deliberately conservative (soundness over compactness): a
+false pairing hides two real facts behind fabricated continuity, while
+a missed pairing only duplicates information the user already had.
+
 ## Deferred decisions
 
 Further decisions are deliberately deferred to later tasks:
@@ -79,7 +111,9 @@ Further decisions are deliberately deferred to later tasks:
 - Public API.
 - EDN schema.
 - Intermediate representation (IR).
-- Cross-revision form matching (updated/renamed detection): correlating
-  labelled forms across revisions. The labelling half of "Form identity
-  and matching rules" is done; this is the remaining half. Naming
-  through top-level reader conditionals stays deferred too.
+- Cross-file form matching and rename detection: correlating forms
+  across different files or namespaces, and pairing a renamed form with
+  its former self, need rules beyond the within-file case above; both
+  stay removal + addition reporting for now. The within-file half of
+  "Form identity and matching rules" is done (task 013). Naming through
+  top-level reader conditionals stays deferred too.
